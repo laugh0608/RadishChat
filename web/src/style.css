@@ -116,6 +116,7 @@ input::placeholder,textarea::placeholder{color:#647067}
 .bot-list li.stack{padding:10px 12px;border:1px solid var(--rule);border-radius:9px;background:var(--panel)}
 .bot-list button[aria-pressed=true]{background:var(--pale);border-color:#aabdab}
 .bot-list strong,.bot-list small,.bot-preview strong,.bot-preview small{display:block;overflow-wrap:anywhere}
+.bot-list h2{font-size:1rem;overflow-wrap:anywhere}
 .bot-permissions{margin:0;padding-inline-start:18px;color:var(--muted);font-size:.84rem}
 .bot-option{display:flex;align-items:center}
 .bot-option input{width:auto;accent-color:var(--green)}

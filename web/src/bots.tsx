@@ -296,8 +296,9 @@ export function GroupBots({room, canManage, version, seenInstallations, onChange
     <BotListStatus items={items} error={listError} empty={canManage ? '本群暂无 Bot 安装。' : '本群暂无已生效的 Bot。'} />
     {items && items.length > 0 && <ul className="bot-list">
       {items.map(item => <li key={item.installationId} data-installation={item.installationId} className="stack">
-        <div role="group" tabIndex={0} aria-labelledby={`bot-name-${item.installationId}`} aria-describedby={`bot-grants-${item.installationId}`}>
-          <div id={`bot-name-${item.installationId}`}><strong>{item.displayName}</strong><small>{installationState[item.state ?? 'active']}</small></div>
+        <div>
+          <h2 tabIndex={0} aria-describedby={`bot-state-${item.installationId} bot-grants-${item.installationId}`}>{item.displayName}</h2>
+          <small id={`bot-state-${item.installationId}`}>{installationState[item.state ?? 'active']}</small>
           <BotPermissions permissions={item.permissions} id={`bot-grants-${item.installationId}`} />
         </div>
         <div className="row">
