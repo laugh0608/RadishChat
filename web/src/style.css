@@ -128,7 +128,10 @@ input::placeholder,textarea::placeholder{color:#647067}
 .server-name{margin-top:12px}
 .access-card{padding:20px}
 .workspace{display:block;min-height:0}
-.workspace>.welcome,.workspace.has-room>.rail{display:none}
+.workspace.has-room{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.workspace>.welcome,.workspace.has-room .rail>:not(.rail-top),.workspace.has-room .rail-top>.brand{display:none}
+.workspace.has-room .rail-top{padding:6px 12px;border-bottom:1px solid var(--rule)}
+.workspace.has-room .status-line{margin-top:0}
 .rail,.conversation{height:100%;border:0}
 .mobile-back{display:block}
 .conversation-header,.conversation-privacy,.composer,.message-feed,.members{padding-inline:12px}

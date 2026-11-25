@@ -416,7 +416,7 @@ function Workspace({me, onLogout}: {me: Account; onLogout: () => void}) {
   const [create, setCreate] = useState<Room['kind']>();
   const [manageBots, setManageBots] = useState(false);
   const [version, setVersion] = useState(0);
-  const [network, setNetwork] = useState('正在连接');
+  const [network, setNetwork] = useState(() => navigator.onLine ? '正在连接' : '已离线');
   const [error, setError] = useState('');
   const roomsRequest = useRef<AbortController | null>(null);
   const notify = () => setVersion(v => v + 1);
@@ -428,13 +428,19 @@ function Workspace({me, onLogout}: {me: Account; onLogout: () => void}) {
       events?.close();
       events = new EventSource('/api/v1/events');
       events.addEventListener('sync', () => {setNetwork('已连接'); notify();});
-      events.onerror = () => {setNetwork('正在重连'); notify();};
+      events.onerror = () => {
+        if (navigator.onLine) {
+          setNetwork('正在重连');
+          notify();
+        } else disconnect();
+      };
     }
     function disconnect() {
       events?.close();
-      setNetwork('正在重连');
+      setNetwork('已离线');
     }
     function resume() {
+      setNetwork('正在重连');
       connect();
       notify();
     }
@@ -443,7 +449,7 @@ function Workspace({me, onLogout}: {me: Account; onLogout: () => void}) {
     window.addEventListener('offline', disconnect);
     window.addEventListener('online', resume);
     // 反代缓冲或实时连接到上限时也能补拉。
-    const interval = window.setInterval(notify, 12000);
+    const interval = window.setInterval(() => { if (navigator.onLine) notify(); }, 12000);
     return () => {
       events?.close();
       window.clearInterval(interval);
@@ -494,7 +500,11 @@ function Workspace({me, onLogout}: {me: Account; onLogout: () => void}) {
   const current = rooms.find(r => r.id === selected?.id);
   return <main className={`workspace${current || manageBots ? ' has-room' : ''}`}>
     <aside className="rail">
-      <div className="rail-top"><Brand /><div className="status-line"><span className={`dot ${network === '已连接' ? 'online' : ''}`}/>{network}<span className="host">{window.location.host}</span></div></div>
+      <div className="rail-top"><Brand /><div className="status-line">
+        <span aria-hidden="true" className={`dot ${network === '已连接' ? 'online' : ''}`}/>
+        <span role="status" aria-label="实时连接状态">{network}</span>
+        <span className="host">{window.location.host}</span>
+      </div></div>
       <div className="rail-controls"><h1>会话</h1><div className="row"><button className="secondary" type="button" onClick={() => setCreate('direct')}>新私聊</button><button className="secondary" type="button" onClick={() => setCreate('group')}>建群组</button></div></div>
       {create && <NewRoom key={create} kind={create} onCancel={() => setCreate(undefined)} onOpen={id => {selectRoom({id, membershipId: null});setCreate(undefined);notify();}} />}
       {error && <p role="alert" className="error rail-error">{error}</p>}
