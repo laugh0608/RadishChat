@@ -8,7 +8,7 @@
 
 ## 稳定化与回流
 
-`dev → master` 按完整批次开 PR。合并优先采用 merge commit，以保留原提交身份与快进回流条件。允许 rebase merge，禁用 squash merge。仓库使用 Conventional Commits。PR 范围内 Git 自动产生的 merge commit 以父提交拓扑识别。
+仅在发版或项目所有者主动要求时安排合入 `master`。`dev → master` 按完整批次开 PR。合并优先采用 merge commit，以保留原提交身份与快进回流条件。允许 rebase merge，禁用 squash merge。仓库使用 Conventional Commits。PR 范围内 Git 自动产生的 merge commit 以父提交拓扑识别。
 
 任何 PR 合入 `master` 后，先把最新 `origin/master` 回流到 `dev`，再开始下一批开发：
 
