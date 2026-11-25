@@ -381,7 +381,7 @@ function Conversation({me, room, version, headingRef, onChange, onBack, onAccess
       if (err instanceof RequestError && err.status === 404) loseAccess();
       else {
         if (err instanceof RequestError && err.status === 409) updateDraft({text});
-        setSendError(errorText(err));
+        setSendError(err instanceof RequestError ? err.message : '未收到发送确认。草稿已保留，可重试发送。');
       }
     } finally { if (!signal.aborted) setSending(false); }
   }
