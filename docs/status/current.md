@@ -6,13 +6,15 @@
 
 ## 接下来的事项
 
-1. 在 `dev` 继续单人可验收的 [WEB-02](../topics/clients.md#web-02) 开发。下一项建议做后台标签页的新消息提示。当前会话在后台收到对方的新消息后，标签标题只显示「有新消息」和产品名，切回会话后恢复原标题。用 Chrome 和 Safari 各登录一个本地账号即可核对提示、正文隐私及首次加载历史时的表现。
+1. 在 `dev` 继续单人可验收的 [WEB-02](../topics/clients.md#web-02) 开发。下一项用实际读屏软件复核断线、重连和恢复连接时的播报，并确认编辑焦点与草稿保留。此前已核对浏览器的无障碍树和键盘表现。[连接状态验收](../records/2026-11-25-web-connection-status.md)
 2. 有受邀成员和目标实例时，再安排受控小群内测。开放前确认 HTTPS 入口、邀请准入、维护权限及备份恢复。让小群完成一件原本就要商量的事，观察成员是否再次使用、断线后能否接上原话题，再据此评估讨论串等候选能力。[阶段出口](../planning/project-plan.md#里程碑与阶段出口) · [部署步骤](../../deploy/README.md)
 3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
 
 ## 已有验收与待安排事项
 
 P2 Web 的实时连接状态、键盘聊天主流程及普通群正文和 Bot 权限提示已通过桌面与窄屏验收。普通成员进入群聊时的隐私说明、逐个 Bot 的权限和移除后的播报也已通过 Firefox 与 Orca 复验。[WEB-02](../topics/clients.md#web-02) · [普通成员验收](../records/2026-11-25-web-group-bot-privacy.md) · [读屏验收](../records/2026-11-25-web-screen-reader.md)
+
+当前会话的后台新消息标题已通过 Chrome、Safari 双账号互发验收，覆盖历史分页、断线补拉、返回会话和撤权后的标题。[后台标签页验收](../records/2026-11-25-web-background-title.md)
 
 **P1 Web 聊天与自部署内测的候选版本已通过本机联合验收。** 本地检查基线、合成预览 v1 样本、默认准入与本地会话、公网邀请码、私聊唯一性和成员操作、外部登录禁用复验已通过单项验收。[基线和迁移样本](../records/2026-11-14-p1-local-baseline.md) · [本地会话验收](../records/2026-11-15-auth-local-sessions.md) · [邀请码验收](../records/2026-11-15-auth-invite.md) · [会话与成员验收](../records/2026-11-15-msg-room-membership.md) · [外部登录禁用验收](../records/2026-11-15-auth-oidc-disabled.md)
 

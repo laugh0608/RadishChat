@@ -14,6 +14,7 @@ const authErrors: Record<string, string> = {
 };
 const formatter = new Intl.DateTimeFormat('zh-CN', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'});
 const maxMarkdownCodePoints = 8000;
+const newMessageTitle = '有新消息 · RadishChat';
 const first = (name: string) => Array.from(name)[0]?.toUpperCase() || '·';
 
 function Brand() {
@@ -270,8 +271,16 @@ function Conversation({me, room, version, headingRef, onChange, onBack, onAccess
     const controller = new AbortController();
     const {signal} = controller;
     const path = `/rooms/${room.id}/messages`;
+    const originalTitle = document.title;
     let running = false;
     let pending = false;
+
+    function restoreTitle() {
+      if (document.title === newMessageTitle) document.title = originalTitle;
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) restoreTitle();
+    }, {signal});
 
     async function readForward() {
       try {
@@ -283,6 +292,8 @@ function Conversation({me, room, version, headingRef, onChange, onBack, onAccess
           if (after === null) {
             oldest.current = result.messages[0]?.id ?? null;
             setMore(result.more);
+          } else if (document.hidden && document.title !== newMessageTitle && result.messages.some(m => m.author.id !== me.id)) {
+            document.title = newMessageTitle;
           }
           newest.current = result.messages.at(-1)?.id ?? after ?? 0;
           merge(result.messages);
@@ -312,9 +323,10 @@ function Conversation({me, room, version, headingRef, onChange, onBack, onAccess
     paging.current = {controller, refresh};
     return () => {
       controller.abort();
+      restoreTitle();
       paging.current = null;
     };
-  }, [room.id, room.membershipId]);
+  }, [room.id, room.membershipId, me.id]);
   useEffect(() => {
     void paging.current?.refresh();
   }, [room.id, room.membershipId, version]);
