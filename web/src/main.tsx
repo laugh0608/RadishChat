@@ -230,12 +230,14 @@ function Conversation({me, room, version, headingRef, onChange, onBack, onAccess
   const [preview, setPreview] = useState(false);
   const storageKey = draftKey(me.id, room);
   const [draft, setDraft] = useState(() => readDraft(storageKey));
+  const [draftRestored, setDraftRestored] = useState(Boolean(draft.text));
   const {text} = draft;
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState('');
   const [sendError, setSendError] = useState('');
   const tooLong = Array.from(text).length > maxMarkdownCodePoints;
   const composerError = tooLong ? '消息最多 8,000 个字符' : sendError;
+  const showRestoredHint = draftRestored && !composerError;
   const feed = useRef<HTMLDivElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
   const previewToggle = useRef<HTMLButtonElement>(null);
@@ -247,6 +249,7 @@ function Conversation({me, room, version, headingRef, onChange, onBack, onAccess
   const preserve = useRef(0);
 
   function updateDraft(next: Draft) {
+    setDraftRestored(false);
     setDraft(next);
     saveDraft(storageKey, next);
   }
@@ -426,10 +429,14 @@ function Conversation({me, room, version, headingRef, onChange, onBack, onAccess
       <div className="compose-label"><label htmlFor="message">消息 <small>支持 Markdown</small></label>
         <button type="button" ref={previewToggle} className="text-button" aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? '返回编辑' : '预览'}</button></div>
       {preview && <div className="markdown preview" aria-label="消息预览">{text.trim() ? <MessageBody body={text}/> : '还没有内容'}</div>}
-      <textarea ref={editor} hidden={preview} id="message" placeholder="写点什么…" value={text} readOnly={sending} onChange={(e) => {updateDraft({text: e.target.value});setSendError('');}}
+      <textarea ref={editor} hidden={preview} id="message" aria-describedby={showRestoredHint ? 'restored-draft' : undefined}
+        placeholder="写点什么…" value={text} readOnly={sending} onChange={(e) => {updateDraft({text: e.target.value});setSendError('');}}
         onKeyDown={e => {if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {e.preventDefault();e.currentTarget.form?.requestSubmit();}}}/>
       <div className="compose-actions">{composerError && <span className="error" role="alert">{composerError}</span>}
-        <button className="primary" disabled={sending || tooLong || !text.trim()}>{sending ? '发送中…' : sendError ? '重试发送' : '发送'}</button></div>
+        {showRestoredHint && <span id="restored-draft" className="subtle">
+          {draft.requestId ? '上次发送尚未确认。可重试发送，修改后将作为新消息发送。' : '已恢复未发送的草稿。'}
+        </span>}
+        <button className="primary" disabled={sending || tooLong || !text.trim()}>{sending ? '发送中…' : sendError || draft.requestId ? '重试发送' : '发送'}</button></div>
     </form>
   </section>;
 }
