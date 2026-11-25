@@ -225,6 +225,7 @@ function Conversation({me, room, version, headingRef, onChange, onBack, onAccess
   const [loaded, setLoaded] = useState(false);
   const [earlier, setEarlier] = useState(false);
   const [panel, setPanel] = useState<'members' | 'bots'>();
+  const seenBotInstallations = useRef(new Map<string, string>());
   const [preview, setPreview] = useState(false);
   const storageKey = draftKey(me.id, room);
   const [draft, setDraft] = useState(() => readDraft(storageKey));
@@ -376,19 +377,22 @@ function Conversation({me, room, version, headingRef, onChange, onBack, onAccess
     <header className="conversation-header">
       <button type="button" className="secondary" aria-label="返回会话列表" onClick={onBack}>返回</button>
       <div className="avatar" aria-hidden="true">{first(room.name)}</div>
-      <div className="grow"><h1 ref={headingRef} tabIndex={-1}>{room.name}</h1><p>{room.kind === 'direct' ? `私聊 · @${room.peerUsername}` : `群组 · ${room.memberCount} 位成员`}</p>
+      <div className="grow"><h1 ref={headingRef} tabIndex={-1} aria-describedby="conversation-privacy">{room.name}</h1><p>{room.kind === 'direct' ? `私聊 · @${room.peerUsername}` : `群组 · ${room.memberCount} 位成员`}</p>
         <button type="button" className="secondary composer-shortcut" onClick={focusComposer}>跳到消息编辑区</button>
       </div>
       {room.kind === 'group' && <div className="row conversation-tools">
         <button type="button" className="secondary" aria-expanded={panel === 'members'}
           onClick={() => setPanel(current => current === 'members' ? undefined : 'members')}>成员</button>
-        <button type="button" className="secondary" aria-label="群 Bot" aria-expanded={panel === 'bots'}
+        <button type="button" className="secondary" aria-label="群 Bot" aria-expanded={panel === 'bots'} aria-controls={panel === 'bots' ? 'group-bots' : undefined}
           onClick={() => setPanel(current => current === 'bots' ? undefined : 'bots')}>Bot</button>
       </div>}
     </header>
-    <p className="conversation-privacy">普通会话 · 消息正文由服务器处理并保存，拥有数据库或备份访问权限的人可以读取。</p>
+    <p id="conversation-privacy" className="conversation-privacy">{room.kind === 'group'
+      ? '普通群聊 · 群成员可读本次加入后的消息。服务器保存正文，有数据库或备份访问权的人可以读取。群 Bot 无权读取聊天正文和群历史。'
+      : '普通会话 · 消息正文由服务器处理并保存，拥有数据库或备份访问权限的人可以读取。'}</p>
     {panel === 'members' && <Members room={room} me={me} version={version} getRoomSignal={() => paging.current?.controller.signal} onChange={onChange} onAccessLost={loseAccess} />}
-    {panel === 'bots' && <GroupBots key={room.ownerId} room={room} canManage={room.ownerId === me.id} version={version} onChange={onChange} onAccessLost={loseAccess} />}
+    {panel === 'bots' && <GroupBots key={room.ownerId} room={room} canManage={room.ownerId === me.id} version={version}
+      seenInstallations={seenBotInstallations} onChange={onChange} onAccessLost={loseAccess} />}
     <div className="message-feed" ref={feed} aria-label="聊天记录" onScroll={(e) => {
       const el = e.currentTarget;
       pinBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 96;

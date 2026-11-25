@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState, type FormEvent} from 'react';
+import {useCallback, useEffect, useRef, useState, type FormEvent, type RefObject} from 'react';
 import {api, errorText, RequestError, type Room} from './api';
 
 type Bot = {id: string; displayName: string};
@@ -14,20 +14,28 @@ const installationState = {active: '已生效', pending: '待 Bot 所有者审�
 const receiveCommands = 'commands:receive';
 const replyToCommands = 'commands:reply';
 const permissionLabels: Record<string, string> = {
-  'installation:read': '查看本群的 Bot 安装状态',
-  [receiveCommands]: '接收群成员主动发出的命令',
-  [replyToCommands]: '回复收到的群命令',
+  'installation:read': '查看此 Bot 在本群的安装信息和权限',
+  [receiveCommands]: '接收成员发给此 Bot 的命令',
+  [replyToCommands]: '在群里回复此 Bot 收到的命令',
 };
 
-function useBotList<T>(path: string, version: number, membershipId?: string) {
+function useBotList<T>(path: string, version: number, membershipId?: string, onUpdate?: (items?: T[]) => void) {
   const [result, setResult] = useState<{items?: T[]; error?: unknown}>({});
   useEffect(() => {
     const controller = new AbortController();
     api<T[]>(path, 'GET', undefined, controller.signal, membershipId)
-      .then(items => {if (!controller.signal.aborted) setResult({items});})
-      .catch(error => {if (!controller.signal.aborted) setResult({error});});
+      .then(items => {
+        if (controller.signal.aborted) return;
+        onUpdate?.(items);
+        setResult({items});
+      })
+      .catch(error => {
+        if (controller.signal.aborted) return;
+        onUpdate?.();
+        setResult({error});
+      });
     return () => controller.abort();
-  }, [path, version, membershipId]);
+  }, [path, version, membershipId, onUpdate]);
   return result;
 }
 
@@ -70,8 +78,8 @@ function BotListStatus({items, error, empty}: {items?: unknown[]; error?: unknow
   return items.length ? null : <p className="subtle">{empty}</p>;
 }
 
-function BotPermissions({permissions}: {permissions: string[]}) {
-  return <ul className="bot-permissions" aria-label="授权权限">
+function BotPermissions({permissions, id}: {permissions: string[]; id?: string}) {
+  return <ul className="bot-permissions" id={id} aria-label={id ? undefined : '授权权限'}>
     {permissions.map(permission => <li key={permission}>
       {permissionLabels[permission] ?? permission}
     </li>)}
@@ -198,15 +206,34 @@ export function BotManager({version, onChange, onClose}: {version: number; onCha
   </section>;
 }
 
-export function GroupBots({room, canManage, version, onChange, onAccessLost}: {
+export function GroupBots({room, canManage, version, seenInstallations, onChange, onAccessLost}: {
   room: Room; canManage: boolean; version: number; onChange: () => void; onAccessLost: () => void;
+  seenInstallations: RefObject<Map<string, string>>;
 }) {
   const base = '/rooms/' + room.id;
   const listPath = base + '/bot-installations' + (canManage ? '?includePending=1' : '');
-  const {items, error: listError} = useBotList<GroupInstallation>(listPath, version, room.membershipId);
   const {busy, error, run} = useBotAction();
   const pendingCommands = useRef(new Map<string, string>());
-  const [notice, setNotice] = useState('');
+  const panel = useRef<HTMLElement>(null);
+  const [removed, setRemoved] = useState<[string, string][]>([]);
+  const [pingReceipt, setPingReceipt] = useState<string>();
+  const updateInstallations = useCallback((next?: GroupInstallation[]) => {
+    const row = document.activeElement?.closest<HTMLElement>('[data-installation]');
+    if (row && panel.current?.contains(row) && !next?.some(item => item.installationId === row.dataset.installation)) {
+      panel.current.focus();
+      panel.current.scrollTop = 0;
+    }
+    if (!next) return;
+    const active = new Map(next.filter(item => item.state !== 'pending').map(item => [item.installationId, item.displayName]));
+    const revoked = [...seenInstallations.current].filter(([id]) => !active.has(id));
+    if (revoked.length) {
+      for (const [id] of revoked) pendingCommands.current.delete(id);
+      setRemoved(revoked);
+    }
+    seenInstallations.current = active;
+  }, [seenInstallations]);
+  const {items, error: listError} = useBotList(listPath, version, room.membershipId, updateInstallations);
+  const accepted = items?.find(item => item.installationId === pingReceipt);
   const [botId, setBotId] = useState('');
   const [preview, setPreview] = useState<InstallationPreview>();
   const [allowCommands, setAllowCommands] = useState(false);
@@ -221,7 +248,7 @@ export function GroupBots({room, canManage, version, onChange, onAccessLost}: {
     setPreview(undefined);
     setAllowCommands(false);
     setAllowReplies(false);
-    setNotice('');
+    setPingReceipt(undefined);
     const id = botId.trim();
     if (!id) return;
     void run(signal => api<InstallationPreview>(base + '/bots/' + encodeURIComponent(id) + '/installation',
@@ -241,7 +268,7 @@ export function GroupBots({room, canManage, version, onChange, onAccessLost}: {
   }
 
   function remove(item: GroupInstallation) {
-    setNotice('');
+    setPingReceipt(undefined);
     void run(signal => api('/bot-installations/' + encodeURIComponent(item.installationId),
       'DELETE', undefined, signal, room.membershipId), () => {
       pendingCommands.current.delete(item.installationId);
@@ -251,26 +278,31 @@ export function GroupBots({room, canManage, version, onChange, onAccessLost}: {
   }
 
   function sendPing(item: GroupInstallation) {
-    setNotice('');
+    if (busy) return;
+    setPingReceipt(undefined);
     const id = item.installationId;
     const requestId = pendingCommands.current.get(id) ?? crypto.randomUUID();
     pendingCommands.current.set(id, requestId);
     const path = base + '/bot-installations/' + encodeURIComponent(id) + '/commands';
     void run(signal => api(path, 'POST', {command: 'ping', requestId}, signal, room.membershipId), () => {
       pendingCommands.current.delete(id);
-      setNotice(`已向 ${item.displayName} 提交 ping`);
+      setPingReceipt(id);
     }, onChange);
   }
 
-  return <aside className="group-bots stack" aria-label="群 Bot">
-    <BotListStatus items={items} error={listError} empty="本群暂无 Bot 安装。" />
+  return <aside ref={panel} id="group-bots" className="group-bots stack" aria-label="群 Bot" tabIndex={-1}>
+    <p className="bot-access-change subtle" role="status">{removed.length > 0 &&
+      <span key={removed.map(([id]) => id).join(',')}>{removed.map(([, name]) => `「${name}」`).join('、')}的原安装已移除，原授权已结束。已有回复仍按群历史权限可见。</span>}</p>
+    <BotListStatus items={items} error={listError} empty={canManage ? '本群暂无 Bot 安装。' : '本群暂无已生效的 Bot。'} />
     {items && items.length > 0 && <ul className="bot-list">
-      {items.map(item => <li key={item.installationId} className="stack">
-        <div><strong>{item.displayName}</strong><small>{installationState[item.state ?? 'active']}</small></div>
-        <BotPermissions permissions={item.permissions} />
+      {items.map(item => <li key={item.installationId} data-installation={item.installationId} className="stack">
+        <div role="group" tabIndex={0} aria-labelledby={`bot-name-${item.installationId}`} aria-describedby={`bot-grants-${item.installationId}`}>
+          <div id={`bot-name-${item.installationId}`}><strong>{item.displayName}</strong><small>{installationState[item.state ?? 'active']}</small></div>
+          <BotPermissions permissions={item.permissions} id={`bot-grants-${item.installationId}`} />
+        </div>
         <div className="row">
           {item.state !== 'pending' && item.permissions.includes(receiveCommands) &&
-            <button type="button" className="secondary" disabled={busy} aria-label={`向 ${item.displayName} 发送 ping`}
+            <button type="button" className="secondary" aria-disabled={busy} aria-label={`向 ${item.displayName} 发送 ping`}
               onClick={() => sendPing(item)}>发送 ping</button>}
           {canManage && <button type="button" className="secondary" disabled={busy}
             onClick={() => remove(item)}>{item.state === 'pending' ? '撤回安装' : '移除安装'}</button>}
@@ -303,7 +335,7 @@ export function GroupBots({room, canManage, version, onChange, onAccessLost}: {
         <button type="button" className="secondary" disabled={busy} onClick={() => setPreview(undefined)}>关闭预览</button>
       </div>
     </div>}
-    {notice && <p role="status" className="subtle">{notice}</p>}
+    {accepted && <p role="status" className="subtle">已向 {accepted.displayName} 提交 ping</p>}
     {error && <p role="alert" className="error">{error}</p>}
   </aside>;
 }

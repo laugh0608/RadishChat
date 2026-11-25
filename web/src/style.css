@@ -121,6 +121,8 @@ input::placeholder,textarea::placeholder{color:#647067}
 .bot-option input{width:auto;accent-color:var(--green)}
 .group-bots{padding:12px 24px;max-height:38vh;overflow:auto;flex:none;background:var(--paper);border-bottom:1px solid var(--rule)}
 .group-bots>*{width:min(100%,520px)}
+.bot-access-change{overflow-wrap:anywhere}
+.bot-access-change:empty{position:absolute}
 .initial{display:grid;gap:16px;justify-content:center;justify-items:start;padding:12vh 24px}
 @media(max-width:700px){
 .access{padding:22px 18px}
