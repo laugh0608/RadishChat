@@ -6,7 +6,7 @@
 
 ## 接下来的事项
 
-1. 在 `dev` 继续单人可验收的 [WEB-02](../topics/clients.md#web-02) 开发。下一项从空会话列表用键盘发起首个私聊，核对对方用户名有误时的读屏提示，以及修正后能否进入会话并发出第一条消息。[已有的首次创建键盘验收](../records/2026-11-25-web-keyboard-navigation.md)
+1. 在 `dev` 继续单人可验收的 [WEB-02](../topics/clients.md#web-02) 开发。下一项从登录入口复核输错密码后的读屏提示和键盘纠错，再对照登录、导航、消息和错误恢复四项要求，汇总本机验收结果。[已有的登录与键盘验收](../records/2026-11-25-web-keyboard-navigation.md)
 2. 有受邀成员和目标实例时，再安排受控小群内测。开放前确认 HTTPS 入口、邀请准入、维护权限及备份恢复。让小群完成一件原本就要商量的事，观察成员是否再次使用、断线后能否接上原话题，再据此评估讨论串等候选能力。[阶段出口](../planning/project-plan.md#里程碑与阶段出口) · [部署步骤](../../deploy/README.md)
 3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
 
@@ -23,6 +23,8 @@ P2 Web 的实时连接状态、键盘聊天主流程及普通群正文和 Bot �
 刷新后重新打开会话，Chrome 的编辑框说明和发送按钮能区分普通草稿与待确认草稿。桌面私聊和窄屏群聊均验证了原样重试只保留一条消息。[草稿恢复与键盘重试验收](../records/2026-11-25-web-keyboard-navigation.md#restored-drafts)
 
 普通成员编辑群消息时被移出的场景已通过 Chrome 与 Orca 的桌面、窄屏验收。撤权提示播报一次，焦点回到列表，成员可用键盘进入私聊并继续发消息。[成员撤权读屏验收](../records/2026-11-25-web-keyboard-navigation.md#membership-loss-speech)
+
+首次发起私聊时，用户名错误已关联到输入框。Chrome 与 Orca 验证了从空列表听取错误、修正用户名、打开私聊并送达第一条消息的过程。[首次私聊纠错验收](../records/2026-11-25-web-keyboard-navigation.md#first-direct-recovery)
 
 **P1 Web 聊天与自部署内测的候选版本已通过本机联合验收。** 本地检查基线、合成预览 v1 样本、默认准入与本地会话、公网邀请码、私聊唯一性和成员操作、外部登录禁用复验已通过单项验收。[基线和迁移样本](../records/2026-11-14-p1-local-baseline.md) · [本地会话验收](../records/2026-11-15-auth-local-sessions.md) · [邀请码验收](../records/2026-11-15-auth-invite.md) · [会话与成员验收](../records/2026-11-15-msg-room-membership.md) · [外部登录禁用验收](../records/2026-11-15-auth-oidc-disabled.md)
 

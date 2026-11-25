@@ -150,24 +150,31 @@ function MessageBody({body}: {body: string}) {
 
 function NewRoom({kind, onCancel, onOpen}: {kind: Room['kind']; onCancel: () => void; onOpen: (id: number) => void}) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{message: string; usernameInvalid: boolean}>();
+  const usernameInput = useRef<HTMLInputElement>(null);
   return <form className="new-room stack" onSubmit={async (e) => {
     e.preventDefault();
     if (busy) return;
     const values = new FormData(e.currentTarget);
-    setBusy(true);setError('');
+    setBusy(true);setError(undefined);
     try {
       const {id} = await api<{id: number}>(`/rooms/${kind}`, 'POST', kind === 'direct' ? {username: values.get('username')} :
         {name: values.get('name'), usernames: String(values.get('usernames') ?? '').split(/[\s,，、]+/).filter(Boolean)});
       onOpen(id);
-    } catch (err) {setError(errorText(err));}
-    finally {setBusy(false);}
+    } catch (err) {
+      const usernameInvalid = kind === 'direct' && err instanceof RequestError && (err.status === 400 || err.status === 404);
+      if (!usernameInvalid || usernameInput.current?.value === values.get('username')) {
+        setError({message: errorText(err), usernameInvalid});
+      }
+    } finally {setBusy(false);}
   }}>
-    {kind === 'direct' ? <label>对方用户名<input autoFocus name="username" required maxLength={32} placeholder="完整用户名" /></label> :
+    {kind === 'direct' ? <label>对方用户名<input autoFocus ref={usernameInput} name="username" required maxLength={32} placeholder="完整用户名"
+      aria-invalid={error?.usernameInvalid || undefined} aria-errormessage={error?.usernameInvalid ? 'new-room-error' : undefined}
+      onChange={() => {if (error?.usernameInvalid) setError(undefined);}} /></label> :
       <><label>群名称<input autoFocus name="name" required maxLength={64} /></label>
       <label>初始成员 <small>可选</small><input name="usernames" placeholder="用户名，用逗号隔开" /></label></>}
     <div className="row"><button className="primary" aria-disabled={busy}>{kind === 'direct' ? '打开私聊' : '创建群组'}</button><button type="button" className="secondary" disabled={busy} onClick={onCancel}>取消</button></div>
-    {error && <span className="error" role="alert">{error}</span>}
+    {error && <span id="new-room-error" className="error" role="alert">{error.message}</span>}
   </form>;
 }
 
