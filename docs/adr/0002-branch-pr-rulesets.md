@@ -26,3 +26,9 @@
 - 初始 CI 是规划阶段的治理基线。正式产品变更晋级前，在 [BASE-03](../topics/foundation.md#base-03) 中把实际 Go 和 React 基线纳入聚合。
 
 采用前需核对 Ruleset JSON、GitHub 仓库合并选项、PR 模板和 CI 名称。分支与规则变更同步本 ADR 及[仓库治理](../governance/repository.md)。
+
+## 二进制资产门禁
+
+本仓采用 [Radish 系列资产规则 v1](https://github.com/RadishIntelligence/.github/tree/main/asset-policy/v1)。单个二进制超过 5 MiB 时须登记例外，新增二进制合计超过 10 MiB 时提示复核。本仓的输出路径和例外以 [policy.tsv](../../.radish-assets/policy.tsv) 为准。
+
+新克隆在仓库根目录运行 `git config --local core.hooksPath .githooks` 启用本地钩子。PR 检查会核对新增提交中的资产。可用 `bash .radish-assets/check.sh --staged` 检查暂存区。
