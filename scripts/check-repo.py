@@ -10,6 +10,7 @@ import subprocess
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+ARCHITECTURE_MAP = "docs/architecture/architecture-map.html"
 REQUIRED = (
     "README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "SECURITY.md",
     "CODE_OF_CONDUCT.md", ".editorconfig", ".gitattributes", ".gitignore",
@@ -17,7 +18,7 @@ REQUIRED = (
     ".github/ISSUE_TEMPLATE/bug-report.yml", ".github/ISSUE_TEMPLATE/change-proposal.yml",
     ".github/rulesets/README.md", ".github/rulesets/master-protection.json",
     ".github/workflows/pr-check.yml", "web/package.json", "docs/README.md", "docs/status/current.md",
-    "docs/planning/project-plan.md", "docs/topics/README.md",
+    "docs/planning/project-plan.md", "docs/topics/README.md", ARCHITECTURE_MAP,
     "docs/governance/collaboration.md", "docs/governance/repository.md",
     "docs/adr/0002-branch-pr-rulesets.md",
 )
@@ -77,12 +78,70 @@ def link_problems(path, text):
             parsed = urlsplit(link)
             if parsed.scheme or parsed.netloc or parsed.path.startswith("/"):
                 continue
-            target = (path.parent / unquote(parsed.path)).resolve() if parsed.path else path
-            if not target.is_relative_to(ROOT) or not target.exists():
-                yield f"{path.relative_to(ROOT)}: unresolved link {link}"
-            elif parsed.fragment and target.suffix == ".md":
-                if unquote(parsed.fragment) not in anchors(read_text(target)):
-                    yield f"{path.relative_to(ROOT)}: unresolved anchor {link}"
+            problem = local_link_problem(path, link)
+            if problem:
+                yield f"{path.relative_to(ROOT)}: {problem}"
+
+
+def local_link_problem(path, link):
+    parsed = urlsplit(link)
+    target = (path.parent / unquote(parsed.path)).resolve() if parsed.path else path
+    if not target.is_relative_to(ROOT) or not target.exists():
+        return f"unresolved link {link}"
+    if parsed.fragment and target.suffix == ".md" and unquote(parsed.fragment) not in anchors(read_text(target)):
+        return f"unresolved anchor {link}"
+
+
+def architecture_problems(expected):
+    path = ROOT / ARCHITECTURE_MAP
+    html = read_text(path)
+    match = re.search(r'<script type="application/json" id="map-data">(.*?)</script>', html, re.DOTALL)
+    if not match:
+        yield f"{ARCHITECTURE_MAP}: missing map-data"
+        return
+    nodes = json.loads(match[1])
+    by_id = {node["id"]: node for node in nodes}
+    roots = [node["id"] for node in nodes if node["parent"] is None]
+    if len(by_id) != len(nodes) or len(roots) != 1:
+        yield f"{ARCHITECTURE_MAP}: expected unique node IDs and one root"
+        return
+    for missing in sorted(expected.keys() - by_id.keys()):
+        yield f"{ARCHITECTURE_MAP}: missing topic or implementation task {missing}"
+    for key, node in by_id.items():
+        context = f"{ARCHITECTURE_MAP} [{key}]"
+        if not all(isinstance(node[field], str) and node[field].strip() for field in ("id", "title", "stage", "note")):
+            yield f"{context}: missing node description or stage"
+        if node["status"] not in {"已完成", "进行中", "待验收", "待开始"}:
+            yield f"{context}: unknown execution status"
+        seen = set()
+        ancestor = key
+        while ancestor != roots[0]:
+            if ancestor not in by_id or ancestor in seen:
+                yield f"{context}: broken parent chain at {ancestor}"
+                break
+            seen.add(ancestor)
+            ancestor = by_id[ancestor]["parent"]
+        for field in ("upstream", "focus"):
+            refs = node[field] if field == "upstream" else node.get(field, [])
+            if (not isinstance(refs, list) or key in refs or len(set(refs)) != len(refs)
+                    or set(refs) - by_id.keys()):
+                yield f"{context}: invalid {field} references {refs}"
+        links = set()
+        if not node["sources"]:
+            yield f"{context}: missing supporting source"
+        for label, href in node["sources"]:
+            parsed = urlsplit(href)
+            if not label.strip() or not parsed.path or parsed.scheme or parsed.netloc or parsed.path.startswith("/"):
+                yield f"{context}: expected a labeled repository-relative source, got {href}"
+                continue
+            problem = local_link_problem(path, href)
+            if problem:
+                yield f"{context}: {problem}"
+            links.add(href)
+        if key in expected:
+            parent, source = expected[key]
+            if node["parent"] != parent or source not in links:
+                yield f"{context}: expected parent {parent} and owner link {source}"
 
 
 def workflow_problems(workflow):
@@ -157,16 +216,26 @@ def governance_problems():
     topics = ROOT / "docs/topics"
     index = read_text(topics / "README.md")
     owners = {}
+    map_owners = {}
+    for topic, entries in re.findall(r"^\| \[[^\]]+\]\(([^)#]+\.md)\) \| (.+) \|$", index, re.MULTILINE):
+        group = Path(topic).stem
+        map_owners[group] = ("capabilities", f"../topics/{topic}")
+        for href in INLINE_LINK.findall(entries):
+            map_owners[href.partition("#")[2]] = (group, f"../topics/{href}")
     for path in sorted(topics.glob("*.md")):
         if path.name == "README.md":
             continue
-        for item in ROUTE.findall(read_text(path)):
+        content = read_text(path)
+        for item in ROUTE.findall(content):
             if item in owners:
                 yield f"{item} has multiple owners: {owners[item]} and {path.name}."
             owners[item] = path.name
             anchor = f"{path.name}#{item.lower()}"
             if index.count(f"]({anchor})") != 1:
                 yield f"{item} must have one link to its owner in the topic index."
+        for task in re.findall(r'^\| <a id="([a-z]+-\d+-\d+)">', content, re.MULTILINE):
+            map_owners[task] = (task.rsplit("-", 1)[0], f"../topics/{path.name}#{task}")
+    yield from architecture_problems(map_owners)
 
 
 def git(*args):

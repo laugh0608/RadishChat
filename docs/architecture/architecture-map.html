@@ -1,0 +1,1658 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="data:,">
+  <title>RadishChat · 架构与进度图</title>
+  <style>
+    :root {
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      color: #20372b;
+      background: #f6f5ee;
+      --ink: #20372b;
+      --green: #27583e;
+      --muted: #57675c;
+      --rule: #ced7ca;
+      --panel: #fffef9;
+      --wire: #92a999;
+      --view-height: clamp(430px, 65vh, 860px);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    h1, h2, h3, p { margin: 0; }
+    button, input, select { font: inherit; color: inherit; }
+    button, select { cursor: pointer; }
+    button:disabled { opacity: .45; cursor: default; }
+    a { color: var(--green); text-underline-offset: 3px; }
+    :focus-visible { outline: 3px solid #b6772d; outline-offset: 2px; }
+    .page { margin: 0 auto; max-width: 1740px; padding-inline: clamp(14px, 3.4vw, 60px); }
+    header { border-bottom: 1px solid var(--rule); }
+    header .page, .brand, nav, .intro, .tools, .board-head, .zoom, .meta { display: flex; align-items: center; }
+    header .page { min-height: 58px; justify-content: space-between; gap: 20px; }
+    .brand { gap: 10px; font-size: 19px; font-weight: 750; letter-spacing: -.035em; }
+    .brand small { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: .06em; }
+    .mark { display: grid; place-items: center; background: var(--green); border-radius: 9px; width: 31px; height: 31px; }
+    .mark::before { content: ""; width: 14px; height: 10px; border: 2px solid white; border-radius: 3px 3px 3px 0; transform: skewY(-6deg); }
+    nav { gap: 18px; font-size: 13px; }
+    .intro { align-items: end; justify-content: space-between; gap: 16px; margin: 26px 0 18px; }
+    h1 { font: 700 clamp(30px, 3.3vw, 48px)/1.2 "Songti SC", "Noto Serif CJK SC", Georgia, serif; letter-spacing: -.045em; }
+    .intro p, .date { color: var(--muted); font-size: 13px; }
+    .intro p { margin-top: 8px; line-height: 1.55; }
+    time, output, .code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .date { white-space: nowrap; }
+    .tools { flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .tools input, .tools select, .tools button, .zoom button {
+      background: var(--panel); border: 1px solid var(--rule); border-radius: 7px; min-height: 36px; padding: 6px 11px; font-size: 13px;
+    }
+    .tools input { width: min(310px, 100%); }
+    .tools button:hover, .zoom button:hover:enabled, .relation:hover { background: #eaf0e5; }
+    #reset { margin-left: auto; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr) clamp(275px, 23%, 355px); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; background: var(--panel); }
+    .board { min-width: 0; }
+    .board-head { padding: 7px 14px; gap: 9px; border-bottom: 1px solid var(--rule); min-height: 44px; background: #fafbf5; }
+    .board-head strong { font-size: 14px; }
+    #count, .zoom { font-size: 12px; color: var(--muted); }
+    .zoom { gap: 6px; margin-left: auto; }
+    .zoom button { min-height: 28px; min-width: 28px; padding: 1px 5px; }
+    output { min-width: 4ch; text-align: center; }
+    #viewport { height: var(--view-height); overflow: auto; overscroll-behavior: contain; background-color: #f2f5ed; background-image: radial-gradient(#c6d2c3 .8px, transparent .8px); background-size: 16px 16px; }
+    #diagram { width: max-content; min-width: 100%; min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 14px clamp(18px, 3vw, 44px); }
+    .tree, .twig { display: flex; position: relative; align-items: center; }
+    .children { position: relative; padding-left: 22px; }
+    .twig { padding: 4px 0 4px 22px; }
+    .children::before, .twig::before { position: absolute; content: ""; left: 0; top: 50%; width: 22px; border-top: 1px solid var(--wire); }
+    .twig::after { position: absolute; content: ""; left: 0; top: 0; bottom: 0; border-left: 1px solid var(--wire); }
+    .twig:first-child::after { top: 50%; }
+    .twig:last-child::after { bottom: 50%; }
+    .twig:only-child::after { display: none; }
+    .card { display: flex; width: 212px; flex: none; background: var(--panel); border: 1px solid #b9c8b7; border-radius: 8px; box-shadow: 0 2px 3px #2b46210a; }
+    .card[data-level="0"] { background: var(--green); color: white; width: 154px; border-color: var(--green); }
+    .card[data-level="1"] { width: 168px; background: #e4ecdd; }
+    .card.selected { outline: 2px solid #397553; outline-offset: 2px; }
+    .pick, .fold { background: transparent; border: 0; }
+    .pick { padding: 7px 10px; text-align: left; min-width: 0; flex: 1; border-radius: 7px; }
+    .pick strong { display: block; font-size: 13px; line-height: 1.45; }
+    .pick .meta { margin-top: 3px; font-size: 11px; gap: 7px; }
+    .meta { flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 12px; }
+    .card[data-level="0"] .meta { color: #eef5ec; }
+    .state { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); box-shadow: inset 0 0 0 1px #0002; }
+    [data-status="已完成"] { --tone: #42865d; }
+    [data-status="进行中"] { --tone: #dc9c3b; }
+    [data-status="待验收"] { --tone: #6386ba; }
+    [data-status="待开始"] { --tone: #959d94; }
+    .fold { border-left: 1px solid #92a68f55; min-width: 29px; border-radius: 0 7px 7px 0; }
+    .pick:hover, .fold:hover { background: #9bb59228; }
+    .detail { padding: 18px; border-left: 1px solid var(--rule); max-height: calc(var(--view-height) + 45px); overflow: auto; }
+    .detail h2 { font-size: 23px; line-height: 1.4; margin: 8px 0; }
+    .detail h3 { margin: 16px 0 8px; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 13px; }
+    .path, .code { font-size: 11px; line-height: 1.6; color: var(--muted); }
+    .code { letter-spacing: .03em; }
+    .detail p, .empty { font-size: 14px; line-height: 1.7; }
+    .detail p { margin-top: 12px; }
+    .relations { display: flex; flex-wrap: wrap; gap: 6px; }
+    .relation { border: 1px solid var(--rule); background: #f2f5ec; color: var(--green); border-radius: 6px; padding: 5px 8px; font-size: 12px; text-align: left; }
+    .sources { display: grid; gap: 6px; font-size: 13px; overflow-wrap: anywhere; }
+    .detail-jump { display: none; }
+    .detail-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .back { white-space: nowrap; color: var(--green); border: 0; padding: 2px; background: transparent; text-decoration: underline; }
+    footer { font-size: 12px; line-height: 1.8; color: var(--muted); padding-block: 12px 24px; }
+    summary { cursor: pointer; color: var(--green); }
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-block: 8px; }
+    @media (max-width: 800px) {
+      header .page { min-height: 46px; }
+      .brand small { display: none; }
+      nav { gap: 10px; }
+      .intro { align-items: start; flex-direction: column; gap: 8px; margin-top: 18px; }
+      .tools input { flex: 1; min-width: 155px; }
+      .workspace { display: block; }
+      .detail { max-height: none; border-left: 0; border-top: 1px solid var(--rule); }
+      #viewport { height: clamp(280px, 46dvh, 520px); }
+      .detail-jump { display: inline; font-size: 12px; }
+      .board-head { flex-wrap: wrap; gap: 6px; padding-inline: 9px; }
+      .card { width: 180px; }
+      .card[data-level="0"] { width: 120px; }
+      .card[data-level="1"] { width: 144px; }
+      .children, .twig { padding-left: 13px; }
+      .children::before, .twig::before { width: 13px; }
+    }
+    @media (max-width: 450px) {
+      .tools input { width: calc(100% - 112px); flex: auto; }
+      #reset { margin-left: 0; }
+      .brand { font-size: 16px; }
+      nav { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header><div class="page">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>RadishChat <small>萝卜聊天</small></div>
+    <nav aria-label="项目文档"><a href="../status/current.md">当前状态</a><a href="../topics/README.md">专题地图</a><a href="../planning/project-plan.md">整体规划</a></nav>
+  </div></header>
+  <main class="page">
+    <div class="intro">
+      <div><h1>架构与进度图</h1><p>展开树枝查看模块归属，选择节点追踪上下游、实现与验收依据。</p></div>
+      <div class="date">最近复核 · <time datetime="2026-11-30">2026-11-30</time></div>
+    </div>
+    <div class="tools">
+      <input type="search" id="search" aria-label="搜索节点" placeholder="搜索模块、编号、阶段或源码">
+      <select id="status" aria-label="筛选执行状态">
+        <option value="">全部状态</option><option>已完成</option><option>进行中</option><option>待验收</option><option>待开始</option>
+      </select>
+      <button id="reset">返回总览</button><button id="expand">展开全树</button>
+    </div>
+    <div class="workspace">
+      <section class="board" aria-label="项目模块树">
+        <div class="board-head">
+          <strong>模块树</strong><span id="count" role="status"></span>
+          <a class="detail-jump" href="#detail">查看详情 ↓</a>
+          <div class="zoom" aria-label="缩放"><button id="smaller" aria-label="缩小">−</button><output id="scale" aria-label="缩放比例">100%</output><button id="larger" aria-label="放大">＋</button></div>
+        </div>
+        <div id="viewport" tabindex="0" aria-label="可横向和纵向滚动的模块树"><div id="diagram"></div></div>
+      </section>
+      <aside class="detail" id="detail" tabindex="-1" aria-label="选中节点的详情"></aside>
+    </div>
+    <noscript>请启用 JavaScript 查看交互树。也可通过页首的专题地图和当前状态查看项目进度。</noscript>
+  </main>
+  <footer class="page"><details>
+    <summary>如何读图与维护</summary>
+    <div class="legend"><span class="state" data-status="已完成">已完成 · 所列范围已验收</span><span class="state" data-status="进行中">进行中 · 已有交付，仍有待办</span><span class="state" data-status="待验收">待验收 · 实现待复验</span><span class="state" data-status="待开始">待开始 · 待排期或等待条件</span></div>
+    <p>树枝表示归属。上游提供数据、服务或交付前提，下游由引用反查。选中依赖可跳到另一条树枝。单独复制 HTML 可离线浏览，依据链接按仓库目录打开。</p>
+    <p>模块变化时同批同步，每个开发周收尾复核。<a href="../governance/collaboration.md#architecture-map-sync">架构图同步约定</a></p>
+  </details></footer>
+  <script type="application/json" id="map-data">
+[
+  {
+    "id": "radishchat",
+    "parent": null,
+    "title": "RadishChat",
+    "stage": "P2",
+    "status": "进行中",
+    "note": "P1 已合入稳定主线。P2 候选 fd6232d 已通过本机 HTTPS 双实例联合验收，dev 正在补齐 Web 登录纠错的读屏证据。受邀成员和目标实例就绪后安排小群内测。",
+    "upstream": [],
+    "sources": [
+      ["当前状态", "../status/current.md"],
+      ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"],
+      ["2026-11-25 Web 开发回顾", "../records/2026-11-25-web-02-review.md"]
+    ],
+    "focus": ["login-speech", "beta"]
+  },
+  {
+    "id": "runtime",
+    "parent": "radishchat",
+    "title": "运行架构",
+    "stage": "P1–P2",
+    "status": "进行中",
+    "note": "一个实例运行一个 Go 服务，提供同源 React Web、REST 与 SSE，使用独立的 SQLite 数据库。Bot 进程从实例外拉取事件，部署者在本机执行维护命令。",
+    "upstream": [],
+    "sources": [
+      ["RadishChat 项目整体规划", "../planning/project-plan.md"],
+      ["RadishChat Web API v1", "../api/v1.md"],
+      ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
+    ]
+  },
+  {
+    "id": "capabilities",
+    "parent": "radishchat",
+    "title": "能力专题",
+    "stage": "P0–P4",
+    "status": "进行中",
+    "note": "按七个专题查找功能合同、实施切片和验收记录。每项能力由一个专题维护，跨专题调用通过上下游追踪。",
+    "upstream": [],
+    "sources": [
+      ["能力专题地图", "../topics/README.md"]
+    ]
+  },
+  {
+    "id": "milestones",
+    "parent": "radishchat",
+    "title": "阶段与交付",
+    "stage": "P0–P4",
+    "status": "进行中",
+    "note": "从阶段出口查看已交付的范围、候选验证环境和使用反馈。P2 候选、后续 Web 验收和受邀成员使用各有独立记录。",
+    "upstream": [],
+    "sources": [
+      ["RadishChat 项目整体规划", "../planning/project-plan.md"],
+      ["当前状态", "../status/current.md"]
+    ]
+  },
+  {
+    "id": "host",
+    "parent": "runtime",
+    "title": "实例与存储",
+    "stage": "P1–P2",
+    "status": "已完成",
+    "note": "Go 单进程打开实例数据库并注册路由。候选镜像内的进程同时提供 Web 产物与版本化接口。",
+    "upstream": [],
+    "sources": [
+      ["main.go", "../../cmd/radishchat/main.go"],
+      ["server.go", "../../internal/chat/server.go"],
+      ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
+    ]
+  },
+  {
+    "id": "db",
+    "parent": "host",
+    "title": "SQLite · 实例数据库",
+    "stage": "P1–P2",
+    "status": "已完成",
+    "note": "SQLite 保存账号、成员资格、消息、Bot 安装与事件，以及恢复、举报和审计数据。v1 至 v10 按版本在事务内迁移到 v11。",
+    "upstream": [],
+    "sources": [
+      ["store.go", "../../internal/chat/store.go"],
+      ["SQLite 升级与回退", "../topics/deployment.md#sqlite-v2-migration"],
+      ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
+    ]
+  },
+  {
+    "id": "http",
+    "parent": "host",
+    "title": "Go · REST API v1",
+    "stage": "P1–P2",
+    "status": "已完成",
+    "note": "/api/v1/info 通告实例能力。服务端分别校验真人 Cookie 与 Bot Bearer，真人写请求校验 Origin，/healthz 检查数据库连接。",
+    "upstream": ["db"],
+    "sources": [
+      ["server.go", "../../internal/chat/server.go"],
+      ["RadishChat Web API v1", "../api/v1.md"],
+      ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
+    ]
+  },
+  {
+    "id": "sse",
+    "parent": "host",
+    "title": "SSE · 实时同步提示",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "服务端向已登录账号发送 sync 信号，浏览器随后按成员资格和游标从 REST 接口补拉。事件流中不传正文。",
+    "upstream": ["http"],
+    "sources": [
+      ["events.go", "../../internal/chat/events.go"],
+      ["P1 消息分页与补拉验收", "../records/2026-11-15-message-paging-sync.md"]
+    ]
+  },
+  {
+    "id": "retention",
+    "parent": "host",
+    "title": "Bot 事件清理",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "服务启动时开启清理任务，每分钟清理到期命令事件并更新安装的可用游标边界。进程关闭时停止。",
+    "upstream": ["db"],
+    "sources": [
+      ["bot_event_cleanup.go", "../../internal/chat/bot_event_cleanup.go"],
+      ["BOT-02-01 命令事件入队与拉取本机验收", "../records/2026-11-15-bot-command-delivery.md"]
+    ]
+  },
+  {
+    "id": "browser",
+    "parent": "runtime",
+    "title": "React · Web 客户端",
+    "stage": "P1–P2",
+    "status": "进行中",
+    "note": "同源 Web 展示账号、会话与群管理。P1 聊天工作区完成联合验收，P2 按用户场景补验键盘和读屏。",
+    "upstream": ["http", "sse"],
+    "sources": [
+      ["main.tsx", "../../web/src/main.tsx"],
+      ["api.ts", "../../web/src/api.ts"],
+      ["2026-11-25 Web 开发回顾", "../records/2026-11-25-web-02-review.md"]
+    ]
+  },
+  {
+    "id": "web-shell",
+    "parent": "browser",
+    "title": "账号入口与会话工作区",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "按实例地址导航，加载能力信息与当前用户，显示私聊、小群、成员面板和聊天编辑区。",
+    "upstream": ["http", "sse"],
+    "sources": [
+      ["main.tsx", "../../web/src/main.tsx"],
+      ["api.ts", "../../web/src/api.ts"],
+      ["style.css", "../../web/src/style.css"],
+      ["P1 Web 本地准入与聊天主路径验收", "../records/2026-11-15-web-local-chat.md"]
+    ]
+  },
+  {
+    "id": "web-draft",
+    "parent": "browser",
+    "title": "标签页草稿与重试",
+    "stage": "P1–P2",
+    "status": "已完成",
+    "note": "sessionStorage 按实例源、账号、会话、成员资格隔离草稿。确认后清理，响应丢失时保留原发送标识。",
+    "upstream": ["msg-02-01"],
+    "sources": [
+      ["drafts.ts", "../../web/src/drafts.ts"],
+      ["刷新后恢复草稿与重试发送", "../records/2026-11-25-web-keyboard-navigation.md#restored-drafts"]
+    ]
+  },
+  {
+    "id": "web-panels",
+    "parent": "browser",
+    "title": "Bot 面板与群消息举报",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "所有者签发凭据，群主同意安装，成员查看实际权限、发出命令或举报自己可读的群消息。",
+    "upstream": ["bot-01-02", "ops-02-02"],
+    "sources": [
+      ["bots.tsx", "../../web/src/bots.tsx"],
+      ["report.tsx", "../../web/src/report.tsx"],
+      ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
+    ]
+  },
+  {
+    "id": "bot-worker",
+    "parent": "runtime",
+    "title": "外部 Bot 进程",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "自托管 Go pingbot 在实例外运行，以 Bearer 和安装 ID 短轮询命令、回复并保存游标。独立 Python 实现复验同一公开接口。",
+    "upstream": ["bot-02-01", "bot-02-02"],
+    "sources": [
+      ["main.go", "../../examples/pingbot/main.go"],
+      ["poll.go", "../../examples/pingbot/poll.go"],
+      ["independent_bot.py", "../../testdata/bot-acceptance/independent_bot.py"],
+      ["BOT-02-03 示例 Bot 与独立接入验收", "../records/2026-11-17-bot-independent-acceptance.md"]
+    ]
+  },
+  {
+    "id": "operations",
+    "parent": "runtime",
+    "title": "部署与维护入口",
+    "stage": "P1–P2",
+    "status": "已完成",
+    "note": "镜像封装 Go 服务及构建后的 Web。HTTPS 反代提供浏览器入口，部署权限持有者通过本地命令管理实例。",
+    "upstream": [],
+    "sources": [
+      ["候选镜像和 HTTPS 验收", "../../deploy/README.md"],
+      ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
+    ]
+  },
+  {
+    "id": "https",
+    "parent": "operations",
+    "title": "Docker Compose 与 Caddy",
+    "stage": "P1–P2",
+    "status": "已完成",
+    "note": "镜像通过独立数据卷保存状态。两套 Caddy HTTPS 主机名和隔离数据卷用于验证同版本实例之间的身份及历史隔离。",
+    "upstream": ["host"],
+    "sources": [
+      ["Dockerfile", "../../Dockerfile"],
+      ["compose.yaml", "../../deploy/compose.yaml"],
+      ["Caddyfile.example", "../../deploy/Caddyfile.example"],
+      ["compose.acceptance.yaml", "../../deploy/compose.acceptance.yaml"],
+      ["Caddyfile.acceptance", "../../deploy/Caddyfile.acceptance"],
+      ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
+    ]
+  },
+  {
+    "id": "cli",
+    "parent": "operations",
+    "title": "部署维护 CLI",
+    "stage": "P1–P2",
+    "status": "已完成",
+    "note": "维护者通过 radishchat 子命令操作数据库，执行离线备份恢复、账号维护、举报结案、受控导出与留存清理。",
+    "upstream": ["db"],
+    "sources": [
+      ["main.go", "../../cmd/radishchat/main.go"],
+      ["reports.go", "../../cmd/radishchat/reports.go"],
+      ["governance_data.go", "../../cmd/radishchat/governance_data.go"],
+      ["候选镜像和 HTTPS 验收", "../../deploy/README.md"],
+      ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
+    ]
+  },
+  {
+    "id": "identity",
+    "parent": "capabilities",
+    "title": "账号、身份与设备",
+    "stage": "P1–P3 / 后续",
+    "status": "进行中",
+    "note": "本地准入、停用和恢复已经验收。真实 Radish 登录等待发行方，设备信任在 P3 评审。",
+    "upstream": [],
+    "sources": [
+      ["账号、身份与设备", "../topics/identity.md"]
+    ]
+  },
+  {
+    "id": "auth-01",
+    "parent": "identity",
+    "title": "本地账号、会话与准入",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "本地注册默认关闭，受控开放与邀请码模式按实例配置。HttpOnly 会话与同源写入已在候选环境验收。",
+    "upstream": ["http"],
+    "sources": [
+      ["实施依据 · AUTH-01", "../topics/identity.md#auth-01"],
+      ["auth.go", "../../internal/chat/auth.go"]
+    ]
+  },
+  {
+    "id": "auth-01-01",
+    "parent": "auth-01",
+    "title": "默认准入和本地会话",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "默认关闭注册，受控开放后可建号。关停注册后已有账号仍可登录，退出和过期会话失效。",
+    "upstream": ["base-03-01", "http"],
+    "sources": [
+      ["实施依据 · AUTH-01-01", "../topics/identity.md#auth-01-01"],
+      ["P1 默认准入与本地会话验收", "../records/2026-11-15-auth-local-sessions.md"]
+    ]
+  },
+  {
+    "id": "auth-01-02",
+    "parent": "auth-01",
+    "title": "公网邀请码准入",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "实例邀请码与注册模式联合校验，邀请码可轮换，关闭注册后有效码也不能新建账号。",
+    "upstream": ["auth-01-01"],
+    "sources": [
+      ["实施依据 · AUTH-01-02", "../topics/identity.md#auth-01-02"],
+      ["P1 公网邀请码准入验收", "../records/2026-11-15-auth-invite.md"]
+    ]
+  },
+  {
+    "id": "auth-02",
+    "parent": "identity",
+    "title": "Radish OIDC 登录",
+    "stage": "后续 · 延期",
+    "status": "待开始",
+    "note": "真实 Radish OIDC 联调等待稳定发行方、独立客户端、测试身份和 HTTPS 回调。已有合成发行方测试以及 P1 关闭外部登录的验收。",
+    "upstream": ["http"],
+    "sources": [
+      ["实施依据 · AUTH-02", "../topics/identity.md#auth-02"],
+      ["oidc.go", "../../internal/chat/oidc.go"]
+    ]
+  },
+  {
+    "id": "auth-02-01",
+    "parent": "auth-02",
+    "title": "复验外部登录禁用",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "P1 未配置外部登录时，Web 隐藏入口，发起及回调均返回 404，本地聊天可用。",
+    "upstream": ["auth-01-01"],
+    "sources": [
+      ["实施依据 · AUTH-02-01", "../topics/identity.md#auth-02-01"],
+      ["P1 外部登录禁用验收", "../records/2026-11-15-auth-oidc-disabled.md"]
+    ]
+  },
+  {
+    "id": "auth-03",
+    "parent": "identity",
+    "title": "账号恢复、停用与注销",
+    "stage": "P2 / 后续",
+    "status": "进行中",
+    "note": "本地账号停用、会话撤销、一次性恢复和重新开放已通过本机联合验收。注销、群主交接与外部身份恢复仍待评审。",
+    "upstream": ["auth-01"],
+    "sources": [
+      ["实施依据 · AUTH-03", "../topics/identity.md#auth-03"],
+      ["account.go", "../../internal/chat/account.go"],
+      ["account_recovery.go", "../../internal/chat/account_recovery.go"]
+    ]
+  },
+  {
+    "id": "auth-03-01",
+    "parent": "auth-03",
+    "title": "账号状态与停用撤权",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "停用账号后撤销会话、终止实时连接，并撤销其 Bot 凭据与安装。并发请求按事务状态处理。",
+    "upstream": ["auth-01", "bot-01"],
+    "sources": [
+      ["实施依据 · AUTH-03-01", "../topics/identity.md#auth-03-01"],
+      ["AUTH-03-01 本地账号停用验收", "../records/2026-11-17-account-disable.md"]
+    ]
+  },
+  {
+    "id": "auth-03-02",
+    "parent": "auth-03",
+    "title": "一次性恢复与重新开放",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "维护者核实身份后签发一次性恢复码。通过 Web 重置密码、重新登录，在恢复快照后复验。",
+    "upstream": ["auth-03-01"],
+    "sources": [
+      ["实施依据 · AUTH-03-02", "../topics/identity.md#auth-03-02"],
+      ["AUTH-03-02 一次性恢复与重新开放验收", "../records/2026-11-17-account-recovery.md"]
+    ]
+  },
+  {
+    "id": "auth-04",
+    "parent": "identity",
+    "title": "设备与会话管理",
+    "stage": "P3",
+    "status": "待开始",
+    "note": "拟定义站点会话和设备的列出、识别与撤销，并与加密私聊共同确认设备信任与密钥边界。",
+    "upstream": ["auth-01"],
+    "sources": [
+      ["实施依据 · AUTH-04", "../topics/identity.md#auth-04"]
+    ]
+  },
+  {
+    "id": "messaging",
+    "parent": "capabilities",
+    "title": "会话、消息与同步",
+    "stage": "P1–P2 / 后续",
+    "status": "进行中",
+    "note": "私聊、小群、消息确认、授权历史与 Markdown 已验收。讨论串和媒体等待使用反馈。",
+    "upstream": [],
+    "sources": [
+      ["会话、消息与同步", "../topics/messaging.md"]
+    ]
+  },
+  {
+    "id": "msg-01",
+    "parent": "messaging",
+    "title": "私聊、群组与成员权限",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "私聊按成员对保持唯一。群主维护小群成员，服务端用本次加入的历史边界校验读写。",
+    "upstream": ["auth-01", "db"],
+    "sources": [
+      ["实施依据 · MSG-01", "../topics/messaging.md#msg-01"],
+      ["rooms.go", "../../internal/chat/rooms.go"]
+    ]
+  },
+  {
+    "id": "msg-01-01",
+    "parent": "msg-01",
+    "title": "私聊唯一性和成员操作",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "并发发起私聊复用同一会话。群主添加、移除成员，普通成员可离群，跨实例及非成员请求被拒绝。",
+    "upstream": ["auth-01-01"],
+    "sources": [
+      ["实施依据 · MSG-01-01", "../topics/messaging.md#msg-01-01"],
+      ["P1 私聊唯一性和成员操作验收", "../records/2026-11-15-msg-room-membership.md"]
+    ]
+  },
+  {
+    "id": "msg-01-02",
+    "parent": "msg-01",
+    "title": "本次加入边界与撤权",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "当前成员资格带有加入边界，离群即撤权，再入群按新的加入点读取。",
+    "upstream": ["msg-01-01", "ops-01-02"],
+    "sources": [
+      ["实施依据 · MSG-01-02", "../topics/messaging.md#msg-01-02"],
+      ["P1 群成员加入边界与 SQLite v2 联合验收", "../records/2026-11-15-membership-sqlite-v2.md"]
+    ]
+  },
+  {
+    "id": "msg-02",
+    "parent": "messaging",
+    "title": "收发、离线补拉与历史",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "落库后确认，重试按 requestId 去重。前翻与增量补拉均按当前成员资格授权。",
+    "upstream": ["msg-01", "sse"],
+    "sources": [
+      ["实施依据 · MSG-02", "../topics/messaging.md#msg-02"],
+      ["P1 群历史授权", "../api/v1.md#group-history"]
+    ]
+  },
+  {
+    "id": "msg-02-01",
+    "parent": "msg-02",
+    "title": "消息确认与重试",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "消息提交后才确认。响应丢失可原样重试，重用标识改正文会得到冲突。",
+    "upstream": ["msg-01-01"],
+    "sources": [
+      ["实施依据 · MSG-02-01", "../topics/messaging.md#msg-02-01"],
+      ["P1 消息确认与 Markdown 验收", "../records/2026-11-15-message-confirmation-markdown.md"]
+    ]
+  },
+  {
+    "id": "msg-02-02",
+    "parent": "msg-02",
+    "title": "游标分页与同步",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "REST 游标按序前翻和补拉。持续写入、断线和重新入群时，客户端只取当前授权数据。",
+    "upstream": ["msg-01-02", "sse"],
+    "sources": [
+      ["实施依据 · MSG-02-02", "../topics/messaging.md#msg-02-02"],
+      ["P1 消息分页与补拉验收", "../records/2026-11-15-message-paging-sync.md"]
+    ]
+  },
+  {
+    "id": "msg-03",
+    "parent": "messaging",
+    "title": "Markdown 与正文格式",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "以 Markdown 原文持久化，Web 预览和阅读共用 GFM 渲染。正文上限为 8,000 个 Unicode 码点。",
+    "upstream": ["msg-02"],
+    "sources": [
+      ["实施依据 · MSG-03", "../topics/messaging.md#msg-03"],
+      ["main.tsx", "../../web/src/main.tsx"]
+    ]
+  },
+  {
+    "id": "msg-03-01",
+    "parent": "msg-03",
+    "title": "正文与渲染合同",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "预览与接收方核对 GFM、代码块、原始 HTML、链接与外部图片占位，验证渲染时的网络行为。",
+    "upstream": ["base-03-01", "msg-02-01"],
+    "sources": [
+      ["实施依据 · MSG-03-01", "../topics/messaging.md#msg-03-01"],
+      ["P1 消息确认与 Markdown 验收", "../records/2026-11-15-message-confirmation-markdown.md"]
+    ]
+  },
+  {
+    "id": "msg-04",
+    "parent": "messaging",
+    "title": "常用聊天能力与媒体",
+    "stage": "P2 候选 / 后续",
+    "status": "待开始",
+    "note": "回复、编辑、撤回、已读、搜索、通知、附件和群角色等待排序。优先结合小群实际使用评估讨论串。",
+    "upstream": ["msg-01", "msg-02", "beta", "lock-01"],
+    "sources": [
+      ["实施依据 · MSG-04", "../topics/messaging.md#msg-04"]
+    ]
+  },
+  {
+    "id": "clients",
+    "parent": "capabilities",
+    "title": "Web 与 Flutter 客户端",
+    "stage": "P1–P4",
+    "status": "进行中",
+    "note": "Web 工作区可用，键盘与隐私提示按场景验收。Flutter 的实例隔离和真机通知列入 P4。",
+    "upstream": [],
+    "sources": [
+      ["Web 与 Flutter 客户端", "../topics/clients.md"]
+    ]
+  },
+  {
+    "id": "web-01",
+    "parent": "clients",
+    "title": "Web 基础聊天工作区",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "桌面和窄屏已验收本地准入、聊天、恢复与撤权。两个 HTTPS 主机名间切换时账号、会话和草稿保持隔离。",
+    "upstream": ["auth-01", "msg-01", "msg-02", "msg-03"],
+    "sources": [
+      ["实施依据 · WEB-01", "../topics/clients.md#web-01"],
+      ["main.tsx", "../../web/src/main.tsx"]
+    ]
+  },
+  {
+    "id": "web-01-01",
+    "parent": "web-01",
+    "title": "本地准入与聊天主路径",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "桌面和窄屏走通本地登录、邀请准入、私聊与小群收发，普通会话展示服务端正文可见范围。",
+    "upstream": ["auth-01-01", "auth-01-02", "msg-01-01", "msg-02-01"],
+    "sources": [
+      ["实施依据 · WEB-01-01", "../topics/clients.md#web-01-01"],
+      ["P1 Web 本地准入与聊天主路径验收", "../records/2026-11-15-web-local-chat.md"]
+    ]
+  },
+  {
+    "id": "web-01-02",
+    "parent": "web-01",
+    "title": "发送恢复、撤权和重新加入",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "断线或确认丢失时从草稿恢复。撤权清除已打开会话与在途状态，再入群重新加载。",
+    "upstream": ["web-01-01", "msg-02-02"],
+    "sources": [
+      ["实施依据 · WEB-01-02", "../topics/clients.md#web-01-02"],
+      ["P1 Web 发送恢复与群成员撤权验收", "../records/2026-11-15-web-recovery.md"]
+    ]
+  },
+  {
+    "id": "web-01-03",
+    "parent": "web-01",
+    "title": "独立主机名间切换",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "同一浏览器在两个独立 HTTPS 主机名间往返，核对各自的 Cookie、账号、会话与草稿。",
+    "upstream": ["web-01-01", "ops-01-03"],
+    "sources": [
+      ["实施依据 · WEB-01-03", "../topics/clients.md#web-01-03"],
+      ["P1 实例切换与 SQLite 恢复验收", "../records/2026-11-15-instance-switch-and-restore.md"]
+    ]
+  },
+  {
+    "id": "web-02",
+    "parent": "clients",
+    "title": "可访问性与隐私提示",
+    "stage": "P2",
+    "status": "进行中",
+    "note": "键盘聊天、草稿恢复、连接与权限提示已有分项验收。桌面与窄屏本地登录失败后的实际读屏仍待复验。",
+    "upstream": ["web-01", "bot-01"],
+    "sources": [
+      ["实施依据 · WEB-02", "../topics/clients.md#web-02"],
+      ["2026-11-25 Web 开发回顾", "../records/2026-11-25-web-02-review.md"]
+    ]
+  },
+  {
+    "id": "app-01",
+    "parent": "clients",
+    "title": "Flutter 实例接入与凭据",
+    "stage": "P4",
+    "status": "待开始",
+    "note": "同一 Flutter 安装包拟连接不同 HTTPS 实例，通过系统浏览器回调并使用系统凭据存储。目标平台待选定。",
+    "upstream": ["http", "auth-04"],
+    "sources": [
+      ["实施依据 · APP-01", "../topics/clients.md#app-01"]
+    ]
+  },
+  {
+    "id": "app-02",
+    "parent": "clients",
+    "title": "移动同步、通知与发行",
+    "stage": "P4",
+    "status": "待开始",
+    "note": "拟在真机验证前后台同步、系统通知及预览权限、退出、安装和升级。",
+    "upstream": ["app-01", "msg-02"],
+    "sources": [
+      ["实施依据 · APP-02", "../topics/clients.md#app-02"]
+    ]
+  },
+  {
+    "id": "deployment",
+    "parent": "capabilities",
+    "title": "自部署与交付",
+    "stage": "P1–P2 / 后续",
+    "status": "进行中",
+    "note": "候选镜像、迁移、快照恢复和本机治理已验收。真实目标实例与正式版本分发仍待安排。",
+    "upstream": [],
+    "sources": [
+      ["自部署与交付", "../topics/deployment.md"]
+    ]
+  },
+  {
+    "id": "ops-01",
+    "parent": "deployment",
+    "title": "单实例部署、备份与升级",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "镜像、双实例 HTTPS、v1 样本迁移与失败回退已通过本机联合复验。公网目标入口待安排。",
+    "upstream": ["db"],
+    "sources": [
+      ["实施依据 · OPS-01", "../topics/deployment.md#ops-01"],
+      ["P1 候选版本本机联合验收", "../records/2026-11-15-p1-local-joint-acceptance.md"]
+    ]
+  },
+  {
+    "id": "ops-01-01",
+    "parent": "ops-01",
+    "title": "固定预览 v1 迁移样本",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "固定预览源码、生成命令和合成 v1 样本，为后续迁移及回退提供可复跑输入。",
+    "upstream": ["base-02"],
+    "sources": [
+      ["实施依据 · OPS-01-01", "../topics/deployment.md#ops-01-01"],
+      ["P1 本地检查基线与预览 v1 样本", "../records/2026-11-14-p1-local-baseline.md"],
+      ["RadishChat SQLite v1 迁移样本", "../../testdata/preview-v1/README.md"]
+    ]
+  },
+  {
+    "id": "ops-01-02",
+    "parent": "ops-01",
+    "title": "SQLite 初始化和迁移",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "干净库按当前结构初始化。升级 v1 时保守回填旧成员历史下限，未知版本拒绝启动，迁移失败完整回滚。",
+    "upstream": ["ops-01-01", "db"],
+    "sources": [
+      ["实施依据 · OPS-01-02", "../topics/deployment.md#ops-01-02"],
+      ["P1 群成员加入边界与 SQLite v2 联合验收", "../records/2026-11-15-membership-sqlite-v2.md"]
+    ]
+  },
+  {
+    "id": "ops-01-03",
+    "parent": "ops-01",
+    "title": "候选镜像与 HTTPS",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "干净安装候选镜像，复验健康检查、双主机名 HTTPS、实时补拉与容器重建后数据读回。",
+    "upstream": ["ops-01-02", "base-03-01", "https"],
+    "sources": [
+      ["实施依据 · OPS-01-03", "../topics/deployment.md#ops-01-03"],
+      ["P1 候选镜像与 HTTPS 验收", "../records/2026-11-15-candidate-https.md"]
+    ]
+  },
+  {
+    "id": "ops-01-04",
+    "parent": "ops-01",
+    "title": "备份恢复与重新登录",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "停服备份，恢复至新卷后旧登录会话失效。已验证迁移失败后用升级前备份恢复。",
+    "upstream": ["ops-01-02", "auth-01-01", "ops-01-03"],
+    "sources": [
+      ["实施依据 · OPS-01-04", "../topics/deployment.md#ops-01-04"],
+      ["P1 实例切换与 SQLite 恢复验收", "../records/2026-11-15-instance-switch-and-restore.md"],
+      ["backup.go", "../../internal/chat/backup.go"]
+    ]
+  },
+  {
+    "id": "ops-02",
+    "parent": "deployment",
+    "title": "实例治理、诊断与隐私",
+    "stage": "P2 首批",
+    "status": "已完成",
+    "note": "受控内测首批覆盖维护审计、普通群举报、结案、本人资料导出和到期清理。旧快照恢复后按原处置记录补做维护。",
+    "upstream": ["auth-01", "auth-03-01", "msg-01"],
+    "sources": [
+      ["实施依据 · OPS-02", "../topics/deployment.md#ops-02"],
+      ["OPS-02-03 受控导出、到期清理与恢复验收", "../records/2026-11-17-governance-data.md"]
+    ]
+  },
+  {
+    "id": "ops-02-01",
+    "parent": "ops-02",
+    "title": "维护权限与持久审计",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "本机维护 CLI 在事务内写审计，审计失败时账号及授权变更整体回滚。",
+    "upstream": ["auth-03-01"],
+    "sources": [
+      ["实施依据 · OPS-02-01", "../topics/deployment.md#ops-02-01"],
+      ["OPS-02-01 维护权限与持久审计验收", "../records/2026-11-17-maintenance-audit.md"],
+      ["maintenance_audit.go", "../../internal/chat/maintenance_audit.go"]
+    ]
+  },
+  {
+    "id": "ops-02-02",
+    "parent": "ops-02",
+    "title": "普通群举报与结案",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "当前成员举报可见群消息，维护者在本机审阅、结案并按需停用。重复操作结果一致。",
+    "upstream": ["ops-02-01", "msg-01"],
+    "sources": [
+      ["实施依据 · OPS-02-02", "../topics/deployment.md#ops-02-02"],
+      ["OPS-02-02 普通群举报与结案验收", "../records/2026-11-17-group-message-reports.md"],
+      ["reports.go", "../../internal/chat/reports.go"],
+      ["report_maintenance.go", "../../internal/chat/report_maintenance.go"]
+    ]
+  },
+  {
+    "id": "ops-02-03",
+    "parent": "ops-02",
+    "title": "数据处置与联合验收",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "导出本人资料和必要举报元数据，到期清理结案举报与审计。双实例复验旧快照恢复及补做处置。",
+    "upstream": ["ops-02-02", "ops-01-04"],
+    "sources": [
+      ["实施依据 · OPS-02-03", "../topics/deployment.md#ops-02-03"],
+      ["OPS-02-03 受控导出、到期清理与恢复验收", "../records/2026-11-17-governance-data.md"],
+      ["governance_data.go", "../../internal/chat/governance_data.go"]
+    ]
+  },
+  {
+    "id": "ops-03",
+    "parent": "deployment",
+    "title": "版本兼容与正式发布",
+    "stage": "后续",
+    "status": "待开始",
+    "note": "正式发行时定义兼容范围、镜像来源、升级回滚及目标平台验证，留下可追溯的版本和产物。",
+    "upstream": ["ops-01", "web-01"],
+    "sources": [
+      ["实施依据 · OPS-03", "../topics/deployment.md#ops-03"]
+    ]
+  },
+  {
+    "id": "bots",
+    "parent": "capabilities",
+    "title": "Bot 开放接口",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "独立 Bot 的凭据、群授权、命令投递与回复通过本机验收。双实例分别运行 Go 示例和独立 Python 接入。",
+    "upstream": [],
+    "sources": [
+      ["Bot 开放接口", "../topics/bots.md"]
+    ]
+  },
+  {
+    "id": "bot-01",
+    "parent": "bots",
+    "title": "Bot 身份、安装与授权",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "Bot 独立身份与轮换凭据绑定实例。群安装经角色授权，撤销或重装按安装 ID 隔离。",
+    "upstream": ["auth-01", "msg-01"],
+    "sources": [
+      ["实施依据 · BOT-01", "../topics/bots.md#bot-01"],
+      ["BOT-01-03 Web 管理与双实例恢复验收", "../records/2026-11-15-bot-web-management.md"]
+    ]
+  },
+  {
+    "id": "bot-01-01",
+    "parent": "bot-01",
+    "title": "独立身份与凭据",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "创建实例内独立 Bot，签发、轮换和撤销凭据，真人与 Bot 认证分别校验。",
+    "upstream": ["auth-01"],
+    "sources": [
+      ["实施依据 · BOT-01-01", "../topics/bots.md#bot-01-01"],
+      ["BOT-01-01 独立身份与凭据本机验收", "../records/2026-11-15-bot-identity-credentials.md"],
+      ["bots.go", "../../internal/chat/bots.go"]
+    ]
+  },
+  {
+    "id": "bot-01-02",
+    "parent": "bot-01",
+    "title": "群安装与撤权",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "群主发起安装，跨账号由 Bot 所有者审批。移除后立刻停止新访问，重装分配新安装 ID。",
+    "upstream": ["bot-01-01", "msg-01"],
+    "sources": [
+      ["实施依据 · BOT-01-02", "../topics/bots.md#bot-01-02"],
+      ["BOT-01-02 群安装与撤权本机验收", "../records/2026-11-15-bot-group-installations.md"],
+      ["bot_installations.go", "../../internal/chat/bot_installations.go"]
+    ]
+  },
+  {
+    "id": "bot-01-03",
+    "parent": "bot-01",
+    "title": "Web 管理与恢复复验",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "所有者与群主从 Web 管理安装和凭据，双实例恢复后须重新签发凭据并授予安装。",
+    "upstream": ["bot-01-02", "ops-01-04"],
+    "sources": [
+      ["实施依据 · BOT-01-03", "../topics/bots.md#bot-01-03"],
+      ["BOT-01-03 Web 管理与双实例恢复验收", "../records/2026-11-15-bot-web-management.md"]
+    ]
+  },
+  {
+    "id": "bot-02",
+    "parent": "bots",
+    "title": "事件、命令和示例 Bot",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "成员显式发起命令，Bot 按安装拉取并幂等回复。已在两个实例验证第三方按文档独立接入。",
+    "upstream": ["bot-01", "msg-02"],
+    "sources": [
+      ["实施依据 · BOT-02", "../topics/bots.md#bot-02"],
+      ["BOT-02-03 示例 Bot 与独立接入验收", "../records/2026-11-17-bot-independent-acceptance.md"]
+    ]
+  },
+  {
+    "id": "bot-02-01",
+    "parent": "bot-02",
+    "title": "命令事件入队与拉取",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "将显式命令入队，Bot 按安装和游标短轮询，校验限流、保留边界、缺口及撤权。",
+    "upstream": ["bot-01-02", "msg-02-01"],
+    "sources": [
+      ["实施依据 · BOT-02-01", "../topics/bots.md#bot-02-01"],
+      ["BOT-02-01 命令事件入队与拉取本机验收", "../records/2026-11-15-bot-command-delivery.md"],
+      ["bot_events.go", "../../internal/chat/bot_events.go"]
+    ]
+  },
+  {
+    "id": "bot-02-02",
+    "parent": "bot-02",
+    "title": "Bot 回复与群展示",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "回复按事件幂等写入，Web 展示 Bot 作者，普通消息顺序和历史权限沿用群合同。",
+    "upstream": ["bot-02-01", "msg-03"],
+    "sources": [
+      ["实施依据 · BOT-02-02", "../topics/bots.md#bot-02-02"],
+      ["BOT-02-02 Bot 回复与群展示本机验收", "../records/2026-11-15-bot-command-replies.md"],
+      ["bot_replies.go", "../../internal/chat/bot_replies.go"]
+    ]
+  },
+  {
+    "id": "bot-02-03",
+    "parent": "bot-02",
+    "title": "示例 Bot 与独立接入",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "Go 示例和独立 Python 客户端分别接入两个实例，验证命令、断线续读、轮换、移除及重装。",
+    "upstream": ["bot-02-02", "bot-worker"],
+    "sources": [
+      ["实施依据 · BOT-02-03", "../topics/bots.md#bot-02-03"],
+      ["BOT-02-03 示例 Bot 与独立接入验收", "../records/2026-11-17-bot-independent-acceptance.md"]
+    ]
+  },
+  {
+    "id": "privacy",
+    "parent": "capabilities",
+    "title": "端到端加密与消失消息",
+    "stage": "P1、P3 / 后续",
+    "status": "进行中",
+    "note": "普通聊天已交代服务端及备份的正文可见范围。加密私聊、限时消息与加密群按各自合同规划。",
+    "upstream": [],
+    "sources": [
+      ["端到端加密与消失消息", "../topics/privacy.md"]
+    ]
+  },
+  {
+    "id": "lock-01",
+    "parent": "privacy",
+    "title": "协议选型与加密私聊",
+    "stage": "P3",
+    "status": "待开始",
+    "note": "评估成熟协议、多设备确认与撤销、历史恢复及服务端元数据可见面。首个目标是一对一加密私聊。",
+    "upstream": ["auth-04"],
+    "sources": [
+      ["实施依据 · LOCK-01", "../topics/privacy.md#lock-01"]
+    ]
+  },
+  {
+    "id": "lock-02",
+    "parent": "privacy",
+    "title": "限时消息与阅后消失",
+    "stage": "P3",
+    "status": "待开始",
+    "note": "先确定一种会话类型及起算语义，再验证失效、离线补拉、通知、多设备与备份留存。",
+    "upstream": ["msg-02", "lock-01"],
+    "sources": [
+      ["实施依据 · LOCK-02", "../topics/privacy.md#lock-02"]
+    ]
+  },
+  {
+    "id": "lock-03",
+    "parent": "privacy",
+    "title": "加密群与高级恢复",
+    "stage": "后续",
+    "status": "待开始",
+    "note": "取得加密私聊与限时语义的实践证据后，评审加密群成员变更、历史共享与密钥备份恢复。",
+    "upstream": ["lock-01", "lock-02"],
+    "sources": [
+      ["实施依据 · LOCK-03", "../topics/privacy.md#lock-03"]
+    ]
+  },
+  {
+    "id": "foundation",
+    "parent": "capabilities",
+    "title": "工程基础与仓库治理",
+    "stage": "P0–P1",
+    "status": "已完成",
+    "note": "首批合同、分支治理、本地产品检查和候选 CI 均有记录。工程基线供后续阶段持续使用。",
+    "upstream": [],
+    "sources": [
+      ["工程基础与仓库治理", "../topics/foundation.md"]
+    ]
+  },
+  {
+    "id": "base-01",
+    "parent": "foundation",
+    "title": "协作、文档、分支与 Rulesets",
+    "stage": "P0",
+    "status": "已完成",
+    "note": "项目许可、分支决策与保护规则已落地。Candidate Quality 为稳定主线的必需检查。",
+    "upstream": [],
+    "sources": [
+      ["实施依据 · BASE-01", "../topics/foundation.md#base-01"],
+      ["远端分支与规则启用", "../records/2026-11-14-planning-baseline.md#remote-bootstrap"],
+      ["ADR 0002 分支、PR 与 Rulesets", "../adr/0002-branch-pr-rulesets.md"]
+    ]
+  },
+  {
+    "id": "base-02",
+    "parent": "foundation",
+    "title": "P1 首片方案与验证矩阵",
+    "stage": "P0",
+    "status": "已完成",
+    "note": "首个 Web 批次合同及验证矩阵已确认，覆盖准入、群历史、迁移与恢复决定。",
+    "upstream": [],
+    "sources": [
+      ["实施依据 · BASE-02", "../topics/foundation.md#base-02"],
+      ["P1 首个 Web 聊天批次合同", "../planning/first-web-slice.md"],
+      ["规划与治理参照", "../records/2026-11-14-planning-baseline.md"]
+    ]
+  },
+  {
+    "id": "base-03",
+    "parent": "foundation",
+    "title": "技术基线与持续集成",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "锁定依赖、本地 Go 与 Web 验证以及 GitHub Actions 汇总门禁已在 P1 候选验收。",
+    "upstream": ["base-02"],
+    "sources": [
+      ["实施依据 · BASE-03", "../topics/foundation.md#base-03"],
+      ["P1 候选版本本机联合验收", "../records/2026-11-15-p1-local-joint-acceptance.md"]
+    ]
+  },
+  {
+    "id": "base-03-01",
+    "parent": "base-03",
+    "title": "本地产品检查基线",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "按锁定依赖复验仓库检查、Go 测试与 vet、Web 类型检查和生产构建，记录本机工具链。",
+    "upstream": ["base-02"],
+    "sources": [
+      ["实施依据 · BASE-03-01", "../topics/foundation.md#base-03-01"],
+      ["Go 模块", "../../go.mod"],
+      ["Web 构建入口", "../../web/package.json"],
+      ["P1 本地检查基线与预览 v1 样本", "../records/2026-11-14-p1-local-baseline.md"]
+    ]
+  },
+  {
+    "id": "base-03-02",
+    "parent": "base-03",
+    "title": "汇总 CI 产品检查",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "候选的 Repo Hygiene、Go Checks、Web Checks 和汇总 Candidate Quality 已在 GitHub Actions 通过。",
+    "upstream": ["base-03-01"],
+    "sources": [
+      ["实施依据 · BASE-03-02", "../topics/foundation.md#base-03-02"],
+      ["P1 CI 产品检查本地验证", "../records/2026-11-15-ci-product-checks.md"],
+      ["pr-check.yml", "../../.github/workflows/pr-check.yml"],
+      ["P1 候选与 CI 结果", "../records/2026-11-15-p1-local-joint-acceptance.md"]
+    ]
+  },
+  {
+    "id": "oidc-preview",
+    "parent": "auth-02",
+    "title": "合成发行方与回调",
+    "stage": "P0 探索",
+    "status": "已完成",
+    "note": "预览在本机以合成发行方验证回调与身份关联。真实发行方验收等待独立环境。",
+    "upstream": [],
+    "sources": [
+      ["开发预览验证 · 2026-11-14", "../status/2026-11-14-preview-verification.md"],
+      ["oidc.go", "../../internal/chat/oidc.go"]
+    ]
+  },
+  {
+    "id": "account-removal",
+    "parent": "auth-03",
+    "title": "注销与共享历史处置",
+    "stage": "后续",
+    "status": "待开始",
+    "note": "注销涉及共享历史、数据留存、群主交接及外部身份关联，需另行评审。",
+    "upstream": ["auth-03-01"],
+    "sources": [
+      ["本地恢复与停用设计", "../topics/identity.md#auth-03-local-design"]
+    ]
+  },
+  {
+    "id": "threads",
+    "parent": "msg-04",
+    "title": "讨论串与按串关注",
+    "stage": "P2 候选",
+    "status": "待开始",
+    "note": "受邀小群实际使用后评估是否立项。需明确源消息、串内历史、成员撤权和通知之间的关系。",
+    "upstream": ["beta", "msg-01", "msg-02"],
+    "sources": [
+      ["P2 候选", "../topics/messaging.md#msg-04-p2-candidates"],
+      ["当前状态", "../status/current.md"]
+    ]
+  },
+  {
+    "id": "channels",
+    "parent": "msg-04",
+    "title": "固定文字频道",
+    "stage": "后续",
+    "status": "待开始",
+    "note": "根据小群是否反复需要分开长期话题，评估引入固定频道的价值。",
+    "upstream": ["beta"],
+    "sources": [
+      ["RadishChat 项目整体规划", "../planning/project-plan.md"]
+    ]
+  },
+  {
+    "id": "plain-privacy",
+    "parent": "privacy",
+    "title": "普通会话的可见范围",
+    "stage": "P1–P2",
+    "status": "已完成",
+    "note": "HTTPS 保护传输。普通私聊和群聊由实例处理并存储正文。数据库和备份持有者可接触正文，群成员按本次加入边界查询。",
+    "upstream": ["msg-01-02", "ops-01-04"],
+    "sources": [
+      ["P1 普通会话与后续加密的设计边界", "../topics/privacy.md#p1-privacy-boundary"],
+      ["P1 候选版本本机联合验收", "../records/2026-11-15-p1-local-joint-acceptance.md"]
+    ]
+  },
+  {
+    "id": "connection",
+    "parent": "web-02",
+    "title": "连接状态与读屏",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "Chrome 与 Orca 已在桌面私聊和窄屏群聊验证离线、重连、连接恢复的播报及编辑焦点。",
+    "upstream": ["sse", "msg-02-02"],
+    "sources": [
+      ["Web 聊天连接状态验收", "../records/2026-11-25-web-connection-status.md"],
+      ["Chrome 连接状态读屏验收", "../records/2026-11-25-web-connection-speech.md"]
+    ]
+  },
+  {
+    "id": "background",
+    "parent": "web-02",
+    "title": "后台标签标题",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "Chrome 与 Safari 验证隐藏标签页只提示当前会话的新消息，标题不带发送者或正文。",
+    "upstream": ["msg-02-02"],
+    "sources": [
+      ["后台标签页新消息标题验收", "../records/2026-11-25-web-background-title.md"]
+    ]
+  },
+  {
+    "id": "keyboard",
+    "parent": "web-02",
+    "title": "键盘聊天与焦点",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "桌面与窄屏均可从会话标题跳至编辑框、用快捷键发送，并返回原会话条目。",
+    "upstream": ["web-01-01"],
+    "sources": [
+      ["Web 键盘导航与发送恢复验收", "../records/2026-11-25-web-keyboard-navigation.md"]
+    ]
+  },
+  {
+    "id": "lost-access",
+    "parent": "web-02",
+    "title": "成员撤权后的导航",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "桌面与窄屏的 Chrome 与 Orca 播报失去会话权限，焦点回到列表，可继续打开私聊。",
+    "upstream": ["msg-01-02"],
+    "sources": [
+      ["编辑群消息时被移出的读屏与导航", "../records/2026-11-25-web-keyboard-navigation.md#membership-loss-speech"]
+    ]
+  },
+  {
+    "id": "first-direct",
+    "parent": "web-02",
+    "title": "首次私聊纠错",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "Chrome 与 Orca 验证用户名错误单次播报，修正后首条消息送达。",
+    "upstream": ["msg-01-01"],
+    "sources": [
+      ["首次私聊输错用户名后的恢复", "../records/2026-11-25-web-keyboard-navigation.md#first-direct-recovery"]
+    ]
+  },
+  {
+    "id": "retry",
+    "parent": "web-02",
+    "title": "发送确认丢失与草稿恢复",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "Chrome 与 Orca 复验确认丢失的播报。刷新恢复草稿后的原样重试已用键盘和 Chrome 无障碍树验证。",
+    "upstream": ["web-draft"],
+    "sources": [
+      ["Web 发送确认丢失与键盘重试读屏验收", "../records/2026-11-25-web-send-retry-speech.md"],
+      ["刷新后恢复草稿与重试发送", "../records/2026-11-25-web-keyboard-navigation.md#restored-drafts"]
+    ]
+  },
+  {
+    "id": "group-privacy",
+    "parent": "web-02",
+    "title": "普通群和 Bot 权限提示",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "成员可核对正文可见范围及各安装实际授权。Firefox 与 Orca 复验 Bot 名称、权限与移除后的提示。",
+    "upstream": ["plain-privacy", "bot-01-03"],
+    "sources": [
+      ["普通群正文可见范围与 Bot 权限提示验收", "../records/2026-11-25-web-group-bot-privacy.md"],
+      ["普通群隐私与 Bot 权限的读屏验收", "../records/2026-11-25-web-screen-reader.md"]
+    ]
+  },
+  {
+    "id": "login-speech",
+    "parent": "web-02",
+    "title": "登录失败后的读屏纠错",
+    "stage": "P2",
+    "status": "待验收",
+    "note": "键盘修正密码并登录已验。下一步在桌面和窄屏用 Chrome 与 Orca 确认错误提示的实际播报，并确认登录后焦点落在「会话」标题。",
+    "upstream": ["auth-01-01", "web-01-01"],
+    "sources": [
+      ["当前状态", "../status/current.md"],
+      ["Web 键盘导航与发送恢复验收", "../records/2026-11-25-web-keyboard-navigation.md"]
+    ]
+  },
+  {
+    "id": "repo-tools",
+    "parent": "base-01",
+    "title": "仓库检查与资产约束",
+    "stage": "P0 / 持续维护",
+    "status": "已完成",
+    "note": "仓库脚本核对正式入口、专题归属、链接与 CI 合同。Git 钩子和资产策略负责提交及推送时的仓库资产检查。",
+    "upstream": [],
+    "sources": [
+      ["check-repo.py", "../../scripts/check-repo.py"],
+      ["pre-commit", "../../.githooks/pre-commit"],
+      ["pre-push", "../../.githooks/pre-push"],
+      ["policy.tsv", "../../.radish-assets/policy.tsv"],
+      ["仓库治理与检查", "../governance/repository.md"]
+    ]
+  },
+  {
+    "id": "p0",
+    "parent": "milestones",
+    "title": "项目定义与治理",
+    "stage": "P0",
+    "status": "已完成",
+    "note": "产品边界、分支约定、首片合同与验收矩阵已确认，探索原型的采用与替换有记录。",
+    "upstream": ["base-01", "base-02"],
+    "sources": [
+      ["规划与治理参照", "../records/2026-11-14-planning-baseline.md"],
+      ["P1 首个 Web 聊天批次合同", "../planning/first-web-slice.md"]
+    ]
+  },
+  {
+    "id": "p1",
+    "parent": "milestones",
+    "title": "Web 聊天与自部署内测基线",
+    "stage": "P1",
+    "status": "已完成",
+    "note": "候选 8809752 通过本机 HTTPS 双实例联合验收与 Candidate Quality，以 3af1b55 合入 master 并回流 dev。",
+    "upstream": ["web-01", "ops-01", "auth-02-01", "base-03"],
+    "sources": [
+      ["P1 候选版本本机联合验收", "../records/2026-11-15-p1-local-joint-acceptance.md"],
+      ["当前状态", "../status/current.md"]
+    ]
+  },
+  {
+    "id": "p2",
+    "parent": "milestones",
+    "title": "群聊扩展与内测完善",
+    "stage": "P2",
+    "status": "进行中",
+    "note": "独立 Bot、账号恢复与数据治理已通过本机候选验收。dev 继续 Web 单项验收，受控小群内测等待目标环境。",
+    "upstream": ["p1"],
+    "sources": [
+      ["RadishChat 项目整体规划", "../planning/project-plan.md"],
+      ["当前状态", "../status/current.md"]
+    ]
+  },
+  {
+    "id": "p2-joint",
+    "parent": "p2",
+    "title": "候选双实例联合验收",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "fd6232d 的同一 Linux ARM64 镜像完成独立 Bot 接入、撤权、举报停用、受控导出、到期清理、快照恢复与固定样本迁移至 SQLite v11。",
+    "upstream": ["bot-02", "auth-03-02", "ops-02-03", "ops-01"],
+    "sources": [
+      ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
+    ]
+  },
+  {
+    "id": "beta",
+    "parent": "p2",
+    "title": "受邀小群内测",
+    "stage": "P2",
+    "status": "待开始",
+    "note": "等待受邀成员与目标实例就绪。开放前核对 HTTPS、准入、维护权限和备份恢复，通过真实群聊观察回访及断线续聊。",
+    "upstream": ["p2-joint"],
+    "sources": [
+      ["当前状态", "../status/current.md"],
+      ["RadishChat 项目整体规划", "../planning/project-plan.md"]
+    ]
+  },
+  {
+    "id": "p2-stable",
+    "parent": "p2",
+    "title": "候选稳定化与回流",
+    "stage": "P2",
+    "status": "待开始",
+    "note": "发版或所有者要求合入 master 时，按实际候选复核与 fd6232d 的差异和验收证据，再走 PR 与回流。",
+    "upstream": ["p2-joint", "base-03-02"],
+    "sources": [
+      ["当前状态", "../status/current.md"],
+      ["稳定化与回流", "../adr/0002-branch-pr-rulesets.md#稳定化与回流"]
+    ]
+  },
+  {
+    "id": "p3",
+    "parent": "milestones",
+    "title": "加密私聊与限时消息",
+    "stage": "P3",
+    "status": "待开始",
+    "note": "阶段出口覆盖设备信任、密钥撤销与恢复、离线与限时语义。具体顺序取决于方案可行性及维护投入。",
+    "upstream": ["auth-04", "lock-01", "lock-02"],
+    "sources": [
+      ["RadishChat 项目整体规划", "../planning/project-plan.md"]
+    ]
+  },
+  {
+    "id": "p4",
+    "parent": "milestones",
+    "title": "Flutter 客户端",
+    "stage": "P4",
+    "status": "待开始",
+    "note": "同一安装包在真机连接两个受支持的实例，验证身份隔离、版本兼容、重连与通知隐私。",
+    "upstream": ["app-01", "app-02"],
+    "sources": [
+      ["RadishChat 项目整体规划", "../planning/project-plan.md"]
+    ]
+  }
+]
+  </script>
+  <script>
+    'use strict';
+    const get = id => document.getElementById(id);
+    const nodes = JSON.parse(get('map-data').textContent);
+    const byId = new Map(nodes.map(node => [node.id, node]));
+    const children = new Map(nodes.map(node => [node.id, []]));
+    const downstream = new Map(nodes.map(node => [node.id, []]));
+    for (const node of nodes) {
+      if (node.parent) children.get(node.parent).push(node.id);
+      for (const upstream of node.upstream) downstream.get(upstream).push(node.id);
+    }
+
+    const root = nodes.find(node => node.parent === null).id;
+    const narrow = matchMedia('(max-width: 800px)');
+    const overview = () => narrow.matches ? [root] : [root, 'capabilities'];
+    const opened = new Set(overview());
+    const diagram = get('diagram');
+    const viewport = get('viewport');
+    const detail = get('detail');
+    const search = get('search');
+    const status = get('status');
+    let selected = root;
+    let scale = 100;
+
+    function el(tag, className, text) {
+      const result = document.createElement(tag);
+      if (className) result.className = className;
+      if (text !== undefined) result.textContent = text;
+      return result;
+    }
+    function pathTo(id) {
+      const path = [];
+      for (let node = byId.get(id); node; node = byId.get(node.parent)) path.unshift(node);
+      return path;
+    }
+    function state(node) {
+      const badge = el('span', 'state', node.status);
+      badge.dataset.status = node.status;
+      return badge;
+    }
+    function meta(node) {
+      const row = el('div', 'meta');
+      row.append(state(node), el('span', '', node.stage));
+      return row;
+    }
+    function topicCode(node) {
+      return /^[a-z]+-\d+(?:-\d+)?$/.test(node.id) ? node.id.toUpperCase() : '';
+    }
+    function addRelations(label, ids) {
+      if (!ids.length) return;
+      const list = el('div', 'relations');
+      for (const id of ids) {
+        const node = byId.get(id);
+        const button = el('button', 'relation', [topicCode(node), node.title].filter(Boolean).join(' '));
+        button.addEventListener('click', () => jump(id));
+        list.append(button);
+      }
+      detail.append(el('h3', '', label), list);
+    }
+    function showDetails(node) {
+      const trail = pathTo(node.id).slice(0, -1).map(item => item.title);
+      const top = el('div', 'detail-top');
+      const back = el('button', 'detail-jump back', '返回节点 ↑');
+      back.addEventListener('click', () => {
+        reveal('.pick');
+        get('node-' + selected).scrollIntoView({block: 'nearest', inline: 'nearest'});
+      });
+      top.append(el('div', 'path', trail.join(' / ') || '项目总览'), back);
+      detail.replaceChildren(top);
+      const code = topicCode(node);
+      if (code) detail.append(el('div', 'code', code));
+      detail.append(el('h2', '', node.title), meta(node), el('p', '', node.note));
+      if (node.focus) addRelations('当前跟进', node.focus);
+      addRelations('下一级模块', children.get(node.id));
+      addRelations('上游 · 所需输入与前提', node.upstream);
+      addRelations('下游 · 使用本节点', downstream.get(node.id));
+      const links = el('div', 'sources');
+      for (const [label, href] of node.sources) {
+        const link = el('a', '', label);
+        link.href = href;
+        link.title = href;
+        links.append(link);
+      }
+      detail.append(el('h3', '', '依据与实现'), links);
+      detail.scrollTop = 0;
+    }
+    function select(id) {
+      const previous = diagram.querySelector('.selected');
+      if (previous) {
+        previous.classList.remove('selected');
+        previous.querySelector('.pick').setAttribute('aria-pressed', 'false');
+      }
+      selected = id;
+      const card = get('node-' + id);
+      card.classList.add('selected');
+      card.querySelector('.pick').setAttribute('aria-pressed', 'true');
+      showDetails(byId.get(id));
+      if (narrow.matches) detail.focus();
+    }
+    function reveal(focusClass) {
+      const card = get('node-' + selected);
+      if (!card) return;
+      const box = card.getBoundingClientRect();
+      const frame = viewport.getBoundingClientRect();
+      if (box.left < frame.left || box.right > frame.right) viewport.scrollLeft += box.left - frame.left - 14;
+      if (box.top < frame.top || box.bottom > frame.bottom) viewport.scrollTop += (box.top + box.bottom - frame.top - frame.bottom) / 2;
+      if (focusClass) card.querySelector(focusClass).focus({preventScroll: true});
+    }
+    function jump(id) {
+      search.value = status.value = '';
+      for (const ancestor of pathTo(id).slice(0, -1)) opened.add(ancestor.id);
+      selected = id;
+      draw();
+      reveal('.pick');
+      get('node-' + id).scrollIntoView({block: 'nearest', inline: 'nearest'});
+    }
+    function branch(id, depth, visible) {
+      const node = byId.get(id);
+      const tree = el('div', 'tree');
+      const card = el('div', 'card');
+      card.id = 'node-' + id;
+      card.dataset.level = depth;
+      const pick = el('button', 'pick');
+      const code = topicCode(node);
+      if (code) pick.append(el('span', 'code', code));
+      pick.append(el('strong', '', node.title), meta(node));
+      pick.setAttribute('aria-pressed', String(id === selected));
+      if (id === selected) card.classList.add('selected');
+      pick.addEventListener('click', () => select(id));
+      card.append(pick);
+      tree.append(card);
+      const kids = children.get(id).filter(child => !visible || visible.has(child));
+      if (kids.length) {
+        const expanded = visible !== null || opened.has(id);
+        if (!visible) {
+          const fold = el('button', 'fold', expanded ? '−' : '＋');
+          fold.setAttribute('aria-label', (expanded ? '收起' : '展开') + node.title);
+          fold.setAttribute('aria-expanded', String(expanded));
+          fold.addEventListener('click', () => {
+            if (expanded) opened.delete(id);
+            else opened.add(id);
+            selected = id;
+            draw();
+            reveal('.fold');
+          });
+          card.append(fold);
+        }
+        if (expanded) {
+          const list = el('div', 'children');
+          for (const child of kids) {
+            const twig = el('div', 'twig');
+            twig.append(branch(child, depth + 1, visible));
+            list.append(twig);
+          }
+          tree.append(list);
+        }
+      }
+      return tree;
+    }
+    function draw() {
+      const term = search.value.trim().toLowerCase();
+      const filtering = Boolean(term || status.value);
+      const hits = nodes.filter(node => {
+        const searchable = [node.id, node.title, node.stage, node.note, ...node.sources.flat()].join(' ').toLowerCase();
+        return (!status.value || node.status === status.value) && searchable.includes(term);
+      });
+      get('expand').disabled = filtering;
+      if (!hits.length) {
+        diagram.replaceChildren(el('p', 'empty', '没有匹配节点。请调整搜索词或执行状态。'));
+        detail.replaceChildren();
+        get('count').textContent = '0 个匹配';
+        return;
+      }
+      const visible = filtering ? new Set(hits.flatMap(node => pathTo(node.id).map(item => item.id))) : null;
+      if (filtering && !hits.some(node => node.id === selected)) selected = hits[0].id;
+      if (!filtering && !pathTo(selected).slice(0, -1).every(node => opened.has(node.id))) selected = root;
+      diagram.replaceChildren(branch(root, 0, visible));
+      get('count').textContent = filtering ? hits.length + ' 个匹配 · 含归属路径' : diagram.querySelectorAll('.card').length + ' / ' + nodes.length + ' 个节点';
+      showDetails(byId.get(selected));
+    }
+    function filterChanged() {
+      draw();
+      reveal();
+    }
+    function zoom(value) {
+      scale = Math.min(150, Math.max(50, value));
+      diagram.style.zoom = scale / 100;
+      get('scale').value = scale + '%';
+      get('smaller').disabled = scale === 50;
+      get('larger').disabled = scale === 150;
+      reveal();
+    }
+    search.addEventListener('input', filterChanged);
+    status.addEventListener('change', filterChanged);
+    get('expand').addEventListener('click', () => {
+      for (const node of nodes) opened.add(node.id);
+      draw();
+      reveal();
+    });
+    get('reset').addEventListener('click', () => {
+      opened.clear();
+      for (const id of overview()) opened.add(id);
+      selected = root;
+      search.value = status.value = '';
+      draw();
+      zoom(100);
+      viewport.scrollTo(0, 0);
+    });
+    get('smaller').addEventListener('click', () => zoom(scale - 10));
+    get('larger').addEventListener('click', () => zoom(scale + 10));
+    draw();
+    zoom(100);
+  </script>
+</body>
+</html>

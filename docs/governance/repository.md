@@ -10,7 +10,7 @@
 | [许可](../../LICENSE)、贡献指南、行为规范与安全政策 | 说明项目许可、贡献、社区行为与私密报告路径 |
 | Issue Forms 与 PR 模板 | 提供能定位问题的最小上下文、变更意图、验证和回流安排 |
 | Ruleset 模板与 PR 工作流 | 约定稳定主线保护与 `Candidate Quality` |
-| `scripts/check-repo.py` | 检查必需文件、活跃 Markdown 链接、文本卫生，以及本地声明的模板和 CI 契约 |
+| `scripts/check-repo.py` | 检查必需文件、活跃 Markdown 链接、架构图的专题覆盖与节点引用、文本卫生，以及本地声明的模板和 CI 契约 |
 
 ## CI 契约
 

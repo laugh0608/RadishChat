@@ -3,6 +3,7 @@
 | 内容 | 真相源 |
 | --- | --- |
 | 产品目标、阶段出口、跨专题顺序 | [整体规划](planning/project-plan.md) |
+| 模块树、运行架构、上下游与进度快照 | [架构与进度图](architecture/architecture-map.html) |
 | 能力与子专题归属 | [专题地图](topics/README.md) |
 | 当前队列、阻塞与接续 | [当前状态](status/current.md) |
 | 按计划转实施、验证与文档维护 | [协作规范](governance/collaboration.md) |
