@@ -19,7 +19,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Check binary asset policy
-        if: github.event_name == 'pull_request'
         shell: bash
         env:
           RADISH_ASSET_BASE: ${{ github.event.pull_request.base.sha }}
