@@ -11,10 +11,13 @@ const files = new Map([
   ['/sdk/pkg/matrix_sdk_crypto_wasm_bg.js', [packageRoot + '/pkg/matrix_sdk_crypto_wasm_bg.js', 'text/javascript']],
   ['/sdk/pkg/matrix_sdk_crypto_wasm_bg.wasm', [packageRoot + '/pkg/matrix_sdk_crypto_wasm_bg.wasm', 'application/wasm']],
 ]);
+const verificationEvents = new Set([
+  'request', 'ready', 'start', 'accept', 'key', 'mac', 'done', 'cancel',
+].map(name => 'm.key.verification.' + name));
 
 const truth = {
-  reference: { calls: {}, plaintextSeen: false, keyTargets: [], saved: [] },
-  fixture: { calls: {}, plaintextSeen: false, keyTargets: [], saved: [] },
+  reference: { calls: {}, plaintextSeen: false, keyTargets: [], saved: [], verification: {} },
+  fixture: { calls: {}, plaintextSeen: false, keyTargets: [], saved: [], verification: {} },
 };
 
 const users = new Map();
@@ -150,7 +153,8 @@ function handleFixture(req, parts, query, body) {
     }
   }
 
-  if (action === 'sendToDevice' && method === 'PUT' && ['m.room.encrypted', 'm.room_key.withheld'].includes(sub)) {
+  if (action === 'sendToDevice' && method === 'PUT' &&
+      (['m.room.encrypted', 'm.room_key.withheld'].includes(sub) || verificationEvents.has(sub))) {
     if (Number(req.headers['x-probe-device-revision']) !== revision) return result(409, { errcode: 'PROBE_STALE_DEVICES' });
     for (const [user, messages] of Object.entries(body.messages || {})) {
       for (const [id, content] of Object.entries(messages)) {
@@ -221,6 +225,10 @@ async function connection(req, res) {
     response = result(remote.status, await remote.json());
   } else {
     response = handleFixture(req, parts, url.searchParams, body);
+  }
+  if (response.code === 200 && parts[0] === 'sendToDevice' && verificationEvents.has(parts[1])) {
+    const name = parts[1].slice('m.key.verification.'.length);
+    audit.verification[name] = (audit.verification[name] || 0) + 1;
   }
   if (response.code === 200 && parts[0] === 'rooms' && parts[2] === 'send') {
     audit.saved.push({ eventId: response.body.event_id, sessionId: body.session_id, encrypted: !!body.ciphertext });

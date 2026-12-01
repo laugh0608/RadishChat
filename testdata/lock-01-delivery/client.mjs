@@ -1,6 +1,7 @@
 import {
   CollectStrategy, DecryptionSettings, DeviceId, DeviceLists, EncryptionAlgorithm,
-  EncryptionSettings, LocalTrust, OlmMachine, RequestType, RoomId, TrustRequirement, UserId, initAsync,
+  EncryptionSettings, LocalTrust, OlmMachine, RequestType, RoomId, TrustRequirement, UserId,
+  VerificationMethod, VerificationRequestPhase, initAsync,
 } from '/sdk/index.mjs';
 
 await initAsync();
@@ -119,6 +120,53 @@ async function isTrusted({ peer, device }) {
   return !!target && !target.isDeleted() && target.isVerified();
 }
 
+async function requestSas({ peer, device }) {
+  const target = await machine.getDevice(new UserId(peer), new DeviceId(device), 0);
+  if (!target || target.isDeleted()) throw new Error('Verification device unavailable');
+  const [flow, outgoing] = target.requestVerification([VerificationMethod.SasV1]);
+  await complete(outgoing, await revision());
+  return flow.flowId;
+}
+
+function sasState({ peer, flowId }) {
+  const flow = machine.getVerificationRequest(new UserId(peer), flowId);
+  if (!flow) return null;
+  const sas = flow.getVerification();
+  return {
+    phase: VerificationRequestPhase[flow.phase()],
+    device: flow.otherDeviceId?.toString(),
+    code: flow.cancelInfo?.cancelCode(),
+    emoji: Array.from(sas?.emojiIndex() ?? []),
+    decimals: Array.from(sas?.decimals() ?? []),
+    confirmedHere: sas?.haveWeConfirmed() ?? false,
+  };
+}
+
+async function sasAction({ peer, flowId, action, comparedEmoji }) {
+  const flow = machine.getVerificationRequest(new UserId(peer), flowId);
+  if (!flow) throw new Error('Verification request unavailable');
+  const sas = flow.getVerification();
+  let outgoing;
+  switch (action) {
+    case 'ready': outgoing = [flow.acceptWithMethods([VerificationMethod.SasV1])]; break;
+    case 'start': outgoing = [(await flow.startSas())?.[1]]; break;
+    case 'accept': outgoing = [sas?.accept()]; break;
+    case 'cancel': outgoing = [flow.cancel()]; break;
+    case 'compare': {
+      const ownEmoji = sas?.emojiIndex();
+      if (!ownEmoji || comparedEmoji?.length !== ownEmoji.length) throw new Error('SAS codes unavailable');
+      outgoing = ownEmoji.every((item, index) => item === comparedEmoji[index]) ?
+        await sas.confirm() : [sas.cancelWithCode('m.mismatched_sas')];
+      break;
+    }
+    default: throw new Error('Unknown SAS action: ' + action);
+  }
+  for (const request of outgoing) {
+    if (!request) throw new Error('SDK did not issue a request for ' + action);
+    await complete(request, await revision());
+  }
+}
+
 async function build({ roomId, peer, permittedDevice, message, rotate = false }) {
   if (!await isTrusted({ peer, device: permittedDevice })) return { held: true };
   const deviceRevision = await revision();
@@ -171,6 +219,7 @@ async function remove({ device }) {
 
 window.probe = {
   start, track, pull, confirm, isTrusted, build, send, read, createRoom, remove,
+  requestSas, sasAction, sasState,
   join: ({ roomId }) => ok('POST', '/join/' + encode(roomId), {}),
   status: async () => (await call('GET', '/sync?timeout=0')).status,
   history: ({ roomId }) => ok('GET', '/rooms/' + encode(roomId) + '/messages?dir=b&limit=20'),
