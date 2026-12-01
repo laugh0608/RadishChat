@@ -528,11 +528,12 @@
     "title": "设备与会话管理",
     "stage": "P3",
     "status": "进行中",
-    "note": "与 LOCK-01 共同评审。账号登录、设备确认与历史解密分开，设备撤销后需复验新授权和密钥边界。",
+    "note": "与 LOCK-01 共同评审。已实测旧令牌失效与排队密文提交是不同边界，尚需定义可信设备清单与投递的一致性。",
     "upstream": ["auth-01"],
     "sources": [
       ["实施依据 · AUTH-04", "../topics/identity.md#auth-04"],
-      ["首片设备信任草案", "../planning/lock-01-first-slice.md#候选设备信任与恢复约束"]
+      ["首片设备信任草案", "../planning/lock-01-first-slice.md#候选设备信任与恢复约束"],
+      ["密文投递与撤销探针", "../records/2026-12-01-lock-01-encrypted-delivery-probe.md"]
     ]
   },
   {
@@ -1053,12 +1054,13 @@
     "title": "协议选型与加密私聊",
     "stage": "P3",
     "status": "进行中",
-    "note": "一对一加密私聊方案评审中。Matrix WASM 的浏览器加载与密钥存储已复验，待验证设备互验、离线密文投递和撤销。",
+    "note": "已实测密钥存储、离线补拉和撤销后换钥。参考服务接收旧排队密文，版本检查夹具拒绝旧发送。待评审投递事务、交互式互验与恢复。",
     "upstream": ["auth-04"],
     "sources": [
       ["实施依据 · LOCK-01", "../topics/privacy.md#lock-01"],
       ["加密私聊首片草案", "../planning/lock-01-first-slice.md"],
-      ["浏览器密钥存储探针", "../records/2026-12-01-lock-01-web-crypto-probe.md"]
+      ["浏览器密钥存储探针", "../records/2026-12-01-lock-01-web-crypto-probe.md"],
+      ["密文投递与撤销探针", "../records/2026-12-01-lock-01-encrypted-delivery-probe.md"]
     ]
   },
   {
