@@ -528,7 +528,7 @@
     "title": "设备与会话管理",
     "stage": "P3",
     "status": "进行中",
-    "note": "与 LOCK-01 共同评审。隔离探针已覆盖设备撤销与 SAS 确认，换机时区分设备信任和备份恢复。",
+    "note": "与 LOCK-01 共同评审。已实测 SAS、撤销和备份恢复，下一步验证账号会话、设备凭据和投递授权的衔接。",
     "upstream": ["auth-01"],
     "sources": [
       ["实施依据 · AUTH-04", "../topics/identity.md#auth-04"],
@@ -536,7 +536,8 @@
       ["密文投递与撤销探针", "../records/2026-12-01-lock-01-encrypted-delivery-probe.md"],
       ["SQLite 事务探针", "../records/2026-12-01-lock-01-sqlite-transaction-probe.md"],
       ["交互式设备确认探针", "../records/2026-12-01-lock-01-interactive-device-verification.md"],
-      ["设备遗失与恢复实测", "../records/2026-12-01-lock-01-device-recovery-probe.md"]
+      ["设备遗失与恢复实测", "../records/2026-12-01-lock-01-device-recovery-probe.md"],
+      ["首个集成验证", "../records/2026-12-01-lock-01-protocol-review.md#integration-gate"]
     ]
   },
   {
@@ -1057,7 +1058,7 @@
     "title": "协议选型与加密私聊",
     "stage": "P3",
     "status": "进行中",
-    "note": "已实测离线补拉、撤销与投递事务、交互式确认和备份恢复。待汇总证据评审协议选型。",
+    "note": "阶段性评审优先验证 Matrix WASM。待在 Go/SQLite 上联调真实密文与密钥信封的原子投递，以及实际 Web 资源交付。",
     "upstream": ["auth-04"],
     "sources": [
       ["实施依据 · LOCK-01", "../topics/privacy.md#lock-01"],
@@ -1066,7 +1067,8 @@
       ["密文投递与撤销探针", "../records/2026-12-01-lock-01-encrypted-delivery-probe.md"],
       ["SQLite 事务探针", "../records/2026-12-01-lock-01-sqlite-transaction-probe.md"],
       ["交互式设备确认探针", "../records/2026-12-01-lock-01-interactive-device-verification.md"],
-      ["设备遗失与恢复实测", "../records/2026-12-01-lock-01-device-recovery-probe.md"]
+      ["设备遗失与恢复实测", "../records/2026-12-01-lock-01-device-recovery-probe.md"],
+      ["协议选型评审", "../records/2026-12-01-lock-01-protocol-review.md"]
     ]
   },
   {

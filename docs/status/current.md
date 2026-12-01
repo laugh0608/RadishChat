@@ -8,12 +8,12 @@
 
 同一候选上的独立 `pingbot` 已验证群主安装、跨账号审批、窄屏命令、轮换后续读及撤权。已发送的 Bot 回复在撤权后仍随群历史保留。[独立 Bot 复验](../records/2026-12-01-p2-small-group-rehearsal.md#bot-rehearsal)
 
-P3 已开始独立方案评审。LOCK-01 已完成交互式设备确认、撤销与密文投递事务等探针。设备遗失复验表明，替换设备获确认后可读新消息，独立恢复材料只恢复备份覆盖的历史，仅凭账号登录只能取回密文。[首片草案](../planning/lock-01-first-slice.md) · [SQLite 事务探针](../records/2026-12-01-lock-01-sqlite-transaction-probe.md) · [设备遗失与恢复实测](../records/2026-12-01-lock-01-device-recovery-probe.md)
+P3 已完成 LOCK-01 的阶段性协议评审，建议以 Matrix Rust Crypto WASM 作为首个集成验证候选，由 RadishChat 继续处理授权、投递和存储。SDK 已实测能在确认前生成密文。Web 侧已复核现行 CSP 的限制和 WASM 资源体积，生产集成条件待验证。[协议选型评审](../records/2026-12-01-lock-01-protocol-review.md) · [设备遗失与恢复实测](../records/2026-12-01-lock-01-device-recovery-probe.md)
 
 ## 接下来的事项
 
 1. 确认受邀成员、目标实例与维护者。开放前核对实际 HTTPS、邀请准入、维护权限和备份恢复。让小群完成一件原本就要商量的事，观察成员是否回访、断线后能否接上原话题，再据此评估讨论串等候选能力。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [阶段出口](../planning/project-plan.md#里程碑与阶段出口)
-2. 汇总 LOCK-01 的选型证据，评审 Matrix 候选与现有 Go、SQLite 和 Web 的衔接成本。明确设备变更与投递一致性、密钥备份的维护开销、Web 客户端交付信任与继续实施的条件。[协议候选与首片草案](../planning/lock-01-first-slice.md#协议与库的评估顺序) · [设备遗失与恢复实测](../records/2026-12-01-lock-01-device-recovery-probe.md)
+2. 在隔离 Go/SQLite 环境接入 Matrix WASM 生成的真实密文与定向密钥信封，验证设备撤销、事务回滚、确认丢失重试、浏览器重载及离线补拉。用实际 Go 页面与 Web 构建产物复核 WASM 的交付条件。[首个集成验证与实施条件](../records/2026-12-01-lock-01-protocol-review.md#integration-gate)
 3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
 
 ## 已有验收与待安排事项
