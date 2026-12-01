@@ -170,14 +170,14 @@
     "title": "RadishChat",
     "stage": "P2",
     "status": "进行中",
-    "note": "P1 已合入稳定主线。P2 候选 fd6232d 已通过本机 HTTPS 双实例联合验收，dev 正在补齐 Web 登录纠错的读屏证据。受邀成员和目标实例就绪后安排小群内测。",
+    "note": "P1 已合入稳定主线。P2 候选 fd6232d 已通过本机 HTTPS 双实例联合验收。Web 登录纠错的读屏复验已完成，下一步整理 WEB-02 的本机验收结果。受邀成员和目标实例就绪后安排小群内测。",
     "upstream": [],
     "sources": [
       ["当前状态", "../status/current.md"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"],
       ["2026-11-25 Web 开发回顾", "../records/2026-11-25-web-02-review.md"]
     ],
-    "focus": ["login-speech", "beta"]
+    "focus": ["web-02", "beta"]
   },
   {
     "id": "runtime",
@@ -730,10 +730,11 @@
     "title": "可访问性与隐私提示",
     "stage": "P2",
     "status": "进行中",
-    "note": "键盘聊天、草稿恢复、连接与权限提示已有分项验收。桌面与窄屏本地登录失败后的实际读屏仍待复验。",
+    "note": "桌面与窄屏的登录纠错读屏已复验。键盘聊天、草稿恢复、连接与权限提示已有分项验收，下一步汇总本机验收结果。",
     "upstream": ["web-01", "bot-01"],
     "sources": [
       ["实施依据 · WEB-02", "../topics/clients.md#web-02"],
+      ["登录失败与键盘纠错读屏验收", "../records/2026-12-01-web-login-recovery-speech.md"],
       ["2026-11-25 Web 开发回顾", "../records/2026-11-25-web-02-review.md"]
     ]
   },
@@ -1314,11 +1315,11 @@
     "parent": "web-02",
     "title": "登录失败后的读屏纠错",
     "stage": "P2",
-    "status": "待验收",
-    "note": "键盘修正密码并登录已验。下一步在桌面和窄屏用 Chrome 与 Orca 确认错误提示的实际播报，并确认登录后焦点落在「会话」标题。",
+    "status": "已完成",
+    "note": "Chrome 与 Orca 在桌面和窄屏均播报一次登录错误。焦点保留在登录按钮，键盘修正密码并提交后，焦点落在「会话」一级标题。",
     "upstream": ["auth-01-01", "web-01-01"],
     "sources": [
-      ["当前状态", "../status/current.md"],
+      ["登录失败与键盘纠错读屏验收", "../records/2026-12-01-web-login-recovery-speech.md"],
       ["Web 键盘导航与发送恢复验收", "../records/2026-11-25-web-keyboard-navigation.md"]
     ]
   },
