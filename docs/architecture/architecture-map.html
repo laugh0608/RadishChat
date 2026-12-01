@@ -170,15 +170,16 @@
     "title": "RadishChat",
     "stage": "P2",
     "status": "进行中",
-    "note": "P2 稳定候选 6fc2d1e 已合入 master 并回流 dev。WEB-02 本机验收已汇总，同一候选已通过 HTTPS 小群聊天和快照恢复演练。受邀成员与目标实例就绪后安排实际内测。",
+    "note": "P2 稳定候选 6fc2d1e 已合入 master 并回流 dev。真实内测等待受邀成员和目标实例。P3 加密私聊已开始独立方案评审。",
     "upstream": [],
     "sources": [
       ["当前状态", "../status/current.md"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"],
       ["WEB-02 本机验收汇总", "../records/2026-12-01-web-02-acceptance.md"],
-      ["P2 受邀小群本机演练", "../records/2026-12-01-p2-small-group-rehearsal.md"]
+      ["P2 受邀小群本机演练", "../records/2026-12-01-p2-small-group-rehearsal.md"],
+      ["LOCK-01 加密私聊首片草案", "../planning/lock-01-first-slice.md"]
     ],
-    "focus": ["beta"]
+    "focus": ["beta", "lock-01"]
   },
   {
     "id": "runtime",
@@ -526,11 +527,12 @@
     "parent": "identity",
     "title": "设备与会话管理",
     "stage": "P3",
-    "status": "待开始",
-    "note": "拟定义站点会话和设备的列出、识别与撤销，并与加密私聊共同确认设备信任与密钥边界。",
+    "status": "进行中",
+    "note": "与 LOCK-01 共同评审。账号登录、设备确认与历史解密分开，设备撤销后需复验新授权和密钥边界。",
     "upstream": ["auth-01"],
     "sources": [
-      ["实施依据 · AUTH-04", "../topics/identity.md#auth-04"]
+      ["实施依据 · AUTH-04", "../topics/identity.md#auth-04"],
+      ["首片设备信任草案", "../planning/lock-01-first-slice.md#候选设备信任与恢复约束"]
     ]
   },
   {
@@ -1050,11 +1052,13 @@
     "parent": "privacy",
     "title": "协议选型与加密私聊",
     "stage": "P3",
-    "status": "待开始",
-    "note": "评估成熟协议、多设备确认与撤销、历史恢复及服务端元数据可见面。首个目标是一对一加密私聊。",
+    "status": "进行中",
+    "note": "一对一加密私聊方案评审中。Matrix WASM 的浏览器加载与密钥存储已复验，待验证设备互验、离线密文投递和撤销。",
     "upstream": ["auth-04"],
     "sources": [
-      ["实施依据 · LOCK-01", "../topics/privacy.md#lock-01"]
+      ["实施依据 · LOCK-01", "../topics/privacy.md#lock-01"],
+      ["加密私聊首片草案", "../planning/lock-01-first-slice.md"],
+      ["浏览器密钥存储探针", "../records/2026-12-01-lock-01-web-crypto-probe.md"]
     ]
   },
   {
@@ -1426,11 +1430,12 @@
     "parent": "milestones",
     "title": "加密私聊与限时消息",
     "stage": "P3",
-    "status": "待开始",
-    "note": "阶段出口覆盖设备信任、密钥撤销与恢复、离线与限时语义。具体顺序取决于方案可行性及维护投入。",
+    "status": "进行中",
+    "note": "首片技术评审进行中。阶段出口仍覆盖设备信任、密钥撤销与恢复、离线和限时语义。",
     "upstream": ["auth-04", "lock-01", "lock-02"],
     "sources": [
-      ["RadishChat 项目整体规划", "../planning/project-plan.md"]
+      ["RadishChat 项目整体规划", "../planning/project-plan.md"],
+      ["LOCK-01 加密私聊首片草案", "../planning/lock-01-first-slice.md"]
     ]
   },
   {

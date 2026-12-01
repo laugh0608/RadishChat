@@ -8,10 +8,13 @@
 
 同一候选上的独立 `pingbot` 已验证群主安装、跨账号审批、窄屏命令、轮换后续读及撤权。已发送的 Bot 回复在撤权后仍随群历史保留。[独立 Bot 复验](../records/2026-12-01-p2-small-group-rehearsal.md#bot-rehearsal)
 
+P3 已开始独立方案评审。LOCK-01 首片草案明确了设备确认、撤销及同源 Web 代码的信任边界。临时 Chrome 环境已验证 Matrix WASM 的浏览器加载与设备密钥存储。[首片草案](../planning/lock-01-first-slice.md) · [浏览器探针记录](../records/2026-12-01-lock-01-web-crypto-probe.md)
+
 ## 接下来的事项
 
 1. 确认受邀成员、目标实例与维护者。开放前核对实际 HTTPS、邀请准入、维护权限和备份恢复。让小群完成一件原本就要商量的事，观察成员是否回访、断线后能否接上原话题，再据此评估讨论串等候选能力。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [阶段出口](../planning/project-plan.md#里程碑与阶段出口)
-2. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
+2. 用隔离样本对照 Matrix 参考行为与最小投递服务，验证身份确认、离线密文补拉和撤销后的新消息边界，记录所需接口与状态后再评审协议选型。[LOCK-01 隔离验收](../planning/lock-01-first-slice.md#下一轮隔离验收)
+3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
 
 ## 已有验收与待安排事项
 
