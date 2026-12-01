@@ -933,7 +933,8 @@
     "upstream": ["auth-01", "msg-01"],
     "sources": [
       ["实施依据 · BOT-01", "../topics/bots.md#bot-01"],
-      ["BOT-01-03 Web 管理与双实例恢复验收", "../records/2026-11-15-bot-web-management.md"]
+      ["BOT-01-03 Web 管理与双实例恢复验收", "../records/2026-11-15-bot-web-management.md"],
+      ["稳定候选跨账号安装与撤权复验", "../records/2026-12-01-p2-small-group-rehearsal.md#bot-rehearsal"]
     ]
   },
   {
@@ -983,11 +984,12 @@
     "title": "事件、命令和示例 Bot",
     "stage": "P2",
     "status": "已完成",
-    "note": "成员显式发起命令，Bot 按安装拉取并幂等回复。已在两个实例验证第三方按文档独立接入。",
+    "note": "成员显式发起命令，Bot 按安装拉取并幂等回复。已有本机双实例接入验收，6fc2d1e 已复验独立 pingbot、轮换后续读及撤权。",
     "upstream": ["bot-01", "msg-02"],
     "sources": [
       ["实施依据 · BOT-02", "../topics/bots.md#bot-02"],
-      ["BOT-02-03 示例 Bot 与独立接入验收", "../records/2026-11-17-bot-independent-acceptance.md"]
+      ["BOT-02-03 示例 Bot 与独立接入验收", "../records/2026-11-17-bot-independent-acceptance.md"],
+      ["稳定候选独立 Bot 复验", "../records/2026-12-01-p2-small-group-rehearsal.md#bot-rehearsal"]
     ]
   },
   {
@@ -1398,7 +1400,7 @@
     "title": "受邀小群内测",
     "stage": "P2",
     "status": "待开始",
-    "note": "本机 HTTPS 小群、备份恢复和举报停用等维护流程已演练。等待受邀成员和目标实例，实际内测时核对准入与维护权限，观察群聊回访和续聊。",
+    "note": "本机已演练 HTTPS 小群、备份恢复、举报停用与独立 Bot。等待受邀成员和目标实例，实际内测时核对准入、维护与 Bot 授权，观察回访和续聊。",
     "upstream": ["p2-joint"],
     "sources": [
       ["P2 受邀小群本机演练与目标实例步骤", "../records/2026-12-01-p2-small-group-rehearsal.md#target-instance"],

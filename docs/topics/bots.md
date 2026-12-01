@@ -74,7 +74,7 @@ Bot 凭据缺失、无效或失效时返回 `401`，附 Bearer 质询。有效�
 
 ## BOT-02 事件、命令和示例 Bot
 
-- P2。命令入队与短轮询、回复写入、Web 命令入口及群内展示已通过本机验收。独立运行示例及第二个接入实现已通过本机双实例验收。[运行示例](../../examples/pingbot/README.md) · [接入验收](../records/2026-11-17-bot-independent-acceptance.md)
+- P2。命令入队与短轮询、回复写入、Web 命令入口及群内展示已通过本机验收。独立运行示例及第二个接入实现已通过本机双实例验收。稳定候选 `6fc2d1e` 已在本机 HTTPS 复验跨账号审批、窄屏命令、凭据轮换续读和撤权。[运行示例](../../examples/pingbot/README.md) · [接入验收](../records/2026-11-17-bot-independent-acceptance.md) · [稳定候选复验](../records/2026-12-01-p2-small-group-rehearsal.md#bot-rehearsal)
 - 依赖 [BOT-01](#bot-01) 的凭据与安装授权，沿用 [MSG-02](messaging.md#msg-02) 的持久化顺序、游标和提交后确认。群成员及聊天历史边界继续由 [MSG-01](messaging.md#msg-01) 校验。
 - 首批交付目标是第三方在本机自托管示例 Bot，收到群成员明确发出的命令并以 Bot 身份回复，断线、重试、轮换和移除均有可复验结果。
 
