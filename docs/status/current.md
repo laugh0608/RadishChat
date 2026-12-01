@@ -8,12 +8,12 @@
 
 同一候选上的独立 `pingbot` 已验证群主安装、跨账号审批、窄屏命令、轮换后续读及撤权。已发送的 Bot 回复在撤权后仍随群历史保留。[独立 Bot 复验](../records/2026-12-01-p2-small-group-rehearsal.md#bot-rehearsal)
 
-P3 已开始独立方案评审。LOCK-01 已验证浏览器密钥存储、离线密文补拉和撤销后换钥。SQLite 夹具覆盖撤销与投递的提交顺序。Matrix SAS 在 Synapse 和投递夹具上均通过双方确认、不匹配与主动取消复验，只有获确认设备收到解密所需的密钥。[首片草案](../planning/lock-01-first-slice.md) · [SQLite 事务探针](../records/2026-12-01-lock-01-sqlite-transaction-probe.md) · [交互式设备确认探针](../records/2026-12-01-lock-01-interactive-device-verification.md)
+P3 已开始独立方案评审。LOCK-01 已完成交互式设备确认、撤销与密文投递事务等探针。设备遗失复验表明，替换设备获确认后可读新消息，独立恢复材料只恢复备份覆盖的历史，仅凭账号登录只能取回密文。[首片草案](../planning/lock-01-first-slice.md) · [SQLite 事务探针](../records/2026-12-01-lock-01-sqlite-transaction-probe.md) · [设备遗失与恢复实测](../records/2026-12-01-lock-01-device-recovery-probe.md)
 
 ## 接下来的事项
 
 1. 确认受邀成员、目标实例与维护者。开放前核对实际 HTTPS、邀请准入、维护权限和备份恢复。让小群完成一件原本就要商量的事，观察成员是否回访、断线后能否接上原话题，再据此评估讨论串等候选能力。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [阶段出口](../planning/project-plan.md#里程碑与阶段出口)
-2. 在隔离环境验证 LOCK-01 的设备遗失和恢复，覆盖仍有可信设备、仅有独立恢复材料，以及只有账号访问权限三种情况，记录各自可解密的历史范围。再据实评审协议选型。[设备信任与恢复草案](../planning/lock-01-first-slice.md#候选设备信任与恢复约束) · [LOCK-01 隔离验收](../planning/lock-01-first-slice.md#下一轮隔离验收)
+2. 汇总 LOCK-01 的选型证据，评审 Matrix 候选与现有 Go、SQLite 和 Web 的衔接成本。明确设备变更与投递一致性、密钥备份的维护开销、Web 客户端交付信任与继续实施的条件。[协议候选与首片草案](../planning/lock-01-first-slice.md#协议与库的评估顺序) · [设备遗失与恢复实测](../records/2026-12-01-lock-01-device-recovery-probe.md)
 3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
 
 ## 已有验收与待安排事项

@@ -1,5 +1,5 @@
 import {
-  CollectStrategy, DecryptionSettings, DeviceId, DeviceLists, EncryptionAlgorithm,
+  BackupDecryptionKey, CollectStrategy, DecryptionErrorCode, DecryptionSettings, DeviceId, DeviceLists, EncryptionAlgorithm,
   EncryptionSettings, LocalTrust, OlmMachine, RequestType, RoomId, TrustRequirement, UserId,
   VerificationMethod, VerificationRequestPhase, initAsync,
 } from '/sdk/index.mjs';
@@ -39,6 +39,10 @@ async function complete(request, deviceRevision) {
   if (request.type === RequestType.KeysUpload) endpoint = '/keys/upload';
   else if (request.type === RequestType.KeysQuery) endpoint = '/keys/query';
   else if (request.type === RequestType.KeysClaim) endpoint = '/keys/claim';
+  else if (request.type === RequestType.KeysBackup) {
+    method = 'PUT';
+    endpoint = '/room_keys/keys?version=' + encode(request.version);
+  }
   else if (request.type === RequestType.ToDevice) {
     method = 'PUT';
     endpoint = '/sendToDevice/' + encode(request.event_type) + '/' + encode(request.txn_id);
@@ -56,7 +60,7 @@ async function drain() {
   throw new Error('Outgoing request queue did not settle');
 }
 
-async function start({ backend, username, device, register }) {
+async function start({ backend, username, device, register, forwardHistory }) {
   if (!['reference', 'fixture'].includes(backend)) throw new Error('Invalid probe backend');
   mode = backend;
   let account;
@@ -79,6 +83,10 @@ async function start({ backend, username, device, register }) {
   userId = account.user_id;
   machine = await OlmMachine.initialize(new UserId(userId), new DeviceId(device), 'lock01-delivery-probe',
                                         'synthetic-lock01-store-only');
+  if (forwardHistory === false) {
+    machine.roomKeyRequestsEnabled = false;
+    machine.roomKeyForwardingEnabled = false;
+  }
   await drain();
   return { userId, device, fingerprint: machine.identityKeys.ed25519.toBase64() };
 }
@@ -190,14 +198,69 @@ async function send({ roomId, prepared, transaction }) {
 
 async function read({ roomId, event, sender, device }) {
   if (event.sender !== sender || !await isTrusted({ peer: sender, device })) return { readable: false, reason: 'trust' };
+  return decrypt({ roomId, event });
+}
+
+async function decrypt({ roomId, event }) {
   try {
     const decoded = await machine.decryptRoomEvent(JSON.stringify(event), new RoomId(roomId),
       new DecryptionSettings(TrustRequirement.Untrusted));
     return { readable: true, body: JSON.parse(decoded.event).content.body };
   } catch (error) {
     const hint = String(error.message || error);
-    return { readable: false, reason: hint.slice(0, 230) };
+    return { readable: false, reason: hint.slice(0, 230), missingKey: error.code === DecryptionErrorCode.MissingRoomKey };
   }
+}
+
+async function createBackup() {
+  const secret = BackupDecryptionKey.createRandomKey();
+  const { algorithm, publicKeyBase64 } = secret.megolmV1PublicKey;
+  const authData = { public_key: publicKeyBase64 };
+  const signatures = await machine.sign(JSON.stringify(authData));
+  authData.signatures = JSON.parse(signatures.asJSON());
+  const { version } = await ok('POST', '/room_keys/version', { algorithm, auth_data: authData });
+  await machine.enableBackupV1(publicKeyBase64, version);
+  const request = await machine.backupRoomKeys();
+  if (!request) throw new Error('No session keys are available to back up');
+  await complete(request);
+  if (await machine.backupRoomKeys()) throw new Error('Expected one backup batch');
+  await machine.disableBackup();
+  return { version, recoveryKey: secret.toBase64() };
+}
+
+async function backupSessions(roomId, version) {
+  const { sessions } = await ok('GET', '/room_keys/keys/' + encode(roomId) + '?version=' + encode(version));
+  for (const { session_data: data } of Object.values(sessions)) {
+    if (Object.keys(data).sort().join(',') !== 'ciphertext,ephemeral,mac' ||
+        !Object.values(data).every(value => typeof value === 'string' && value.length > 0)) {
+      throw new Error('Unexpected encrypted backup envelope');
+    }
+  }
+  return Object.entries(sessions);
+}
+
+async function inspectBackup({ roomId }) {
+  const { version } = await ok('GET', '/room_keys/version');
+  const entries = await backupSessions(roomId, version);
+  return { version, sessions: entries.map(([id]) => id) };
+}
+
+async function restoreBackup({ roomId, recoveryKey }) {
+  const info = await ok('GET', '/room_keys/version');
+  const secret = BackupDecryptionKey.fromBase64(recoveryKey);
+  const { algorithm, publicKeyBase64 } = secret.megolmV1PublicKey;
+  if (info.algorithm !== algorithm || info.auth_data?.public_key !== publicKeyBase64) {
+    return { importedCount: 0, reason: 'backup-key-mismatch' };
+  }
+  const sessions = new Map();
+  for (const [id, { session_data: data }] of await backupSessions(roomId, info.version)) {
+    const session = JSON.parse(secret.decryptV1(data.ephemeral, data.mac, data.ciphertext));
+    // Matrix backup responses carry the room and session IDs outside the encrypted key data.
+    sessions.set(id, { ...session, room_id: roomId, session_id: id });
+  }
+  const result = await machine.importBackedUpRoomKeys(new Map([[new RoomId(roomId), sessions]]),
+    () => {}, info.version);
+  return { importedCount: result.importedCount, totalCount: result.totalCount };
 }
 
 async function createRoom({ peer }) {
@@ -219,7 +282,8 @@ async function remove({ device }) {
 
 window.probe = {
   start, track, pull, confirm, isTrusted, build, send, read, createRoom, remove,
-  requestSas, sasAction, sasState,
+  requestSas, sasAction, sasState, decrypt, createBackup, inspectBackup, restoreBackup,
+  testRecoveryKey: () => BackupDecryptionKey.createRandomKey().toBase64(),
   join: ({ roomId }) => ok('POST', '/join/' + encode(roomId), {}),
   status: async () => (await call('GET', '/sync?timeout=0')).status,
   history: ({ roomId }) => ok('GET', '/rooms/' + encode(roomId) + '/messages?dir=b&limit=20'),

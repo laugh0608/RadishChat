@@ -10,7 +10,7 @@
 
 ## LOCK-01 协议选型与加密私聊
 
-- 阶段与状态：P3。首片方案评审与选型探针进行中。已对照验证设备密钥存储、离线密文投递、撤销和交互式设备确认。SQLite 夹具已覆盖版本检查、原子写入和重复确认。设备遗失与恢复待测。[首片草案](../planning/lock-01-first-slice.md) · [交互式设备确认探针](../records/2026-12-01-lock-01-interactive-device-verification.md) · [SQLite 事务探针](../records/2026-12-01-lock-01-sqlite-transaction-probe.md)
+- 阶段与状态：P3。已完成设备密钥存储、离线密文投递、撤销、交互式设备确认与加密历史恢复的隔离探针。SQLite 夹具已覆盖版本检查、原子写入和重复确认，待汇总证据评审协议选型。[首片草案](../planning/lock-01-first-slice.md) · [设备遗失与恢复实测](../records/2026-12-01-lock-01-device-recovery-probe.md) · [SQLite 事务探针](../records/2026-12-01-lock-01-sqlite-transaction-probe.md)
 - 范围：比较成熟方案的客户端支持、许可、设备确认、轮换和恢复。明确会话类型、内容与元数据可见面。
 - 依赖与基础：P0 先提供下列设计输入，供首批合同评审。P3 评估 Matrix 等候选的适用性，与 [AUTH-04](identity.md#auth-04) 约定设备信任，并用隔离试验验证。
 - 验收：两设备在明确身份信任下收发。验证服务端、未受信任设备及已撤销设备各自可见的内容，覆盖撤销后的新消息和密钥。换机和恢复按合同验证。Web 发布另须核对客户端代码的交付信任。[下一轮隔离验收](../planning/lock-01-first-slice.md#下一轮隔离验收)

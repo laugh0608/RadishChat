@@ -91,7 +91,7 @@ OPS-02 的停用结案已复用本地账号撤权事务和维护审计。P2 候�
 
 ## AUTH-04 设备与会话管理
 
-- 阶段与状态：P3。与 LOCK-01 的设备信任评审进行中。Matrix SAS 已验证双方确认、失败后保持未确认，以及同账号设备各自授权。SQLite 夹具已验证设备撤销的事务边界，设备遗失和恢复待测。[交互式设备确认探针](../records/2026-12-01-lock-01-interactive-device-verification.md) · [SQLite 事务探针](../records/2026-12-01-lock-01-sqlite-transaction-probe.md)
+- 阶段与状态：P3。与 LOCK-01 的设备信任评审进行中。设备确认、设备撤销的事务边界及换机已完成隔离探针。仍有可信设备时可用同账号 SAS 确认替换设备，聊天对端的确认独立完成。账号登录与历史恢复都不会直接授予新设备信任。[交互式设备确认探针](../records/2026-12-01-lock-01-interactive-device-verification.md) · [设备遗失与恢复实测](../records/2026-12-01-lock-01-device-recovery-probe.md)
 - 范围：管理设备标识、确认、撤销和会话终止。明确本地账号、OIDC 账号和设备授权之间的关系。
 - 依赖与基础：负责描述设备和站点会话管理需求，与 [LOCK-01](privacy.md#lock-01) 并行评审信任方案，并向 Flutter 提供设备管理契约。
 - 验收：被撤销设备无法继续取得新授权，换机和遗失场景有可说明的体验及验证。
