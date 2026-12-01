@@ -10,7 +10,7 @@
 | [许可](../../LICENSE)、贡献指南、行为规范与安全政策 | 说明项目许可、贡献、社区行为与私密报告路径 |
 | Issue Forms 与 PR 模板 | 提供能定位问题的最小上下文、变更意图、验证和回流安排 |
 | Ruleset 模板与 PR 工作流 | 约定稳定主线保护与 `Candidate Quality` |
-| `scripts/check-repo.py` | 检查必需文件、活跃 Markdown 链接、文本卫生，以及本地声明的模板和 CI 契约 |
+| `scripts/check-repo.py` | 检查必需文件、活跃 Markdown 链接、架构图的专题覆盖与节点引用、文本卫生，以及本地声明的模板和 CI 契约 |
 
 ## CI 契约
 
@@ -24,7 +24,7 @@
 
 `Candidate Quality` 等待三个作业结束，仅当它们都返回 `success` 时通过。作业返回 `failure`、`cancelled` 或 `skipped`，汇总步骤即以非零状态退出。[GitHub Actions 依赖结果](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#needs-context)
 
-候选镜像、浏览器与部署验证按 [P1 验收矩阵](../planning/first-web-slice.md#p1-acceptance)记录，正式发布条件见 [OPS-03](../topics/deployment.md#ops-03)。文档与 CI 修改可运行以下仓库检查。
+日常开发在 `dev` 验证。发版或项目所有者主动要求合入 `master` 时，稳定化 PR 记录候选源码、镜像和实际验收范围。候选镜像、浏览器和部署证据见 [P1 验收矩阵](../planning/first-web-slice.md#p1-acceptance)及 [P2 本机联合验收](../records/2026-11-17-p2-local-joint-acceptance.md)。远端门禁以待合入 PR 上的 `Candidate Quality` 结果为准，正式发布条件见 [OPS-03](../topics/deployment.md#ops-03)。文档与 CI 修改可运行以下仓库检查。
 
 ```sh
 python3 scripts/check-repo.py

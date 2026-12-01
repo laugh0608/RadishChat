@@ -12,6 +12,7 @@
 | 任务 | 优先读取 |
 | --- | --- |
 | 产品范围、优先级、阶段出口 | [整体规划](docs/planning/project-plan.md) |
+| 全项目模块、上下游与交付进度 | [架构与进度图](docs/architecture/architecture-map.html) |
 | 功能设计、实施与验收 | [专题地图](docs/topics/README.md)指向的主子专题及其实施表 |
 | 工作区、操作授权、验证与交接 | [协作与验证](docs/governance/collaboration.md) |
 | 分支、PR、回流、CI 与 Rulesets | [分支决策](docs/adr/0002-branch-pr-rulesets.md)和[仓库治理](docs/governance/repository.md) |
@@ -45,6 +46,7 @@
 - 默认保留既有提交、作者与签名。修改既有提交须有明确授权，共享分支通过普通合并或追加修复保留历史。
 - 按改动风险验证。协作规则与其他文档改动运行 `python3 scripts/check-repo.py`。核查失败原因并保留证据，避免靠放宽断言或跳过门禁取得通过结果。交接写清实际变更、验证环境与结果、未覆盖项和待办，按实际情况说明提交、推送和部署状态。
 - 整体规划记录阶段出口，大专题记录能力边界与依赖，子专题或其实施表维护状态和验收。近期顺序写入当前状态，实际结果写入记录，原型成果按探索证据引用。
+- 模块归属、上下游、实施阶段、状态或验收依据变化时，负责人在同批改动中同步[架构与进度图](docs/architecture/architecture-map.html)。每个开发周收尾按[同步约定](docs/governance/collaboration.md#architecture-map-sync)对照本周变更复核。
 
 ## 入口维护
 

@@ -26,18 +26,19 @@ type Config struct {
 }
 
 type Server struct {
-	db         *sql.DB
-	mux        *http.ServeMux
-	cfg        Config
-	oidc       *oidcLogin
-	secure     bool
-	proxyIP    netip.Addr
-	inviteHash []byte
-	events     subscribers
-	gate       chan struct{}
-	rateMu     sync.Mutex
-	attempts   map[string]rateEntry
-	nextSweep  time.Time
+	db                  *sql.DB
+	mux                 *http.ServeMux
+	cfg                 Config
+	oidc                *oidcLogin
+	secure              bool
+	proxyIP             netip.Addr
+	inviteHash          []byte
+	events              subscribers
+	gate                chan struct{}
+	stopBotEventCleanup func()
+	rateMu              sync.Mutex
+	attempts            map[string]rateEntry
+	nextSweep           time.Time
 }
 
 func originURL(s string) (*url.URL, bool) {
@@ -94,10 +95,14 @@ func New(cfg Config) (*Server, error) {
 	s := &Server{db: db, mux: http.NewServeMux(), cfg: cfg, oidc: o, secure: u.Scheme == "https", proxyIP: proxyIP,
 		inviteHash: inviteHash, gate: make(chan struct{}, 4), attempts: make(map[string]rateEntry)}
 	s.routes()
+	s.stopBotEventCleanup = startBotEventCleanup(db)
 	return s, nil
 }
 
-func (s *Server) Close() error { return s.db.Close() }
+func (s *Server) Close() error {
+	s.stopBotEventCleanup()
+	return s.db.Close()
+}
 
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -117,19 +122,36 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/register", s.register)
 	s.mux.HandleFunc("POST /api/v1/login", s.login)
 	s.mux.HandleFunc("POST /api/v1/logout", s.logout)
+	s.mux.HandleFunc("POST /api/v1/auth/local/recover", s.recoverLocalAccount)
 	s.mux.HandleFunc("POST /api/v1/auth/radish/start", s.oidcStart)
 	s.mux.HandleFunc("GET /api/v1/auth/radish/callback", s.oidcCallback)
 	s.mux.HandleFunc("GET /api/v1/me", s.withUser(func(w http.ResponseWriter, _ *http.Request, u user) { reply(w, 200, u) }))
+	s.mux.HandleFunc("GET /api/v1/bots", s.withUser(s.listBots))
+	s.mux.HandleFunc("POST /api/v1/bots", s.withUser(s.createBot))
+	s.mux.HandleFunc("POST /api/v1/bots/{bot}/credential/rotate", s.withUser(s.rotateBotCredential))
+	s.mux.HandleFunc("DELETE /api/v1/bots/{bot}/credential", s.withUser(s.revokeBotCredential))
+	s.mux.HandleFunc("GET /api/v1/bots/{bot}/installations", s.withUser(s.listOwnedBotInstallations))
+	s.mux.HandleFunc("POST /api/v1/bots/{bot}/installations/{installation}/approve", s.withUser(s.approveBotInstallation))
+	s.mux.HandleFunc("DELETE /api/v1/bot-installations/{installation}", s.withUser(s.removeBotInstallation))
+	s.mux.HandleFunc("GET /api/v1/bot/me", s.botMe)
+	s.mux.HandleFunc("GET /api/v1/bot/rooms/{room}/installation", s.botRoomInstallation)
+	s.mux.HandleFunc("GET /api/v1/bot/rooms/{room}/events", s.listBotEvents)
+	s.mux.HandleFunc(botReplyRoute, s.replyBotEvent)
 	s.mux.HandleFunc("GET /api/v1/events", s.withUser(s.stream))
 	s.mux.HandleFunc("GET /api/v1/rooms", s.withUser(s.listRooms))
 	s.mux.HandleFunc("POST /api/v1/rooms/direct", s.withUser(s.directRoom))
 	s.mux.HandleFunc("POST /api/v1/rooms/group", s.withUser(s.groupRoom))
+	s.mux.HandleFunc("GET /api/v1/rooms/{room}/bot-installations", s.withUser(s.listGroupBotInstallations))
+	s.mux.HandleFunc("GET /api/v1/rooms/{room}/bots/{bot}/installation", s.withUser(s.groupBotInstallation))
+	s.mux.HandleFunc("PUT /api/v1/rooms/{room}/bots/{bot}/installation", s.withUser(s.groupBotInstallation))
+	s.mux.HandleFunc("POST /api/v1/rooms/{room}/bot-installations/{installation}/commands", s.withUser(s.invokeBotCommand))
 	s.mux.HandleFunc("GET /api/v1/rooms/{room}/members", s.withUser(s.listMembers))
 	s.mux.HandleFunc("POST /api/v1/rooms/{room}/members", s.withUser(s.addMember))
 	s.mux.HandleFunc("DELETE /api/v1/rooms/{room}/members/{member}", s.withUser(s.removeMember))
 	s.mux.HandleFunc("POST /api/v1/rooms/{room}/leave", s.withUser(s.leaveGroup))
 	s.mux.HandleFunc("GET /api/v1/rooms/{room}/messages", s.withUser(s.listMessages))
 	s.mux.HandleFunc("POST /api/v1/rooms/{room}/messages", s.withUser(s.sendMessage))
+	s.mux.HandleFunc("POST /api/v1/rooms/{room}/messages/{message}/reports", s.withUser(s.submitMessageReport))
 	s.mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { fail(w, 404, "接口不存在") })
 
 	if s.cfg.WebDir != "" {
@@ -153,8 +175,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case http.MethodGet, http.MethodHead, http.MethodOptions:
 		default:
 			if r.Header.Get("Origin") != s.cfg.PublicURL {
-				fail(w, 403, "请求来源不匹配")
-				return
+				// The reply route uses explicit Bearer credentials, never a session cookie.
+				if _, pattern := s.mux.Handler(r); pattern != botReplyRoute {
+					fail(w, 403, "请求来源不匹配")
+					return
+				}
 			}
 		}
 	}

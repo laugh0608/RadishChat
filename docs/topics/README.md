@@ -2,6 +2,8 @@
 
 [整体规划](../planning/project-plan.md)定义产品和阶段出口。本页按能力列出大专题及其唯一负责的子专题。[当前状态](../status/current.md)安排近期工作。子专题可用同一份文件的稳定锚点，细节增多时可迁到专页并保留原入口。
 
+按运行组件、跨专题依赖或实施阶段查找节点，可在浏览器打开[架构与进度图](../architecture/architecture-map.html)。
+
 | 大专题 | 子专题 |
 | --- | --- |
 | [账号、身份与设备](identity.md) | [AUTH-01 本地账号、会话与准入](identity.md#auth-01) · [AUTH-02 Radish OIDC 登录](identity.md#auth-02) · [AUTH-03 账号恢复、停用与注销](identity.md#auth-03) · [AUTH-04 设备与会话管理](identity.md#auth-04) |

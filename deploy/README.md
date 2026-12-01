@@ -1,10 +1,11 @@
 # 候选镜像和 HTTPS 验收
 
-在仓库根目录用 Docker 和 Docker Compose V2 构建候选镜像。记录源码提交、工作区差异、镜像 ID 和平台。发布与跨机器验收时应记录分发镜像的摘要。
+在仓库根目录用 Docker 构建候选镜像，再用 Docker Compose V2 验收。为本次候选选择一个本机镜像标签，记录源码提交、工作区差异、镜像 ID 和平台。发布与跨机器验收时应记录分发镜像的摘要。[P2 候选验收示例](../docs/records/2026-11-17-p2-local-joint-acceptance.md)
 
 ```sh
-docker build --tag radishchat:p1-candidate .
-docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' radishchat:p1-candidate
+candidate_image=radishchat:candidate
+docker build --tag "$candidate_image" .
+docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$candidate_image"
 ```
 
 ## 单实例
@@ -16,16 +17,94 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' radishchat:p1-
 - 只在确认应用实际收到的 TCP 对端 IP 是直接反向代理、且代理只传递一个可信客户端地址时，设置 `RADISHCHAT_TRUSTED_PROXY_IP`。宿主机反代经过 Docker 端口转发时，对端可能是 Docker 网关。未设置时，速率限制按应用看到的对端 IP 计数，该代理后的客户端可能共享限额。
 - 镜像以 UID `10001` 运行，健康检查访问容器内 `/healthz`。新命名卷的 `/data` 为 `0700`，SQLite 文件为 `0600`。已有卷升级时保留原权限，部署者应检查卷的属主和模式。Docker 管理员可访问命名卷和容器环境变量，应限制 Docker 管理权限。收集诊断资料时保护环境文件、Cookie、邀请码和 SQLite 数据。
 
+<a id="local-account-disable"></a>
+
+## 本地账号停用与恢复
+
+在受控实例的维护环境，核对目标实例和本地账号的数字 `id`。账号本人可从 `/api/v1/me` 核对 ID，群内可用获授权的成员接口核对。使用与运行实例版本一致并拥有数据卷权限的账号执行。Compose 方式从该实例的安装目录运行，按实际操作替换子命令，并把示例中的 `42` 换成目标 ID。
+
+```sh
+docker compose --env-file instance.env exec -T chat radishchat account issue-recovery 42
+```
+
+直接运行二进制时，使 `RADISHCHAT_DATABASE` 指向目标实例由同版本服务初始化或升级的数据库，再执行相应的 `radishchat account` 命令。服务可以继续运行。版本、账号类型或状态不匹配时命令报错，数据库繁忙时可重试。
+
+- `disable` 撤销账号的旧会话、恢复码及其 Bot 的凭据和安装，保留已有消息和成员关系。重复停用同一账号可安全执行。
+- `issue-recovery` 用于可用或待恢复账号。维护者通过已有受控渠道核实本人身份后执行，目标进入待恢复状态且旧会话失效。重签覆盖旧码。到期、遗失或错过输出时可重签。
+- `reopen` 用于已经停用的账号。维护者确认解除停用并核实本人后执行，账号进入待恢复状态。本人成功重置密码后才可登录。恢复后的 Bot 需要重新签发凭据和安装。
+
+签发或解除停用后的输出是一枚 15 分钟有效的一次性恢复码。在受保护终端读取，通过已核实的渠道交给账号本人，运维记录排除恢复码。本人在目标实例登录页选择「忘记密码？」，填写用户名、恢复码和新密码，再用新密码登录。若提交后连接中断，先尝试用新密码登录，再按需联系维护者重签。[账号恢复与停用合同](../docs/topics/identity.md#auth-03-local-design)
+
+<a id="maintenance-audit"></a>
+
+## 本机维护审计
+
+SQLite v9 起，停用、签发或重签恢复码、解除停用与维护审计同一事务提交。写入审计失败时可按命令错误处理并重试，已有状态、会话和 Bot 授权保留。成功重复停用记录为 `already_disabled`，便于区分首次停用。
+
+使用具备实例数据卷访问权限的维护身份，从该实例安装目录读取最近 90 天的审计。
+
+```sh
+docker compose --env-file instance.env exec -T chat radishchat ops audit --limit 50
+```
+
+直接运行时使用指向该实例数据库的 `RADISHCHAT_DATABASE` 及 `radishchat ops audit`。命令以只读方式打开现有数据库，按记录编号降序返回 JSON 数组。默认 50 条，`--limit` 可设为 1 至 200。用上一页最后一项的 `id` 指定 `--before` 继续向前查看。字段为 `id`、Unix 毫秒 `occurredAt`、`source`、`action`、`result`，以及适用的 `targetUserId` 和 `reportId`。v11 起，`data.prune` 的 `cleanup` 记录两类删除数量。`source` 表示维护入口，个人归因依赖部署环境的身份记录。[审计范围](../docs/topics/deployment.md#ops-02-first-batch) · [到期清理](#governance-data)
+
+<a id="message-reports"></a>
+
+## 普通群举报审阅与结案
+
+成员在普通群的单条消息下选择「举报」，确认本实例的维护者可以查阅该消息后提交原因，并获得举报编号。部署维护者使用实例的现有维护身份操作。直接运行时使 `RADISHCHAT_DATABASE` 指向目标实例由同版本服务初始化或升级的数据库。Compose 安装可在同一实例安装目录为以下命令加上 `docker compose --env-file instance.env exec -T chat`。
+
+查看待处理举报。列表按编号降序，仅输出元数据。`--status` 接受 `open` 或 `closed`，省略时查询两类。举报结案满 30 天后从常规列表和审阅窗口排除。`--limit` 默认为 50，范围 1–200。向前翻页使用 `--before` 和上一页最后的编号。
+
+```sh
+radishchat ops reports list --status open
+```
+
+核对编号后在受保护终端审阅，将 `42` 替换为待查举报。审阅先提交 `report.review` 审计，再输出该举报与所指消息原文。证据已不可用时输出 `evidence: null`。举报原文属于维护输出，交接和诊断材料须保护这部分数据。
+
+```sh
+radishchat ops reports review 42
+```
+
+完成核实后选择一种结案结果。以下示例用于确认需要停用该条消息的本地账号作者时。维护者以被举报消息的作者为准，命令在同一事务内提交结案、撤权及关联审计。
+
+```sh
+radishchat ops reports close 42 account_disabled
+```
+
+`dismissed` 用于结束处理且保留当前授权。Bot 举报经维护者和群主沟通后，使用 `referred_to_group_owner` 记录转交，群主按群权限处理安装。未到期时，以原结果重跑结案可取回原记录，改用不同结果时命令返回错误。需支持旧快照恢复时，将举报编号、原消息引用、处理结果及输出中的 `closedAt` 记入受保护的维护记录。[授权与处置设计](../docs/topics/deployment.md#ops-02-first-batch) · [到期清理](#governance-data)
+
+<a id="governance-data"></a>
+
+## 本人资料导出与到期清理
+
+SQLite v11 起，部署维护者可在本机导出及清理当前实例的治理数据。直接运行时使 `RADISHCHAT_DATABASE` 指向目标库。Compose 安装可在该实例目录使用 `docker compose --env-file instance.env exec -T chat` 运行以下命令，导出路径按容器内文件系统解析。
+
+通过可信渠道核实请求人身份并确认目标实例，再用已核实的用户名和目标账号 ID 申请导出。命令校验两者指向同一账号。示例中的 `42` 和 `alice` 应替换为核实后的值，输出路径应位于维护身份可写、支持硬链接的受保护本地目录中，文件名须尚未使用。
+
+```sh
+radishchat ops data export 42 --verified-username alice --output /path/to/private/account-42.json
+```
+
+JSON 仅含账号 ID、用户名、显示名、账号状态，以及本人提交的待处理和未到期结案举报的编号、原因、创建时间、状态和结案时间。时间使用 Unix 毫秒。文件以 `0600` 权限生成，提交 `data.export` 生成审计后才发布到指定路径。收到文件发布错误时核对路径和命令结果，按需要重跑。维护者通过核实过的渠道交付，交付结果由维护者另行记录。
+
+```sh
+radishchat ops data prune
+```
+
+将清理纳入实例的日常维护。到期记录先从常规查询与导出窗口排除，由维护者运行命令后才从活动库删除。命令以运行时间为基准，删除已结案满 30 天的举报和满 90 天的维护审计，保留待处理举报及聊天记录。输出的 `reportsDeleted` 和 `auditDeleted` 与同一事务写入的 `data.prune` 审计一致。命令失败后查明原因再重试，重复清理已处理的记录会返回零条删除。旧快照和已交付文件各自按受保护的留存流程处理。[快照恢复](#sqlite-backup-restore)
+
 <a id="sqlite-backup-restore"></a>
 
 ## SQLite 备份、恢复与升级回退
 
-候选镜像中的 `radishchat backup <备份文件>` 从 `RADISHCHAT_DATABASE` 生成快照，`radishchat restore <备份文件>` 向该变量指定的新路径恢复。命令可读取 v1 至 v3 并保留原库版本，检查 SQLite 完整性和外键，清除副本内的登录会话与未完成的 OIDC 流程。目标使用受保护的本地目录和 `0600` 的文件。命令拒绝覆盖现有数据库及其 SQLite 辅助文件。正常重启沿用原卷及登录会话。
+候选镜像中的 `radishchat backup <备份文件>` 从 `RADISHCHAT_DATABASE` 生成快照，`radishchat restore <备份文件>` 向该变量指定的新路径恢复。命令可读取 v1 至 v11 并保留原库版本，检查 SQLite 完整性和外键，清除副本内的登录会话与未完成的 OIDC 流程。v4 起副本保留 Bot 定义及所有者，清除 Bot 凭据摘要。v5 起也清除待审批和生效的安装，v6 起的待交付命令事件与去重摘要随安装清除。v7 起已发送的 Bot 回复和作者身份随群历史保留。v8 起副本保留快照中的账号状态和密码散列，清除恢复码。v9 起维护审计随快照保留操作时间，v10 起保留举报和结案状态，v11 起也保留导出、清理审计。目标使用受保护的本地目录和 `0600` 的文件。命令拒绝覆盖现有数据库及其 SQLite 辅助文件。正常重启沿用原卷内的账号状态、有效会话、Bot 凭据、安装及有效事件。[本机维护审计](#maintenance-audit) · [普通群举报审阅与结案](#message-reports) · [账号恢复设计](../docs/topics/identity.md#auth-03-local-design)
 
-在源实例的安装目录停止应用，将数据卷以只读方式交给带维护命令的候选镜像。备份仍含账号、密码散列、成员和消息正文。单独保存备份记录和原版本镜像标识，限制备份目录和副本的访问权限。
+在源实例的安装目录停止应用，将数据卷以只读方式交给带维护命令的候选镜像。备份仍含账号、密码散列、成员和消息正文。单独保存备份记录和原版本镜像标识，限制备份目录和副本的访问权限。将示例中的镜像标签替换为当前使用的候选产物。
 
 ```sh
-maintenance_image=radishchat:p1-candidate
+maintenance_image=radishchat:local
 docker compose --env-file instance.env stop chat
 source_container=$(docker compose --env-file instance.env ps -aq chat)
 
@@ -60,20 +139,25 @@ docker run --rm -i --network none --volumes-from "$target_container" \
 recovery_compose up -d --no-build --wait
 ```
 
-只在 `restore` 成功后启动新实例。确认旧会话访问 `/api/v1/me` 返回 401，然后重新登录，核对账号、群成员和历史消息。将确认通过的实例接回反代入口。备份保存在长期受保护的存储中，按实例的数据留存要求管理。
+只在 `restore` 成功后启动新实例，并在复验完成前保持反代入口关闭。确认旧会话访问 `/api/v1/me` 返回 401，然后用可用账号重新登录，核对账号、群成员和历史消息。
+
+对照快照之后单独保管的维护记录，补做仍然有效的停用，为需要废止快照密码的账号发起恢复。对恢复为待处理的已结案件，核对举报编号、原消息和处理结果后，从维护记录取出原结案时间，并用 `radishchat ops reports close "$report_id" "$decision" --replay-closed-at "$original_closed_at"` 补做。原结案时间使用 Unix 毫秒，决定举报的到期时间。补做操作的审计记录实际执行时间。原案件已不在快照中时，仍须核对并补做有效的账号停用。完成后在恢复库执行 `radishchat ops data prune` 并核对清理结果，已存在的审计和结案记录沿用快照中的时间。
+
+待恢复账号由维护者核实后签发新码。使用 Bot 的实例还应核对历史回复仍显示原作者，确认旧凭据访问 `/api/v1/bot/me` 返回 401。重新签发并安装后，Bot 使用新安装的游标读取后续命令。将确认通过的实例接回反代入口。备份保存在长期受保护的存储中，按实例的数据留存要求管理。[本地账号停用与恢复](#local-account-disable) · [Bot Web 操作](../docs/topics/bots.md#bot-01-web)
 
 ## 双实例验收
 
-从仓库根目录创建一个干净安装目录，仅复制 Compose 验收配置和 Caddy 配置。该配置使用 Caddy 内部 CA、合成邀请码和两个独立命名卷。Caddy 只映射到本机回环地址，两个应用不发布端口。该环境供本机内测复跑，使用公开域名和公认 CA 的部署需在目标主机另行验收。
+从仓库根目录创建一个干净安装目录，仅复制 Compose 验收配置和 Caddy 配置。将 `candidate_image` 设为本次要复验的本机镜像标签。该配置使用 Caddy 内部 CA、合成邀请码和两个独立命名卷。Caddy 只映射到本机回环地址，两个应用不发布端口。该环境供本机内测复跑，使用公开域名和公认 CA 的部署需在目标主机另行验收。
 
 ```sh
+candidate_image=radishchat:candidate
 acceptance_dir=$(mktemp -d)
 cp deploy/compose.acceptance.yaml deploy/Caddyfile.acceptance "$acceptance_dir/"
 cd "$acceptance_dir"
 (
   umask 077
-  printf 'RADISHCHAT_IMAGE=radishchat:p1-candidate\nRADISHCHAT_ACCEPTANCE_INVITE=%s\n' \
-    "$(openssl rand -hex 24)" > acceptance.env
+  printf 'RADISHCHAT_IMAGE=%s\nRADISHCHAT_ACCEPTANCE_INVITE=%s\n' \
+    "$candidate_image" "$(openssl rand -hex 24)" > acceptance.env
 )
 
 acceptance_compose() {

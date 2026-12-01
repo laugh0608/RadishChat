@@ -8,7 +8,7 @@
 
 ## 稳定化与回流
 
-`dev → master` 按完整批次开 PR。合并优先采用 merge commit，以保留原提交身份与快进回流条件。允许 rebase merge，禁用 squash merge。仓库使用 Conventional Commits。PR 范围内 Git 自动产生的 merge commit 以父提交拓扑识别。
+仅在发版或项目所有者主动要求时安排合入 `master`。`dev → master` 按完整批次开 PR。合并优先采用 merge commit，以保留原提交身份与快进回流条件。允许 rebase merge，禁用 squash merge。仓库使用 Conventional Commits。PR 范围内 Git 自动产生的 merge commit 以父提交拓扑识别。
 
 任何 PR 合入 `master` 后，先把最新 `origin/master` 回流到 `dev`，再开始下一批开发：
 
@@ -26,3 +26,9 @@
 - 初始 CI 是规划阶段的治理基线。正式产品变更晋级前，在 [BASE-03](../topics/foundation.md#base-03) 中把实际 Go 和 React 基线纳入聚合。
 
 采用前需核对 Ruleset JSON、GitHub 仓库合并选项、PR 模板和 CI 名称。分支与规则变更同步本 ADR 及[仓库治理](../governance/repository.md)。
+
+## 二进制资产门禁
+
+本仓采用 [Radish 系列资产规则 v1](https://github.com/RadishIntelligence/.github/tree/main/asset-policy/v1)。单个二进制超过 5 MiB 时须登记例外，新增二进制合计超过 10 MiB 时提示复核。本仓的输出路径和例外以 [policy.tsv](../../.radish-assets/policy.tsv) 为准。
+
+新克隆在仓库根目录运行 `git config --local core.hooksPath .githooks` 启用本地钩子。PR 检查会核对新增提交中的资产。可用 `bash .radish-assets/check.sh --staged` 检查暂存区。

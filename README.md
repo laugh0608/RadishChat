@@ -1,12 +1,13 @@
 # RadishChat · 萝卜聊天
 
-RadishChat 是 Radish 系列独立的在线即时通讯软件，专注日常私聊、小群聊天和 Markdown 消息。每个实例可以自部署并开放本地注册，也可接入 Radish 账号。计划采用 Go 服务端和 React Web，后续 Flutter 官方客户端支持连接用户指定的实例。
+RadishChat 是 Radish 系列独立的在线即时通讯软件，专注日常私聊、小群聊天和 Markdown 消息。每个实例可以自部署并开放本地注册，也可配置 Radish 登录。当前采用 Go 服务端和 React Web，后续计划提供可连接用户指定实例的 Flutter 客户端。
 
-现在处于 P1 实施阶段，已完成本地检查基线和预览 v1 迁移样本。首批功能进度见当前状态。
+P1 已通过本机联合验收并合入稳定主线。P2 候选 `fd6232d` 已通过本机 HTTPS 双实例联合验收，覆盖独立 Bot 接入、账号恢复、举报与数据治理、快照恢复和 SQLite v11 升级。后续 Web 键盘操作、读屏和隐私提示在 `dev` 按单项验收。当前按单人开发推进，受控小群内测待受邀成员和目标实例就绪后安排。[当前状态](docs/status/current.md) · [P2 联合验收](docs/records/2026-11-17-p2-local-joint-acceptance.md) · [WEB-02](docs/topics/clients.md#web-02) · [运行示例 Bot](examples/pingbot/README.md)
 
 | 要了解什么 | 从这里开始 |
 | --- | --- |
 | 产品边界、阶段和验收出口 | [项目整体规划](docs/planning/project-plan.md) |
+| 浏览整棵模块树、上下游与验收进度 | [架构与进度图 · 单文件 HTML](docs/architecture/architecture-map.html)，可在本地浏览器打开 |
 | 大专题、子专题及设计与进度入口 | [能力专题地图](docs/topics/README.md) |
 | 当前顺序、待决定事项和已知证据 | [当前状态](docs/status/current.md) |
 | 协作、分支、PR、CI 和 Rulesets | [协作约定](AGENTS.md) · [贡献指南](CONTRIBUTING.md) · [仓库治理](docs/governance/repository.md) |

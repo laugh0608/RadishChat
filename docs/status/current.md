@@ -1,12 +1,25 @@
 # 当前状态
 
-更新日期 2026-11-15。
+规划更新日期 2026-11-25。
+
+**P2 候选 `fd6232d` 已通过本机联合验收。** 同一 Linux ARM64 镜像完成 HTTPS 双实例验证，覆盖独立 Bot 接入与撤权、账号恢复、举报停用、受控导出、到期清理、快照恢复及固定样本迁移至 SQLite v11。[P2 候选联合验收](../records/2026-11-17-p2-local-joint-acceptance.md)
+
+## 接下来的事项
+
+1. **先验收本地登录纠错。** 在 `dev` 用一个合成账号，通过 Chrome 与 Orca 分别在桌面和窄屏输错密码，核对「用户名或密码不正确」的实际播报与焦点。用键盘修正密码并重新提交，确认进入工作区且焦点落在「会话」标题。[已有的登录与键盘验收](../records/2026-11-25-web-keyboard-navigation.md)
+2. 登录复验后，按登录、导航、消息和错误恢复四项整理 [WEB-02](../topics/clients.md#web-02) 的本机验收结果，注明每项使用的浏览器、读屏器和仍待验证的场景。[11 月 25 日提交与验收回顾](../records/2026-11-25-web-02-review.md)
+3. 有受邀成员和目标实例时，再安排受控小群内测。开放前确认 HTTPS 入口、邀请准入、维护权限及备份恢复。让小群完成一件原本就要商量的事，观察成员是否再次使用、断线后能否接上原话题，再据此评估讨论串等候选能力。[阶段出口](../planning/project-plan.md#里程碑与阶段出口) · [部署步骤](../../deploy/README.md)
+4. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
+
+## 已有验收与待安排事项
+
+**P2 Web 的单人本机验收已覆盖**实时连接、后台新消息标题、键盘聊天、发送与草稿恢复、普通群隐私和 Bot 授权，以及成员撤权和首次私聊纠错。各场景的提交、测试环境和证据已汇总，登录失败的读屏复验列在上方第一项。[11 月 25 日提交与验收回顾](../records/2026-11-25-web-02-review.md) · [WEB-02](../topics/clients.md#web-02)
 
 **P1 Web 聊天与自部署内测的候选版本已通过本机联合验收。** 本地检查基线、合成预览 v1 样本、默认准入与本地会话、公网邀请码、私聊唯一性和成员操作、外部登录禁用复验已通过单项验收。[基线和迁移样本](../records/2026-11-14-p1-local-baseline.md) · [本地会话验收](../records/2026-11-15-auth-local-sessions.md) · [邀请码验收](../records/2026-11-15-auth-invite.md) · [会话与成员验收](../records/2026-11-15-msg-room-membership.md) · [外部登录禁用验收](../records/2026-11-15-auth-oidc-disabled.md)
 
 群成员本次加入边界和 SQLite v2 迁移已联合通过验收。消息确认与重试、Markdown 正文与渲染、分页与补拉已通过单项验收。[迁移与历史授权记录](../records/2026-11-15-membership-sqlite-v2.md) · [消息确认与 Markdown 验收](../records/2026-11-15-message-confirmation-markdown.md) · [分页与补拉验收](../records/2026-11-15-message-paging-sync.md)
 
-Web 本地准入与聊天主路径、发送恢复与撤权已通过单项验收。SQLite 当前版本为 v3。[桌面与窄屏 Web 验收](../records/2026-11-15-web-local-chat.md) · [Web 恢复与成员资格验收](../records/2026-11-15-web-recovery.md)
+Web 本地准入与聊天主路径、发送恢复与撤权已通过单项验收。[桌面与窄屏 Web 验收](../records/2026-11-15-web-local-chat.md) · [Web 恢复与成员资格验收](../records/2026-11-15-web-recovery.md)
 
 完整多阶段候选镜像和本机 HTTPS 双实例已通过单项验收。Linux ARM64 候选标签为 `radishchat:p1-ops-01-03-20261115`。[部署说明](../../deploy/README.md) · [候选镜像与 HTTPS 验收](../records/2026-11-15-candidate-https.md)
 
@@ -14,7 +27,7 @@ Web 本地准入与聊天主路径、发送恢复与撤权已通过单项验收�
 
 候选 `8809752` 的 `Candidate Quality` 与三个必需作业均通过，同一镜像完成了本机 HTTPS 双实例、聊天、固定样本迁移和备份恢复复验。本批以本机结果验收，公网入口另行安排。[P1 本机联合验收记录](../records/2026-11-15-p1-local-joint-acceptance.md)
 
-P1 的合入进度见[稳定化 PR #3](https://github.com/laugh0608/RadishChat/pull/3)。按[分支决策](../adr/0002-branch-pr-rulesets.md)回流 `dev` 后，下一阶段见[整体规划](../planning/project-plan.md)。
+P1 已以合并提交 `3af1b55` 合入 `master` 并回流 `dev`。[稳定化 PR #3](https://github.com/laugh0608/RadishChat/pull/3)
 
 真实 Radish 登录的独立验收延期。等 Radish 侧有稳定实例且具备测试发行方、独立客户端、受控测试身份与 HTTPS 回调后，再按 [AUTH-02](../topics/identity.md#auth-02)安排。P1 使用本地账号放行。
 

@@ -2,13 +2,16 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -83,17 +86,76 @@ func execute(args []string) error {
 	if len(args) == 0 {
 		return run()
 	}
-	if len(args) != 2 || (args[0] != "backup" && args[0] != "restore") || args[1] == "" {
-		return errors.New("用法: radishchat [backup <备份文件> | restore <备份文件>]")
-	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	source, target := env("RADISHCHAT_DATABASE", defaultDatabase), args[1]
-	if args[0] == "restore" {
-		source, target = target, source
+	database := env("RADISHCHAT_DATABASE", defaultDatabase)
+	switch {
+	case len(args) == 2 && args[0] == "backup" && args[1] != "":
+		if err := chat.CopyDatabase(ctx, database, args[1]); err != nil {
+			return fmt.Errorf("backup: %w", err)
+		}
+	case len(args) == 2 && args[0] == "restore" && args[1] != "":
+		if err := chat.CopyDatabase(ctx, args[1], database); err != nil {
+			return fmt.Errorf("restore: %w", err)
+		}
+	case len(args) == 3 && args[0] == "account":
+		return executeAccount(ctx, database, args[1], args[2])
+	case len(args) >= 2 && args[0] == "ops" && args[1] == "audit":
+		return executeAudit(ctx, database, args[2:])
+	case len(args) >= 2 && args[0] == "ops" && args[1] == "reports":
+		return executeReports(ctx, database, args[2:])
+	case len(args) >= 2 && args[0] == "ops" && args[1] == "data":
+		return executeGovernanceData(ctx, database, args[2:])
+	default:
+		return errors.New("用法: radishchat [backup <备份文件> | restore <备份文件> | account <操作> <用户 ID> | ops audit | ops reports | ops data]")
 	}
-	if err := chat.CopyDatabase(ctx, source, target); err != nil {
-		return fmt.Errorf("%s: %w", args[0], err)
+	return nil
+}
+
+func executeAccount(ctx context.Context, database, action, userID string) error {
+	id, err := strconv.ParseInt(userID, 10, 64)
+	if err != nil || id <= 0 {
+		return errors.New("用户 ID 必须为正整数")
+	}
+	switch action {
+	case "disable":
+		if err := chat.DisableLocalAccount(ctx, database, id); err != nil {
+			return fmt.Errorf("account disable: %w", err)
+		}
+		slog.Info("账号已停用", "user_id", id)
+	case "issue-recovery", "reopen":
+		code, err := chat.IssueLocalAccountRecovery(ctx, database, id, action == "reopen")
+		if err != nil {
+			return fmt.Errorf("account %s: %w", action, err)
+		}
+		if _, err := fmt.Fprintln(os.Stdout, code); err != nil {
+			return fmt.Errorf("输出恢复码: %w", err)
+		}
+	default:
+		return errors.New("用法: radishchat account <disable|issue-recovery|reopen> <用户 ID>")
+	}
+	return nil
+}
+
+func executeAudit(ctx context.Context, database string, args []string) error {
+	flags := flag.NewFlagSet("ops audit", flag.ContinueOnError)
+	before := flags.Int64("before", 0, "只查看编号小于此值的记录，0 表示从最新记录开始")
+	limit := flags.Int("limit", 50, "返回记录数，范围 1–200")
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
+	}
+	if flags.NArg() != 0 {
+		return errors.New("用法: radishchat ops audit [--before ID] [--limit N]")
+	}
+	entries, err := chat.ListMaintenanceAudit(ctx, database, *before, *limit)
+	if err != nil {
+		return fmt.Errorf("ops audit: %w", err)
+	}
+	if err := json.NewEncoder(os.Stdout).Encode(entries); err != nil {
+		return fmt.Errorf("输出维护审计: %w", err)
 	}
 	return nil
 }

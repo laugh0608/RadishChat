@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -29,41 +30,61 @@ type room struct {
 	MembershipID  string `json:"membershipId"`
 }
 type message struct {
-	ID       int64  `json:"id"`
-	Author   user   `json:"author"`
-	Markdown string `json:"markdown"`
-	SentAt   int64  `json:"sentAt"`
+	ID        int64             `json:"id"`
+	Author    user              `json:"author"`
+	Markdown  string            `json:"markdown"`
+	SentAt    int64             `json:"sentAt"`
+	BotAuthor *botMessageAuthor `json:"-"`
 }
+
+type botMessageAuthor struct {
+	Kind        string `json:"kind"`
+	ID          string `json:"id"`
+	DisplayName string `json:"displayName"`
+}
+
+func (m message) MarshalJSON() ([]byte, error) {
+	type fields message
+	if m.BotAuthor == nil {
+		return json.Marshal(fields(m))
+	}
+	return json.Marshal(struct {
+		fields
+		Author *botMessageAuthor `json:"author"`
+	}{fields(m), m.BotAuthor})
+}
+
 type messagePage struct {
 	Messages []message `json:"messages"`
 	More     bool      `json:"more"`
 }
 
 func (s *Server) listRooms(w http.ResponseWriter, r *http.Request, u user) {
-	rows, err := s.db.QueryContext(r.Context(), `
-		SELECT r.id,r.kind,coalesce(peer.display_name,r.name),coalesce(peer.username,''),coalesce(r.owner_id,0),
-			(SELECT count(*) FROM members WHERE room_id=r.id),
-			coalesce((SELECT id FROM messages WHERE room_id=r.id AND id>m.joined_after_message_id ORDER BY id DESC LIMIT 1),0) AS last,
-			m.membership_id
-		FROM members m JOIN rooms r ON r.id=m.room_id
-		LEFT JOIN users peer ON peer.id=CASE WHEN r.direct_a=m.user_id THEN r.direct_b ELSE r.direct_a END
-		WHERE m.user_id=? ORDER BY last DESC,r.id DESC`, u.ID)
-	if err != nil {
-		internal(w, "list-rooms", err)
-		return
-	}
-	defer rows.Close()
 	result := make([]room, 0)
-	for rows.Next() {
-		var c room
-		if err := rows.Scan(&c.ID, &c.Kind, &c.Name, &c.PeerUsername, &c.OwnerID, &c.MemberCount, &c.LastMessageID, &c.MembershipID); err != nil {
-			internal(w, "room-row", err)
-			return
+	err := s.userTransaction(r, u.ID, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(r.Context(), `
+			SELECT r.id,r.kind,coalesce(peer.display_name,r.name),coalesce(peer.username,''),coalesce(r.owner_id,0),
+				(SELECT count(*) FROM members WHERE room_id=r.id),
+				coalesce((SELECT id FROM messages WHERE room_id=r.id AND id>m.joined_after_message_id ORDER BY id DESC LIMIT 1),0) AS last,
+				m.membership_id
+			FROM members m JOIN rooms r ON r.id=m.room_id
+			LEFT JOIN users peer ON peer.id=CASE WHEN r.direct_a=m.user_id THEN r.direct_b ELSE r.direct_a END
+			WHERE m.user_id=? ORDER BY last DESC,r.id DESC`, u.ID)
+		if err != nil {
+			return err
 		}
-		result = append(result, c)
-	}
-	if err := rows.Err(); err != nil {
-		internal(w, "room-rows", err)
+		defer rows.Close()
+		for rows.Next() {
+			var c room
+			if err := rows.Scan(&c.ID, &c.Kind, &c.Name, &c.PeerUsername, &c.OwnerID, &c.MemberCount, &c.LastMessageID, &c.MembershipID); err != nil {
+				return err
+			}
+			result = append(result, c)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		userError(w, "list-rooms", err)
 		return
 	}
 	reply(w, 200, result)
@@ -92,7 +113,7 @@ func (s *Server) directRoom(w http.ResponseWriter, r *http.Request, u user) {
 	}
 	ctx := r.Context()
 	var id, other int64
-	err := transaction(ctx, s.db, func(tx *sql.Tx) error {
+	err := s.userTransaction(r, u.ID, func(tx *sql.Tx) error {
 		var err error
 		other, err = findUser(ctx, tx, input.Username)
 		if err != nil {
@@ -115,7 +136,7 @@ func (s *Server) directRoom(w http.ResponseWriter, r *http.Request, u user) {
 		return
 	}
 	if err != nil {
-		internal(w, "direct-room", err)
+		userError(w, "direct-room", err)
 		return
 	}
 	s.events.notify(u.ID, other)
@@ -138,7 +159,7 @@ func (s *Server) groupRoom(w http.ResponseWriter, r *http.Request, u user) {
 	ctx := r.Context()
 	var id int64
 	people := []int64{u.ID}
-	err := transaction(ctx, s.db, func(tx *sql.Tx) error {
+	err := s.userTransaction(r, u.ID, func(tx *sql.Tx) error {
 		seen := map[int64]bool{u.ID: true}
 		for _, name := range input.Usernames {
 			member, err := findUser(ctx, tx, name)
@@ -171,7 +192,7 @@ func (s *Server) groupRoom(w http.ResponseWriter, r *http.Request, u user) {
 		return
 	}
 	if err != nil {
-		internal(w, "group-room", err)
+		userError(w, "group-room", err)
 		return
 	}
 	s.events.notify(people...)
@@ -179,15 +200,18 @@ func (s *Server) groupRoom(w http.ResponseWriter, r *http.Request, u user) {
 }
 
 type membership struct {
+	roomKind             string
 	ownerID              int64
+	membershipID         string
 	joinedAfterMessageID int64
 }
 
 func access(r *http.Request, tx *sql.Tx, roomID, userID int64) (membership, error) {
 	var member membership
 	expected := r.Header.Get(membershipHeader)
-	err := tx.QueryRowContext(r.Context(), `SELECT coalesce(r.owner_id,0),m.joined_after_message_id FROM members m JOIN rooms r ON r.id=m.room_id
-		WHERE m.room_id=? AND m.user_id=? AND (?='' OR m.membership_id=?)`, roomID, userID, expected, expected).Scan(&member.ownerID, &member.joinedAfterMessageID)
+	err := tx.QueryRowContext(r.Context(), `SELECT r.kind,coalesce(r.owner_id,0),m.membership_id,m.joined_after_message_id FROM members m JOIN rooms r ON r.id=m.room_id
+		WHERE m.room_id=? AND m.user_id=? AND (?='' OR m.membership_id=?)`, roomID, userID, expected, expected).
+		Scan(&member.roomKind, &member.ownerID, &member.membershipID, &member.joinedAfterMessageID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return member, errMissing
 	}
@@ -207,7 +231,7 @@ func roomError(w http.ResponseWriter, op string, err error) {
 	case errors.Is(err, errRequestConflict):
 		fail(w, 409, "发送标识已被使用")
 	default:
-		internal(w, op, err)
+		userError(w, op, err)
 	}
 }
 
@@ -232,7 +256,7 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, u user) {
 	ctx := r.Context()
 	rid := intID(r.PathValue("room"))
 	list := make([]user, 0)
-	err := transaction(ctx, s.db, func(tx *sql.Tx) error {
+	err := s.userTransaction(r, u.ID, func(tx *sql.Tx) error {
 		if _, err := access(r, tx, rid, u.ID); err != nil {
 			return err
 		}
@@ -268,7 +292,7 @@ func (s *Server) addMember(w http.ResponseWriter, r *http.Request, u user) {
 	ctx := r.Context()
 	rid := intID(r.PathValue("room"))
 	var people []int64
-	err := transaction(ctx, s.db, func(tx *sql.Tx) error {
+	err := s.userTransaction(r, u.ID, func(tx *sql.Tx) error {
 		current, err := access(r, tx, rid, u.ID)
 		if err != nil {
 			return err
@@ -309,7 +333,7 @@ func (s *Server) removeMember(w http.ResponseWriter, r *http.Request, u user) {
 	ctx := r.Context()
 	rid, member := intID(r.PathValue("room")), intID(r.PathValue("member"))
 	var people []int64
-	err := transaction(ctx, s.db, func(tx *sql.Tx) error {
+	err := s.userTransaction(r, u.ID, func(tx *sql.Tx) error {
 		current, err := access(r, tx, rid, u.ID)
 		if err != nil {
 			return err
@@ -351,13 +375,15 @@ func (s *Server) listMessages(w http.ResponseWriter, r *http.Request, u user) {
 		return
 	}
 	out := messagePage{Messages: make([]message, 0)}
-	err := transaction(ctx, s.db, func(tx *sql.Tx) error {
+	err := s.userTransaction(r, u.ID, func(tx *sql.Tx) error {
 		current, err := access(r, tx, rid, u.ID)
 		if err != nil {
 			return err
 		}
-		base := `SELECT m.id,u.id,u.username,u.display_name,m.body,m.sent_at
-			FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.room_id=? AND m.id>?`
+		base := `SELECT m.id,coalesce(u.id,0),coalesce(u.username,''),coalesce(u.display_name,''),
+			coalesce(b.id,''),coalesce(b.display_name,''),m.body,m.sent_at
+			FROM messages m LEFT JOIN users u ON u.id=m.sender_id LEFT JOIN bots b ON b.id=m.sender_bot_id
+			WHERE m.room_id=? AND m.id>?`
 		var rs *sql.Rows
 		switch {
 		case hasBefore:
@@ -373,8 +399,13 @@ func (s *Server) listMessages(w http.ResponseWriter, r *http.Request, u user) {
 		defer rs.Close()
 		for rs.Next() {
 			var m message
-			if err := rs.Scan(&m.ID, &m.Author.ID, &m.Author.Username, &m.Author.DisplayName, &m.Markdown, &m.SentAt); err != nil {
+			author := botMessageAuthor{Kind: "bot"}
+			if err := rs.Scan(&m.ID, &m.Author.ID, &m.Author.Username, &m.Author.DisplayName,
+				&author.ID, &author.DisplayName, &m.Markdown, &m.SentAt); err != nil {
 				return err
+			}
+			if author.ID != "" {
+				m.BotAuthor = &author
 			}
 			out.Messages = append(out.Messages, m)
 		}
@@ -396,6 +427,10 @@ func (s *Server) listMessages(w http.ResponseWriter, r *http.Request, u user) {
 	reply(w, 200, out)
 }
 
+func validMessageMarkdown(markdown string) bool {
+	return strings.TrimSpace(markdown) != "" && utf8.RuneCountInString(markdown) <= 8000
+}
+
 func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request, u user) {
 	ctx := r.Context()
 	rid := intID(r.PathValue("room"))
@@ -406,14 +441,14 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request, u user) {
 	if !readJSON(w, r, &input) {
 		return
 	}
-	if strings.TrimSpace(input.Markdown) == "" || utf8.RuneCountInString(input.Markdown) > 8000 || len(input.RequestID) < 16 ||
+	if !validMessageMarkdown(input.Markdown) || len(input.RequestID) < 16 ||
 		len(input.RequestID) > 64 || !validLabel(input.RequestID, 64) {
 		fail(w, 400, "请输入最多 8000 字的消息，以及有效的发送标识")
 		return
 	}
 	m := message{Author: u, Markdown: input.Markdown, SentAt: time.Now().UnixMilli()}
 	var people []int64
-	err := transaction(ctx, s.db, func(tx *sql.Tx) error {
+	err := s.userTransaction(r, u.ID, func(tx *sql.Tx) error {
 		current, err := access(r, tx, rid, u.ID)
 		if err != nil {
 			return err
@@ -456,7 +491,7 @@ func (s *Server) leaveGroup(w http.ResponseWriter, r *http.Request, u user) {
 	ctx := r.Context()
 	rid := intID(r.PathValue("room"))
 	var people []int64
-	err := transaction(ctx, s.db, func(tx *sql.Tx) error {
+	err := s.userTransaction(r, u.ID, func(tx *sql.Tx) error {
 		current, err := access(r, tx, rid, u.ID)
 		if err != nil {
 			return err

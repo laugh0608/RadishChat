@@ -1,8 +1,10 @@
-import { StrictMode, useEffect, useRef, useState, type FormEvent } from 'react';
+import { StrictMode, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Ref } from 'react';
 import { createRoot } from 'react-dom/client';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { api, errorText, openServer, RequestError, type Account, type Info, type Message, type Page, type Room } from './api';
+import { BotManager, GroupBots } from './bots';
+import { MessageReport } from './report';
 import { clearDrafts, draftKey, readDraft, retainDrafts, saveDraft, type Draft } from './drafts';
 import './style.css';
 
@@ -12,6 +14,7 @@ const authErrors: Record<string, string> = {
 };
 const formatter = new Intl.DateTimeFormat('zh-CN', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'});
 const maxMarkdownCodePoints = 8000;
+const newMessageTitle = '有新消息 · RadishChat';
 const first = (name: string) => Array.from(name)[0]?.toUpperCase() || '·';
 
 function Brand() {
@@ -37,33 +40,60 @@ function ServerPicker() {
   </div>;
 }
 
+const accessCopy = {
+  login: {heading: '登录聊天', detail: '使用当前服务器的账号继续。', submit: '登录'},
+  register: {heading: '创建本地账号', detail: '账号只属于当前服务器。', submit: '注册并登录'},
+  recover: {heading: '重置本地密码', detail: '向当前服务器的维护者获取一次性恢复码。', submit: '重置密码'},
+};
+
 function Access({info, onLogin, onInfo}: {info: Info; onLogin: (a: Account) => void; onInfo: (info: Info) => void}) {
-  const [register, setRegister] = useState(false);
+  const [mode, setMode] = useState<keyof typeof accessCopy>('login');
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
   const [error, setError] = useState(() => {
     const key = new URLSearchParams(window.location.search).get('login');
     return key && Object.hasOwn(authErrors, key) ? authErrors[key] : '';
   });
+  const register = mode === 'register';
+  const recover = mode === 'recover';
+  const copy = accessCopy[mode];
   useEffect(() => { if (window.location.search) window.history.replaceState({}, '', '/'); }, []);
+  function showMode(next: typeof mode) {
+    setMode(next);
+    setError('');
+    setNotice('');
+  }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy) return;
     const values = Object.fromEntries(new FormData(e.currentTarget));
-    setBusy(true); setError('');
-    try { onLogin(await api<Account>(register ? '/register' : '/login', 'POST', values)); }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      if (recover) {
+        await api<void>('/auth/local/recover', 'POST', {
+          ...values,
+          recoveryCode: String(values.recoveryCode ?? '').trim(),
+        });
+        setMode('login');
+        setNotice('密码已重置，请使用新密码登录。');
+      } else {
+        onLogin(await api<Account>(register ? '/register' : '/login', 'POST', values));
+      }
+    }
     catch (err) {
       setError(errorText(err));
       if (register && err instanceof RequestError && err.status === 403) {
         const current = await api<Info>('/info').catch(() => null);
         if (current) {
           onInfo(current);
-          if (!current.registration) setRegister(false);
+          if (!current.registration) setMode('login');
         }
       }
     }
     finally { setBusy(false); }
   }
   async function radishLogin() {
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setNotice('');
     try {
       const {authorizationUrl} = await api<{authorizationUrl: string}>('/auth/radish/start', 'POST');
       window.location.assign(authorizationUrl);
@@ -80,18 +110,27 @@ function Access({info, onLogin, onInfo}: {info: Info; onLogin: (a: Account) => v
         <ServerPicker />
       </div>
       <section className="card access-card" aria-label="账号">
-        <h2>{register ? '创建本地账号' : '登录聊天'}</h2>
-        <p className="subtle">{register ? '账号只属于当前服务器。' : '使用当前服务器的账号继续。'}</p>
-        <form className="stack" key={String(register)} onSubmit={submit}>
+        <h2>{copy.heading}</h2>
+        <p className="subtle">{copy.detail}</p>
+        {notice && <p role="status">{notice}</p>}
+        <form className="stack" key={mode} onSubmit={submit}>
           <label>用户名<input name="username" autoComplete="username" required maxLength={32} placeholder="例如 radish_dev" /></label>
           {register && <label>昵称 <small>可选</small><input name="displayName" autoComplete="nickname" maxLength={48} placeholder="别人看到的名字" /></label>}
-          <label>密码<input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'} minLength={register ? 10 : undefined} required placeholder={register ? '至少 10 个字符' : '输入密码'}/></label>
+          {recover && <label>恢复码<input name="recoveryCode" type="password" autoComplete="off" required /></label>}
+          <label>{recover ? '新密码' : '密码'}<input name={recover ? 'newPassword' : 'password'} type="password"
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'login' ? undefined : 10}
+            required placeholder={mode === 'login' ? '输入密码' : '至少 10 个字符'} /></label>
           {register && info.registrationInviteRequired && <label>邀请码<input name="inviteCode" type="password" autoComplete="off" maxLength={48} required /></label>}
-          <button className="primary" disabled={busy}>{register ? '注册并登录' : '登录'}</button>
+          <button className="primary" aria-disabled={busy}>{copy.submit}</button>
         </form>
-        {info.radishLogin && <button className="secondary full" disabled={busy} type="button" onClick={radishLogin}>使用 Radish 账号登录</button>}
+        {info.radishLogin && !recover && <button className="secondary full" disabled={busy} type="button" onClick={radishLogin}>使用 Radish 账号登录</button>}
         {error && <p role="alert" className="error">{error}</p>}
-        {info.registration && <button className="text-button" type="button" disabled={busy} onClick={() => {setRegister(!register);setError('');}}>{register ? '已有账号？返回登录' : '没有账号？在此服务器注册'}</button>}
+        <div className="row">
+          {mode === 'login' ? <>
+            <button className="text-button" type="button" disabled={busy} onClick={() => showMode('recover')}>忘记密码？</button>
+            {info.registration && <button className="text-button" type="button" disabled={busy} onClick={() => showMode('register')}>没有账号？在此服务器注册</button>}
+          </> : <button className="text-button" type="button" disabled={busy} onClick={() => showMode('login')}>返回登录</button>}
+        </div>
       </section>
     </div>
   </main>;
@@ -111,23 +150,31 @@ function MessageBody({body}: {body: string}) {
 
 function NewRoom({kind, onCancel, onOpen}: {kind: Room['kind']; onCancel: () => void; onOpen: (id: number) => void}) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{message: string; usernameInvalid: boolean}>();
+  const usernameInput = useRef<HTMLInputElement>(null);
   return <form className="new-room stack" onSubmit={async (e) => {
     e.preventDefault();
+    if (busy) return;
     const values = new FormData(e.currentTarget);
-    setBusy(true);setError('');
+    setBusy(true);setError(undefined);
     try {
       const {id} = await api<{id: number}>(`/rooms/${kind}`, 'POST', kind === 'direct' ? {username: values.get('username')} :
         {name: values.get('name'), usernames: String(values.get('usernames') ?? '').split(/[\s,，、]+/).filter(Boolean)});
       onOpen(id);
-    } catch (err) {setError(errorText(err));}
-    finally {setBusy(false);}
+    } catch (err) {
+      const usernameInvalid = kind === 'direct' && err instanceof RequestError && (err.status === 400 || err.status === 404);
+      if (!usernameInvalid || usernameInput.current?.value === values.get('username')) {
+        setError({message: errorText(err), usernameInvalid});
+      }
+    } finally {setBusy(false);}
   }}>
-    {kind === 'direct' ? <label>对方用户名<input autoFocus name="username" required maxLength={32} placeholder="完整用户名" /></label> :
+    {kind === 'direct' ? <label>对方用户名<input autoFocus ref={usernameInput} name="username" required maxLength={32} placeholder="完整用户名"
+      aria-invalid={error?.usernameInvalid || undefined} aria-errormessage={error?.usernameInvalid ? 'new-room-error' : undefined}
+      onChange={() => {if (error?.usernameInvalid) setError(undefined);}} /></label> :
       <><label>群名称<input autoFocus name="name" required maxLength={64} /></label>
       <label>初始成员 <small>可选</small><input name="usernames" placeholder="用户名，用逗号隔开" /></label></>}
-    <div className="row"><button className="primary" disabled={busy}>{kind === 'direct' ? '打开私聊' : '创建群组'}</button><button type="button" className="secondary" disabled={busy} onClick={onCancel}>取消</button></div>
-    {error && <span className="error" role="alert">{error}</span>}
+    <div className="row"><button className="primary" aria-disabled={busy}>{kind === 'direct' ? '打开私聊' : '创建群组'}</button><button type="button" className="secondary" disabled={busy} onClick={onCancel}>取消</button></div>
+    {error && <span id="new-room-error" className="error" role="alert">{error.message}</span>}
   </form>;
 }
 
@@ -178,24 +225,29 @@ function Members({room, me, version, getRoomSignal, onChange, onAccessLost}: {
   </aside>;
 }
 
-function Conversation({me, room, version, onChange, onBack, onAccessLost}: {
-  me: Account; room: Room; version: number; onChange: () => void; onBack: () => void; onAccessLost: () => void;
+function Conversation({me, room, version, headingRef, onChange, onBack, onAccessLost}: {
+  me: Account; room: Room; version: number; headingRef: Ref<HTMLHeadingElement>; onChange: () => void; onBack: () => void; onAccessLost: () => void;
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [more, setMore] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [earlier, setEarlier] = useState(false);
-  const [members, setMembers] = useState(false);
+  const [panel, setPanel] = useState<'members' | 'bots'>();
+  const seenBotInstallations = useRef(new Map<string, string>());
   const [preview, setPreview] = useState(false);
   const storageKey = draftKey(me.id, room);
   const [draft, setDraft] = useState(() => readDraft(storageKey));
+  const [draftRestored, setDraftRestored] = useState(Boolean(draft.text));
   const {text} = draft;
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState('');
   const [sendError, setSendError] = useState('');
   const tooLong = Array.from(text).length > maxMarkdownCodePoints;
   const composerError = tooLong ? '消息最多 8,000 个字符' : sendError;
+  const showRestoredHint = draftRestored && !composerError;
   const feed = useRef<HTMLDivElement>(null);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const previewToggle = useRef<HTMLButtonElement>(null);
   // null 表示尚未读取，0 表示已经确认没有可见消息。
   const newest = useRef<number | null>(null);
   const oldest = useRef<number | null>(null);
@@ -204,6 +256,7 @@ function Conversation({me, room, version, onChange, onBack, onAccessLost}: {
   const preserve = useRef(0);
 
   function updateDraft(next: Draft) {
+    setDraftRestored(false);
     setDraft(next);
     saveDraft(storageKey, next);
   }
@@ -228,8 +281,16 @@ function Conversation({me, room, version, onChange, onBack, onAccessLost}: {
     const controller = new AbortController();
     const {signal} = controller;
     const path = `/rooms/${room.id}/messages`;
+    const originalTitle = document.title;
     let running = false;
     let pending = false;
+
+    function restoreTitle() {
+      if (document.title === newMessageTitle) document.title = originalTitle;
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) restoreTitle();
+    }, {signal});
 
     async function readForward() {
       try {
@@ -241,6 +302,8 @@ function Conversation({me, room, version, onChange, onBack, onAccessLost}: {
           if (after === null) {
             oldest.current = result.messages[0]?.id ?? null;
             setMore(result.more);
+          } else if (document.hidden && document.title !== newMessageTitle && result.messages.some(m => m.author.id !== me.id)) {
+            document.title = newMessageTitle;
           }
           newest.current = result.messages.at(-1)?.id ?? after ?? 0;
           merge(result.messages);
@@ -270,9 +333,10 @@ function Conversation({me, room, version, onChange, onBack, onAccessLost}: {
     paging.current = {controller, refresh};
     return () => {
       controller.abort();
+      restoreTitle();
       paging.current = null;
     };
-  }, [room.id, room.membershipId]);
+  }, [room.id, room.membershipId, me.id]);
   useEffect(() => {
     void paging.current?.refresh();
   }, [room.id, room.membershipId, version]);
@@ -303,10 +367,15 @@ function Conversation({me, room, version, onChange, onBack, onAccessLost}: {
       if (!signal.aborted) setEarlier(false);
     }
   }
+  function focusComposer() {
+    (preview ? previewToggle.current : editor.current)?.focus();
+  }
+
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const signal = paging.current?.controller.signal;
     if (sending || tooLong || !text.trim() || !signal || signal.aborted) return;
+    if (document.activeElement === (e.nativeEvent as SubmitEvent).submitter) focusComposer();
     const requestId = draft.requestId ?? crypto.randomUUID();
     updateDraft({text, requestId});
     setSending(true); setSendError('');
@@ -322,19 +391,30 @@ function Conversation({me, room, version, onChange, onBack, onAccessLost}: {
       if (err instanceof RequestError && err.status === 404) loseAccess();
       else {
         if (err instanceof RequestError && err.status === 409) updateDraft({text});
-        setSendError(errorText(err));
+        setSendError(err instanceof RequestError ? err.message : '未收到发送确认。草稿已保留，可重试发送。');
       }
     } finally { if (!signal.aborted) setSending(false); }
   }
   return <section className="conversation">
     <header className="conversation-header">
-      <button type="button" className="secondary mobile-back" onClick={onBack}>返回</button>
+      <button type="button" className="secondary" aria-label="返回会话列表" onClick={onBack}>返回</button>
       <div className="avatar" aria-hidden="true">{first(room.name)}</div>
-      <div className="grow"><h1>{room.name}</h1><p>{room.kind === 'direct' ? `私聊 · @${room.peerUsername}` : `群组 · ${room.memberCount} 位成员`}</p></div>
-      {room.kind === 'group' && <button type="button" className="secondary" aria-expanded={members} onClick={() => setMembers(!members)}>成员</button>}
+      <div className="grow"><h1 ref={headingRef} tabIndex={-1} aria-describedby="conversation-privacy">{room.name}</h1><p>{room.kind === 'direct' ? `私聊 · @${room.peerUsername}` : `群组 · ${room.memberCount} 位成员`}</p>
+        <button type="button" className="secondary composer-shortcut" onClick={focusComposer}>跳到消息编辑区</button>
+      </div>
+      {room.kind === 'group' && <div className="row conversation-tools">
+        <button type="button" className="secondary" aria-expanded={panel === 'members'}
+          onClick={() => setPanel(current => current === 'members' ? undefined : 'members')}>成员</button>
+        <button type="button" className="secondary" aria-label="群 Bot" aria-expanded={panel === 'bots'} aria-controls={panel === 'bots' ? 'group-bots' : undefined}
+          onClick={() => setPanel(current => current === 'bots' ? undefined : 'bots')}>Bot</button>
+      </div>}
     </header>
-    <p className="conversation-privacy">普通会话 · 消息正文由服务器处理并保存，拥有数据库或备份访问权限的人可以读取。</p>
-    {members && <Members room={room} me={me} version={version} getRoomSignal={() => paging.current?.controller.signal} onChange={onChange} onAccessLost={loseAccess} />}
+    <p id="conversation-privacy" className="conversation-privacy">{room.kind === 'group'
+      ? '普通群聊 · 群成员可读本次加入后的消息。服务器保存正文，有数据库或备份访问权的人可以读取。群 Bot 无权读取聊天正文和群历史。'
+      : '普通会话 · 消息正文由服务器处理并保存，拥有数据库或备份访问权限的人可以读取。'}</p>
+    {panel === 'members' && <Members room={room} me={me} version={version} getRoomSignal={() => paging.current?.controller.signal} onChange={onChange} onAccessLost={loseAccess} />}
+    {panel === 'bots' && <GroupBots key={room.ownerId} room={room} canManage={room.ownerId === me.id} version={version}
+      seenInstallations={seenBotInstallations} onChange={onChange} onAccessLost={loseAccess} />}
     <div className="message-feed" ref={feed} aria-label="聊天记录" onScroll={(e) => {
       const el = e.currentTarget;
       pinBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 96;
@@ -343,18 +423,27 @@ function Conversation({me, room, version, onChange, onBack, onAccessLost}: {
       {loaded && !messages.length && <div className="quiet">对话从第一条消息开始。</div>}
       {notice && <p role="alert" className="error">{notice}</p>}
       {messages.map((m) => <article className={`message ${m.author.id === me.id ? 'mine' : ''}`} key={m.id}>
-        <div className="message-meta"><strong>{m.author.displayName}</strong><time dateTime={new Date(m.sentAt).toISOString()}>{formatter.format(m.sentAt)}</time></div>
+        <div className="message-meta">
+          <strong>{m.author.displayName}</strong>
+          {'kind' in m.author && <span className="message-bot">Bot</span>}
+          <time dateTime={new Date(m.sentAt).toISOString()}>{formatter.format(m.sentAt)}</time>
+        </div>
         <div className="markdown"><MessageBody body={m.markdown} /></div>
+        {room.kind === 'group' && <MessageReport room={room} messageId={m.id} getRoomSignal={() => paging.current?.controller.signal} />}
       </article>)}
     </div>
     <form className="composer" onSubmit={send}>
       <div className="compose-label"><label htmlFor="message">消息 <small>支持 Markdown</small></label>
-        <button type="button" className="text-button" aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? '返回编辑' : '预览'}</button></div>
+        <button type="button" ref={previewToggle} className="text-button" aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? '返回编辑' : '预览'}</button></div>
       {preview && <div className="markdown preview" aria-label="消息预览">{text.trim() ? <MessageBody body={text}/> : '还没有内容'}</div>}
-      <textarea hidden={preview} id="message" placeholder="写点什么…" value={text} disabled={sending} onChange={(e) => {updateDraft({text: e.target.value});setSendError('');}}
+      <textarea ref={editor} hidden={preview} id="message" aria-describedby={showRestoredHint ? 'restored-draft' : undefined}
+        placeholder="写点什么…" value={text} readOnly={sending} onChange={(e) => {updateDraft({text: e.target.value});setSendError('');}}
         onKeyDown={e => {if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {e.preventDefault();e.currentTarget.form?.requestSubmit();}}}/>
       <div className="compose-actions">{composerError && <span className="error" role="alert">{composerError}</span>}
-        <button className="primary" disabled={sending || tooLong || !text.trim()}>{sending ? '发送中…' : sendError ? '重试发送' : '发送'}</button></div>
+        {showRestoredHint && <span id="restored-draft" className="subtle">
+          {draft.requestId ? '上次发送尚未确认。可重试发送，修改后将作为新消息发送。' : '已恢复未发送的草稿。'}
+        </span>}
+        <button className="primary" disabled={sending || tooLong || !text.trim()}>{sending ? '发送中…' : sendError || draft.requestId ? '重试发送' : '发送'}</button></div>
     </form>
   </section>;
 }
@@ -366,10 +455,28 @@ function Workspace({me, onLogout}: {me: Account; onLogout: () => void}) {
     rooms: Room[]; selected?: RoomSelection; roomNotice?: string;
   }>({rooms: []});
   const [create, setCreate] = useState<Room['kind']>();
+  const [manageBots, setManageBots] = useState(false);
   const [version, setVersion] = useState(0);
-  const [network, setNetwork] = useState('正在连接');
+  const [network, setNetwork] = useState(() => navigator.onLine ? '正在连接' : '已离线');
   const [error, setError] = useState('');
   const roomsRequest = useRef<AbortController | null>(null);
+  const createTrigger = useRef<HTMLButtonElement>(null);
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  const conversationHeading = useRef<HTMLHeadingElement>(null);
+  const previousRoom = useRef<number | undefined>(undefined);
+  const current = rooms.find(r => r.id === selected?.id);
+  const roomId = current?.id;
+  useLayoutEffect(() => {
+    if (manageBots) return;
+    const focusLost = document.activeElement === document.body;
+    if (roomId !== undefined) {
+      if (previousRoom.current !== roomId || focusLost) conversationHeading.current?.focus();
+    } else if (focusLost) {
+      const previousButton = previousRoom.current !== undefined ? document.getElementById(`room-${previousRoom.current}`) : null;
+      (previousButton ?? listHeading.current)?.focus();
+    }
+    previousRoom.current = roomId;
+  }, [roomId, current?.membershipId, manageBots]);
   const notify = () => setVersion(v => v + 1);
   const logoutRef = useRef(onLogout);
   logoutRef.current = onLogout;
@@ -379,13 +486,19 @@ function Workspace({me, onLogout}: {me: Account; onLogout: () => void}) {
       events?.close();
       events = new EventSource('/api/v1/events');
       events.addEventListener('sync', () => {setNetwork('已连接'); notify();});
-      events.onerror = () => {setNetwork('正在重连'); notify();};
+      events.onerror = () => {
+        if (navigator.onLine) {
+          setNetwork('正在重连');
+          notify();
+        } else disconnect();
+      };
     }
     function disconnect() {
       events?.close();
-      setNetwork('正在重连');
+      setNetwork('已离线');
     }
     function resume() {
+      setNetwork('正在重连');
       connect();
       notify();
     }
@@ -394,7 +507,7 @@ function Workspace({me, onLogout}: {me: Account; onLogout: () => void}) {
     window.addEventListener('offline', disconnect);
     window.addEventListener('online', resume);
     // 反代缓冲或实时连接到上限时也能补拉。
-    const interval = window.setInterval(notify, 12000);
+    const interval = window.setInterval(() => { if (navigator.onLine) notify(); }, 12000);
     return () => {
       events?.close();
       window.clearInterval(interval);
@@ -427,6 +540,8 @@ function Workspace({me, onLogout}: {me: Account; onLogout: () => void}) {
     return () => controller.abort();
   }, [me.id, version]);
   function selectRoom(selection?: RoomSelection) {
+    if (selection && selection.id === roomId) conversationHeading.current?.focus();
+    setManageBots(false);
     setRoomsView(view => ({rooms: view.rooms, selected: selection}));
   }
   function loseRoom(room: Room) {
@@ -441,24 +556,35 @@ function Workspace({me, onLogout}: {me: Account; onLogout: () => void}) {
     });
     notify();
   }
-  const current = rooms.find(r => r.id === selected?.id);
-  return <main className={`workspace${current ? ' has-room' : ''}`}>
+  return <main className={`workspace${current || manageBots ? ' has-room' : ''}`}>
     <aside className="rail">
-      <div className="rail-top"><Brand /><div className="status-line"><span className={`dot ${network === '已连接' ? 'online' : ''}`}/>{network}<span className="host">{window.location.host}</span></div></div>
-      <div className="rail-controls"><h1>会话</h1><div className="row"><button className="secondary" type="button" onClick={() => setCreate('direct')}>新私聊</button><button className="secondary" type="button" onClick={() => setCreate('group')}>建群组</button></div></div>
-      {create && <NewRoom key={create} kind={create} onCancel={() => setCreate(undefined)} onOpen={id => {selectRoom({id, membershipId: null});setCreate(undefined);notify();}} />}
+      <div className="rail-top"><Brand /><div className="status-line">
+        <span aria-hidden="true" className={`dot ${network === '已连接' ? 'online' : ''}`}/>
+        <span role="status" aria-label="实时连接状态">{network}</span>
+        <span className="host">{window.location.host}</span>
+      </div></div>
+      <div className="rail-controls"><h1 ref={listHeading} tabIndex={-1}>会话</h1><div className="row">
+        <button className="secondary" type="button" ref={create === 'direct' ? createTrigger : undefined} onClick={() => setCreate('direct')}>新私聊</button>
+        <button className="secondary" type="button" ref={create === 'group' ? createTrigger : undefined} onClick={() => setCreate('group')}>建群组</button>
+      </div></div>
+      {create && <NewRoom key={create} kind={create} onCancel={() => {createTrigger.current?.focus();setCreate(undefined);}}
+        onOpen={id => {selectRoom({id, membershipId: null});setCreate(undefined);notify();}} />}
       {error && <p role="alert" className="error rail-error">{error}</p>}
       {roomNotice && <p role="status" className="subtle rail-error">{roomNotice}</p>}
       <nav aria-label="会话列表" className="room-list">
         {rooms.length === 0 && <p className="subtle">还没有会话。从一个熟悉的用户名开始。</p>}
-        {rooms.map(r => <button type="button" key={r.id} className={r.id === selected?.id ? 'room active' : 'room'} aria-current={r.id === selected?.id ? 'true' : undefined} onClick={() => {selectRoom({id: r.id, membershipId: r.membershipId});setCreate(undefined);}}>
+        {rooms.map(r => <button type="button" key={r.id} id={`room-${r.id}`} className={!manageBots && r.id === selected?.id ? 'room active' : 'room'} aria-current={!manageBots && r.id === selected?.id ? 'true' : undefined} onClick={() => {selectRoom({id: r.id, membershipId: r.membershipId});setCreate(undefined);}}>
           <span className="avatar" aria-hidden="true">{first(r.name)}</span><span className="room-text"><strong>{r.name}</strong><small>{r.kind === 'group' ? `群组 · ${r.memberCount} 人` : `@${r.peerUsername}`}</small></span>
         </button>)}
       </nav>
       <footer className="rail-foot"><div className="account-line"><div className="avatar" aria-hidden="true">{first(me.displayName)}</div><div className="grow"><strong>{me.displayName}</strong><small>@{me.username}</small></div>
-        <button type="button" className="text-button" onClick={async () => {try {await api('/logout', 'POST');onLogout();} catch (err) {setError(errorText(err));}}}>退出</button></div><ServerPicker /></footer>
+        <button type="button" className="text-button" onClick={async () => {try {await api('/logout', 'POST');onLogout();} catch (err) {setError(errorText(err));}}}>退出</button></div>
+        <button type="button" className="text-button" aria-expanded={manageBots} onClick={() => {setCreate(undefined);setManageBots(value => !value);}}>管理 Bot</button>
+        <ServerPicker />
+      </footer>
     </aside>
-    {current ? <Conversation key={current.id + ':' + current.membershipId} room={current} me={me} version={version} onChange={notify} onBack={() => selectRoom()} onAccessLost={() => loseRoom(current)} /> :
+    {manageBots ? <BotManager version={version} onChange={notify} onClose={() => setManageBots(false)} /> : current ?
+      <Conversation key={current.id + ':' + current.membershipId} room={current} me={me} version={version} headingRef={conversationHeading} onChange={notify} onBack={() => selectRoom()} onAccessLost={() => loseRoom(current)} /> :
       <section className="welcome"><span className="eyebrow">RADISHCHAT WORKSPACE</span><h2>今天聊点什么？</h2><p>打开一个会话，或用对方在这个服务器上的用户名发起私聊。</p></section>}
   </main>;
 }
