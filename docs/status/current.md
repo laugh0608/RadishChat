@@ -4,15 +4,16 @@
 
 **P2 候选 `fd6232d` 已通过本机联合验收。** 同一 Linux ARM64 镜像完成 HTTPS 双实例验证，覆盖独立 Bot 接入与撤权、账号恢复、举报停用、受控导出、到期清理、快照恢复及固定样本迁移至 SQLite v11。[P2 候选联合验收](../records/2026-11-17-p2-local-joint-acceptance.md)
 
+当前稳定候选 `6fc2d1e` 已合入 `master` 并回流 `dev`。WEB-02 的四项本机证据已汇总，同一候选已通过 HTTPS 小群主路径和备份恢复演练。[稳定化 PR #4](https://github.com/laugh0608/RadishChat/pull/4) · [WEB-02 验收汇总](../records/2026-12-01-web-02-acceptance.md) · [小群演练记录](../records/2026-12-01-p2-small-group-rehearsal.md)
+
 ## 接下来的事项
 
-1. 按登录、导航、消息和错误恢复四项整理 [WEB-02](../topics/clients.md#web-02) 的本机验收结果，注明每项使用的浏览器、读屏器和仍待验证的场景。[登录纠错复验](../records/2026-12-01-web-login-recovery-speech.md) · [11 月 25 日提交与验收回顾](../records/2026-11-25-web-02-review.md)
-2. 有受邀成员和目标实例时，再安排受控小群内测。开放前确认 HTTPS 入口、邀请准入、维护权限及备份恢复。让小群完成一件原本就要商量的事，观察成员是否再次使用、断线后能否接上原话题，再据此评估讨论串等候选能力。[阶段出口](../planning/project-plan.md#里程碑与阶段出口) · [部署步骤](../../deploy/README.md)
-3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
+1. 确认受邀成员、目标实例与维护者。开放前核对实际 HTTPS、邀请准入、维护权限和备份恢复。让小群完成一件原本就要商量的事，观察成员是否回访、断线后能否接上原话题，再据此评估讨论串等候选能力。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [阶段出口](../planning/project-plan.md#里程碑与阶段出口)
+2. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
 
 ## 已有验收与待安排事项
 
-**P2 Web 的单人本机验收已覆盖**登录错误播报与纠错焦点、实时连接、后台新消息标题、键盘聊天、发送与草稿恢复、普通群隐私和 Bot 授权，以及成员撤权和首次私聊纠错。[登录纠错复验](../records/2026-12-01-web-login-recovery-speech.md) · [11 月 25 日提交与验收回顾](../records/2026-11-25-web-02-review.md) · [WEB-02](../topics/clients.md#web-02)
+**P2 Web 的单人本机验收已覆盖**登录错误播报与纠错焦点、实时连接、后台新消息标题、键盘聊天、发送与草稿恢复、普通群隐私和 Bot 授权，以及成员撤权和首次私聊纠错。[WEB-02 验收汇总](../records/2026-12-01-web-02-acceptance.md)
 
 **P1 Web 聊天与自部署内测的候选版本已通过本机联合验收。** 本地检查基线、合成预览 v1 样本、默认准入与本地会话、公网邀请码、私聊唯一性和成员操作、外部登录禁用复验已通过单项验收。[基线和迁移样本](../records/2026-11-14-p1-local-baseline.md) · [本地会话验收](../records/2026-11-15-auth-local-sessions.md) · [邀请码验收](../records/2026-11-15-auth-invite.md) · [会话与成员验收](../records/2026-11-15-msg-room-membership.md) · [外部登录禁用验收](../records/2026-11-15-auth-oidc-disabled.md)
 

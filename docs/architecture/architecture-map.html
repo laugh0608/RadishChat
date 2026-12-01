@@ -170,14 +170,15 @@
     "title": "RadishChat",
     "stage": "P2",
     "status": "进行中",
-    "note": "P1 已合入稳定主线。P2 候选 fd6232d 已通过本机 HTTPS 双实例联合验收。Web 登录纠错的读屏复验已完成，下一步整理 WEB-02 的本机验收结果。受邀成员和目标实例就绪后安排小群内测。",
+    "note": "P2 稳定候选 6fc2d1e 已合入 master 并回流 dev。WEB-02 本机验收已汇总，同一候选已通过 HTTPS 小群聊天和快照恢复演练。受邀成员与目标实例就绪后安排实际内测。",
     "upstream": [],
     "sources": [
       ["当前状态", "../status/current.md"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"],
-      ["2026-11-25 Web 开发回顾", "../records/2026-11-25-web-02-review.md"]
+      ["WEB-02 本机验收汇总", "../records/2026-12-01-web-02-acceptance.md"],
+      ["P2 受邀小群本机演练", "../records/2026-12-01-p2-small-group-rehearsal.md"]
     ],
-    "focus": ["web-02", "beta"]
+    "focus": ["beta"]
   },
   {
     "id": "runtime",
@@ -730,12 +731,12 @@
     "title": "可访问性与隐私提示",
     "stage": "P2",
     "status": "进行中",
-    "note": "桌面与窄屏的登录纠错读屏已复验。键盘聊天、草稿恢复、连接与权限提示已有分项验收，下一步汇总本机验收结果。",
+    "note": "登录、导航、消息与错误恢复已有本机验收汇总。稳定候选 6fc2d1e 已串跑 HTTPS 小群。下一步在目标实例按受邀成员的浏览器和辅助技术复核。",
     "upstream": ["web-01", "bot-01"],
     "sources": [
       ["实施依据 · WEB-02", "../topics/clients.md#web-02"],
       ["登录失败与键盘纠错读屏验收", "../records/2026-12-01-web-login-recovery-speech.md"],
-      ["2026-11-25 Web 开发回顾", "../records/2026-11-25-web-02-review.md"]
+      ["WEB-02 本机验收汇总", "../records/2026-12-01-web-02-acceptance.md"]
     ]
   },
   {
@@ -1371,7 +1372,7 @@
     "title": "群聊扩展与内测完善",
     "stage": "P2",
     "status": "进行中",
-    "note": "独立 Bot、账号恢复与数据治理已通过本机候选验收。dev 继续 Web 单项验收，受控小群内测等待目标环境。",
+    "note": "独立 Bot、账号恢复与数据治理已有本机联合验收。稳定候选 6fc2d1e 已完成 WEB-02 本机串跑与备份恢复演练，等待受邀成员和目标环境。",
     "upstream": ["p1"],
     "sources": [
       ["RadishChat 项目整体规划", "../planning/project-plan.md"],
@@ -1396,9 +1397,10 @@
     "title": "受邀小群内测",
     "stage": "P2",
     "status": "待开始",
-    "note": "等待受邀成员与目标实例就绪。开放前核对 HTTPS、准入、维护权限和备份恢复，通过真实群聊观察回访及断线续聊。",
+    "note": "本机 HTTPS、邀请码准入、群聊断线续聊及备份恢复已演练。等待受邀成员和目标实例，在实际环境核对准入与维护权限，观察小群回访和续聊。",
     "upstream": ["p2-joint"],
     "sources": [
+      ["P2 受邀小群本机演练与目标实例步骤", "../records/2026-12-01-p2-small-group-rehearsal.md#target-instance"],
       ["当前状态", "../status/current.md"],
       ["RadishChat 项目整体规划", "../planning/project-plan.md"]
     ]
@@ -1408,8 +1410,8 @@
     "parent": "p2",
     "title": "候选稳定化与回流",
     "stage": "P2",
-    "status": "待开始",
-    "note": "发版或所有者要求合入 master 时，按实际候选复核与 fd6232d 的差异和验收证据，再走 PR 与回流。",
+    "status": "已完成",
+    "note": "PR #4 的 Candidate Quality 通过，合并提交 6fc2d1e 已进入 master 并快进回流 dev。",
     "upstream": ["p2-joint", "base-03-02"],
     "sources": [
       ["当前状态", "../status/current.md"],

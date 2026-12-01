@@ -110,7 +110,7 @@ source_container=$(docker compose --env-file instance.env ps -aq chat)
 
 umask 077
 backup_dir=$(mktemp -d)
-if docker run --rm --network none --volumes-from "$source_container:ro" \
+if docker run --rm --network none --volumes-from "${source_container}:ro" \
   --entrypoint sh "$maintenance_image" \
   -ec 'radishchat backup /tmp/chat.sqlite && cat /tmp/chat.sqlite' > "$backup_dir/chat.sqlite.part"; then
   mv "$backup_dir/chat.sqlite.part" "$backup_dir/chat.sqlite"
