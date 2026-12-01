@@ -4,7 +4,7 @@
 
 **P2 候选 `fd6232d` 已通过本机联合验收。** 同一 Linux ARM64 镜像完成 HTTPS 双实例验证，覆盖独立 Bot 接入与撤权、账号恢复、举报停用、受控导出、到期清理、快照恢复及固定样本迁移至 SQLite v11。[P2 候选联合验收](../records/2026-11-17-p2-local-joint-acceptance.md)
 
-当前稳定候选 `6fc2d1e` 已合入 `master` 并回流 `dev`。WEB-02 的四项本机证据已汇总，同一候选已通过 HTTPS 小群主路径和备份恢复演练。[稳定化 PR #4](https://github.com/laugh0608/RadishChat/pull/4) · [WEB-02 验收汇总](../records/2026-12-01-web-02-acceptance.md) · [小群演练记录](../records/2026-12-01-p2-small-group-rehearsal.md)
+当前稳定候选 `6fc2d1e` 已合入 `master` 并回流 `dev`。WEB-02 的四项本机证据已汇总，同一候选已完成 HTTPS 小群、备份恢复以及举报停用、账号恢复和受控导出的本机演练。当前按单人本机推进，真实内测等待受邀成员和目标实例。[稳定化 PR #4](https://github.com/laugh0608/RadishChat/pull/4) · [WEB-02 验收汇总](../records/2026-12-01-web-02-acceptance.md) · [本机维护复验](../records/2026-12-01-p2-small-group-rehearsal.md#maintenance-rehearsal)
 
 ## 接下来的事项
 
