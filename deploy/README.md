@@ -1,6 +1,6 @@
 # 候选镜像和 HTTPS 验收
 
-在仓库根目录用 Docker 构建候选镜像，再用 Docker Compose V2 验收。为本次候选选择一个本机镜像标签，记录源码提交、工作区差异、镜像 ID 和平台。发布与跨机器验收时应记录分发镜像的摘要。[P2 候选验收示例](../docs/records/2026-11-17-p2-local-joint-acceptance.md)
+在仓库根目录用 Docker 构建候选镜像，再用 Docker Compose V2 验收。为本次候选选择一个本机镜像标签，记录源码提交、工作区差异、镜像 ID 和平台。发布与跨机器验收时应记录分发镜像的摘要。`fd6232d` 的双实例联合验收和 `6fc2d1e` 的本机小群、维护与 Bot 演练分别保留各自的镜像身份和结果。[P2 候选联合验收](../docs/records/2026-11-17-p2-local-joint-acceptance.md) · [稳定主线本机演练](../docs/records/2026-12-01-p2-small-group-rehearsal.md)
 
 ```sh
 candidate_image=radishchat:candidate

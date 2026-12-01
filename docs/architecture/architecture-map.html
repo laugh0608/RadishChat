@@ -134,7 +134,7 @@
   <main class="page">
     <div class="intro">
       <div><h1>架构与进度图</h1><p>展开树枝查看模块归属，选择节点追踪上下游、实现与验收依据。</p></div>
-      <div class="date">最近复核 · <time datetime="2026-11-30">2026-11-30</time></div>
+      <div class="date">最近复核 · <time datetime="2026-12-01">2026-12-01</time></div>
     </div>
     <div class="tools">
       <input type="search" id="search" aria-label="搜索节点" placeholder="搜索模块、编号、阶段或源码">
@@ -168,18 +168,19 @@
     "id": "radishchat",
     "parent": null,
     "title": "RadishChat",
-    "stage": "P2",
+    "stage": "P2–P3",
     "status": "进行中",
-    "note": "P2 稳定候选 6fc2d1e 已合入 master 并回流 dev。真实内测等待受邀成员和目标实例。P3 加密私聊已开始独立方案评审。",
+    "note": "P2 稳定主线 6fc2d1e 已回流 dev。真实内测等待受邀成员和目标实例。P3 下一步先在本机验证加密投递事务。",
     "upstream": [],
     "sources": [
       ["当前状态", "../status/current.md"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"],
       ["WEB-02 本机验收汇总", "../records/2026-12-01-web-02-acceptance.md"],
       ["P2 受邀小群本机演练", "../records/2026-12-01-p2-small-group-rehearsal.md"],
-      ["LOCK-01 加密私聊首片草案", "../planning/lock-01-first-slice.md"]
+      ["LOCK-01 首个集成验证", "../records/2026-12-01-lock-01-protocol-review.md#integration-gate"],
+      ["当日提交与架构复核", "../records/2026-12-01-development-review.md"]
     ],
-    "focus": ["beta", "lock-01"]
+    "focus": ["lock-01", "beta"]
   },
   {
     "id": "runtime",
@@ -254,7 +255,7 @@
     "title": "Go · REST API v1",
     "stage": "P1–P2",
     "status": "已完成",
-    "note": "/api/v1/info 通告实例能力。服务端分别校验真人 Cookie 与 Bot Bearer，真人写请求校验 Origin，/healthz 检查数据库连接。",
+    "note": "/api/v1/info 通告实例能力，当前端到端加密为 false。服务端分别校验真人 Cookie 与 Bot Bearer，真人写请求校验 Origin，/healthz 检查数据库连接。",
     "upstream": ["db"],
     "sources": [
       ["server.go", "../../internal/chat/server.go"],
@@ -294,12 +295,12 @@
     "title": "React · Web 客户端",
     "stage": "P1–P2",
     "status": "进行中",
-    "note": "同源 Web 展示账号、会话与群管理。P1 聊天工作区完成联合验收，P2 按用户场景补验键盘和读屏。",
+    "note": "同源 Web 展示账号、会话与群管理。P1 聊天工作区完成联合验收，P2 已汇总本机键盘、读屏与小群验收。",
     "upstream": ["http", "sse"],
     "sources": [
       ["main.tsx", "../../web/src/main.tsx"],
       ["api.ts", "../../web/src/api.ts"],
-      ["2026-11-25 Web 开发回顾", "../records/2026-11-25-web-02-review.md"]
+      ["WEB-02 本机验收汇总", "../records/2026-12-01-web-02-acceptance.md"]
     ]
   },
   {
@@ -846,6 +847,7 @@
     "sources": [
       ["实施依据 · OPS-01-04", "../topics/deployment.md#ops-01-04"],
       ["P1 实例切换与 SQLite 恢复验收", "../records/2026-11-15-instance-switch-and-restore.md"],
+      ["稳定主线 SQLite v11 恢复演练", "../records/2026-12-01-p2-small-group-rehearsal.md"],
       ["backup.go", "../../internal/chat/backup.go"]
     ]
   },
@@ -1058,8 +1060,8 @@
     "title": "协议选型与加密私聊",
     "stage": "P3",
     "status": "进行中",
-    "note": "阶段性评审优先验证 Matrix WASM。待在 Go/SQLite 上联调真实密文与密钥信封的原子投递，以及实际 Web 资源交付。",
-    "upstream": ["auth-04"],
+    "note": "下一步以 Matrix WASM 验证同一 SQLite 事务内的版本检查、密文与信封提交。先覆盖撤销、回滚和幂等重试，再复核 Web 资源交付。",
+    "upstream": ["auth-04", "http", "db", "browser"],
     "sources": [
       ["实施依据 · LOCK-01", "../topics/privacy.md#lock-01"],
       ["加密私聊首片草案", "../planning/lock-01-first-slice.md"],
@@ -1441,11 +1443,12 @@
     "title": "加密私聊与限时消息",
     "stage": "P3",
     "status": "进行中",
-    "note": "首片技术评审进行中。阶段出口仍覆盖设备信任、密钥撤销与恢复、离线和限时语义。",
+    "note": "首片阶段性协议评审完成，待验证 Go/SQLite 投递集成。阶段出口还覆盖设备信任、恢复、离线与限时语义。",
     "upstream": ["auth-04", "lock-01", "lock-02"],
     "sources": [
       ["RadishChat 项目整体规划", "../planning/project-plan.md"],
-      ["LOCK-01 加密私聊首片草案", "../planning/lock-01-first-slice.md"]
+      ["LOCK-01 加密私聊首片草案", "../planning/lock-01-first-slice.md"],
+      ["LOCK-01 首个集成验证", "../records/2026-12-01-lock-01-protocol-review.md#integration-gate"]
     ]
   },
   {

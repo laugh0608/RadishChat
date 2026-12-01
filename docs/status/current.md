@@ -1,6 +1,6 @@
 # 当前状态
 
-规划更新日期 2026-12-01。
+规划更新日期 2026-12-01。[当日提交与架构复核](../records/2026-12-01-development-review.md)
 
 **P2 候选 `fd6232d` 已通过本机联合验收。** 同一 Linux ARM64 镜像完成 HTTPS 双实例验证，覆盖独立 Bot 接入与撤权、账号恢复、举报停用、受控导出、到期清理、快照恢复及固定样本迁移至 SQLite v11。[P2 候选联合验收](../records/2026-11-17-p2-local-joint-acceptance.md)
 
@@ -12,8 +12,8 @@ P3 已完成 LOCK-01 的阶段性协议评审，建议以 Matrix Rust Crypto WAS
 
 ## 接下来的事项
 
-1. 确认受邀成员、目标实例与维护者。开放前核对实际 HTTPS、邀请准入、维护权限和备份恢复。让小群完成一件原本就要商量的事，观察成员是否回访、断线后能否接上原话题，再据此评估讨论串等候选能力。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [阶段出口](../planning/project-plan.md#里程碑与阶段出口)
-2. 在隔离 Go/SQLite 环境接入 Matrix WASM 生成的真实密文与定向密钥信封，验证设备撤销、事务回滚、确认丢失重试、浏览器重载及离线补拉。用实际 Go 页面与 Web 构建产物复核 WASM 的交付条件。[首个集成验证与实施条件](../records/2026-12-01-lock-01-protocol-review.md#integration-gate)
+1. 先做单人本机可完成的 LOCK-01 集成验证。用两个合成账号和临时 Go/SQLite 实例沿用现有会话与成员授权，将设备清单版本检查、Matrix WASM 生成的密文和定向密钥信封放入同一写事务。先复验撤销与发送的两种顺序、部分写入回滚和确认丢失后的原样重试。通过后再接浏览器重载、离线补拉，并用实际 Go 页面和 Web 构建复核 WASM 交付。[首个集成验证与实施条件](../records/2026-12-01-lock-01-protocol-review.md#integration-gate)
+2. 受邀成员、目标实例与维护者就绪后安排 P2 内测。开放前核对实际 HTTPS、邀请码、维护权限和备份恢复。在目标实例补做成员所用浏览器与辅助技术复验，然后观察小群完成实际沟通后的回访、断线续聊表现。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [阶段出口](../planning/project-plan.md#里程碑与阶段出口)
 3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
 
 ## 已有验收与待安排事项
