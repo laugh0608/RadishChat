@@ -182,15 +182,7 @@ type encryptionPeerDevice struct {
 }
 
 func encryptionRoomPeers(ctx context.Context, tx *sql.Tx, userID int64, room string, d encryptionDevice) ([]encryptionPeerDevice, error) {
-	if d.State != "active" {
-		return nil, errEncryptionDevice
-	}
-	var peer int64
-	err := tx.QueryRowContext(ctx, `SELECT CASE WHEN user_a=? THEN user_b ELSE user_a END FROM encryption_rooms
-		WHERE id=? AND ? IN (user_a,user_b)`, userID, room, userID).Scan(&peer)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, errMissing
-	}
+	peer, err := encryptionRoomMember(ctx, tx, userID, room, d)
 	if err != nil {
 		return nil, err
 	}
@@ -205,17 +197,7 @@ func encryptionRoomPeers(ctx context.Context, tx *sql.Tx, userID int64, room str
 		return nil, err
 	}
 	defer rows.Close()
-	result := []encryptionPeerDevice{}
-	for rows.Next() {
-		var item encryptionPeerDevice
-		var keys string
-		if err := rows.Scan(&item.UserID, &item.DeviceID, &item.Version, &keys); err != nil {
-			return nil, err
-		}
-		item.Keys = json.RawMessage(keys)
-		result = append(result, item)
-	}
-	return result, rows.Err()
+	return readEncryptionPeerDevices(rows)
 }
 
 func (s *Server) encryptionRoomDevices(w http.ResponseWriter, r *http.Request, u user) {

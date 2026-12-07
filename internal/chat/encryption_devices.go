@@ -17,24 +17,27 @@ const (
 )
 
 var (
-	errEncryptionDevice     = errors.New("device-ineligible")
-	errEncryptionPair       = errors.New("device-pair-required")
-	errEncryptionPassword   = errors.New("password-required")
-	errEncryptionEpoch      = errors.New("encryption-epoch-changed")
-	errEncryptionVersion    = errors.New("device-list-changed")
-	errEncryptionKey        = errors.New("invalid-device-key")
-	errEncryptionKeyReuse   = errors.New("device-key-conflict")
-	errEncryptionCapacity   = errors.New("device-key-capacity")
-	errEncryptionEnrollment = errors.New("device-already-enrolled")
+	errEncryptionDevice       = errors.New("device-ineligible")
+	errEncryptionPair         = errors.New("device-pair-required")
+	errEncryptionPassword     = errors.New("password-required")
+	errEncryptionEpoch        = errors.New("encryption-epoch-changed")
+	errEncryptionVersion      = errors.New("device-list-changed")
+	errEncryptionKey          = errors.New("invalid-device-key")
+	errEncryptionKeyReuse     = errors.New("device-key-conflict")
+	errEncryptionCapacity     = errors.New("device-key-capacity")
+	errEncryptionEnrollment   = errors.New("device-already-enrolled")
+	errEncryptionVerification = errors.New("verification-incomplete-or-stale")
+	errEncryptionSession      = errors.New("encryption-session-changed")
 )
 
 type encryptionDevice struct {
-	ID       string `json:"deviceId"`
-	MatrixID string `json:"userId"`
-	Epoch    string `json:"epoch"`
-	Version  int64  `json:"version"`
-	State    string `json:"state"`
-	keys     sql.NullString
+	ID               string         `json:"deviceId"`
+	MatrixID         string         `json:"userId"`
+	Epoch            string         `json:"epoch"`
+	Version          int64          `json:"version"`
+	State            string         `json:"state"`
+	OneTimeKeyCounts map[string]int `json:"one_time_key_counts,omitempty"`
+	keys             sql.NullString
 }
 
 func (s *Server) encryptionDeviceRoutes() {
@@ -46,6 +49,16 @@ func (s *Server) encryptionDeviceRoutes() {
 	s.mux.HandleFunc("POST "+base+"/keys/upload", s.withUser(s.uploadEncryptionKeys))
 	s.mux.HandleFunc("GET "+base+"/rooms/{room}/devices", s.withUser(s.encryptionRoomDevices))
 	s.mux.HandleFunc("POST "+base+"/rooms/{room}/keys/claim", s.withUser(s.claimEncryptionKeys))
+	s.mux.HandleFunc("GET "+base+"/rooms", s.withUser(s.listEncryptedRooms))
+	s.mux.HandleFunc("POST "+base+"/rooms/direct", s.withUser(s.createEncryptedRoom))
+	s.mux.HandleFunc("GET "+base+"/rooms/{room}/verification/devices", s.withUser(s.encryptionVerificationDirectory))
+	s.mux.HandleFunc("GET "+base+"/rooms/{room}/verification/events", s.withUser(s.listVerificationEvents))
+	s.mux.HandleFunc("POST "+base+"/rooms/{room}/verification/events", s.withUser(s.sendVerificationEvent))
+	s.mux.HandleFunc("POST "+base+"/rooms/{room}/verification/{flow}/confirm", s.withUser(s.confirmEncryptionVerification))
+	s.mux.HandleFunc("GET "+base+"/rooms/{room}/messages", s.withUser(s.listEncryptedMessages))
+	s.mux.HandleFunc("POST "+base+"/rooms/{room}/messages", s.withUser(s.sendEncryptedMessage))
+	s.mux.HandleFunc("GET "+base+"/rooms/{room}/envelopes", s.withUser(s.listEncryptionEnvelopes))
+	s.mux.HandleFunc("POST "+base+"/rooms/{room}/envelopes/ack", s.withUser(s.acknowledgeEncryptionEnvelopes))
 }
 
 func encryptionError(w http.ResponseWriter, operation string, err error) {
@@ -56,7 +69,7 @@ func encryptionError(w http.ResponseWriter, operation string, err error) {
 		status = http.StatusUnauthorized
 	case errEncryptionKey:
 		status = http.StatusBadRequest
-	case errEncryptionEpoch, errEncryptionVersion, errEncryptionKeyReuse, errEncryptionEnrollment:
+	case errEncryptionEpoch, errEncryptionVersion, errEncryptionKeyReuse, errEncryptionEnrollment, errEncryptionVerification, errEncryptionSession:
 		status = http.StatusConflict
 	case errEncryptionCapacity:
 		status = http.StatusTooManyRequests
@@ -183,8 +196,13 @@ func (s *Server) enrollEncryptionDevice(w http.ResponseWriter, r *http.Request, 
 
 func (s *Server) currentEncryptionDevice(w http.ResponseWriter, r *http.Request, u user) {
 	var result encryptionDevice
-	err := s.encryptionDeviceTransaction(r, u.ID, func(_ *sql.Tx, d encryptionDevice) error {
+	err := s.encryptionDeviceTransaction(r, u.ID, func(tx *sql.Tx, d encryptionDevice) error {
 		result = d
+		var count int
+		if err := tx.QueryRowContext(r.Context(), `SELECT count(*) FROM encryption_one_time_keys WHERE device_id=? AND consumed=0`, d.ID).Scan(&count); err != nil {
+			return err
+		}
+		result.OneTimeKeyCounts = map[string]int{matrixOneTimeAlgorithm: count}
 		return nil
 	})
 	if err != nil {

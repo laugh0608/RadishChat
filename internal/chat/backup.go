@@ -121,6 +121,12 @@ func prepareDatabaseCopy(ctx context.Context, path string) error {
 				return fmt.Errorf("清除副本的加密设备授权: %w", err)
 			}
 		}
+		if version >= encryptionChatSchemaVersion {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM encryption_verifications; DELETE FROM encryption_envelopes;
+				DELETE FROM encryption_envelope_progress`); err != nil {
+				return fmt.Errorf("清除副本的加密投递与验证状态: %w", err)
+			}
+		}
 		var integrity string
 		if err := tx.QueryRowContext(ctx, "PRAGMA integrity_check").Scan(&integrity); err != nil {
 			return err

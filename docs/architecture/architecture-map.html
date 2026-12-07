@@ -170,7 +170,7 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "P2 稳定主线 6fc2d1e 已回流 dev。真实内测等待受邀成员和目标实例。P3 设备登记及一次性密钥领取已本机验收，下一批接入双端设备确认和加密收发。",
+    "note": "P2 稳定主线 6fc2d1e 已回流 dev。真实内测等待受邀成员和目标实例。P3 真实双端 SAS 与加密私聊已本机验收，下一批接入设备和实例恢复。",
     "upstream": [],
     "sources": [
       ["当前状态", "../status/current.md"],
@@ -180,7 +180,8 @@
       ["LOCK-01 投递集成验证与架构复核", "../records/2026-12-07-lock-01-delivery-integration.md"],
       ["LOCK-01 浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"],
       ["LOCK-01 首片实施合同", "../planning/lock-01-implementation-contract.md"],
-      ["LOCK-01 设备登记与领钥", "../records/2026-12-07-lock-01-device-keys.md"]
+      ["LOCK-01 设备登记与领钥", "../records/2026-12-07-lock-01-device-keys.md"],
+      ["LOCK-01 双端确认与加密私聊", "../records/2026-12-07-lock-01-confirmed-chat.md"]
     ],
     "focus": ["lock-01", "beta"]
   },
@@ -243,12 +244,13 @@
     "title": "SQLite · 实例数据库",
     "stage": "P1–P3",
     "status": "已完成",
-    "note": "SQLite 保存账号、成员资格、消息、Bot 及治理数据。当前开发版本在事务中迁移到 v12，新增加密设备凭据、配对和一次性密钥库存。",
+    "note": "SQLite 保存账号、成员资格、消息、Bot 及治理数据。当前开发版本在事务中迁移到 v13，增加 SAS 事件、密文、密钥信封和补拉进度。",
     "upstream": [],
     "sources": [
       ["store.go", "../../internal/chat/store.go"],
       ["SQLite 升级与回退", "../topics/deployment.md#sqlite-v2-migration"],
       ["v12 迁移与设备登记验收", "../records/2026-12-07-lock-01-device-keys.md"],
+      ["v13 加密私聊验收", "../records/2026-12-07-lock-01-confirmed-chat.md"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
     ]
   },
@@ -532,7 +534,7 @@
     "title": "设备与会话管理",
     "stage": "P3",
     "status": "进行中",
-    "note": "Go HTTPS 已验证独立设备凭据、同账号设备启用和撤销。配对授权当前使用夹具，正式双端 SAS 待接入。",
+    "note": "Go HTTPS 与隔离 Chrome 已验证设备凭据、真实双端 SAS 和设备撤销。实例恢复和独立恢复材料仍待联合验收。",
     "upstream": ["auth-01"],
     "sources": [
       ["实施依据 · AUTH-04", "../topics/identity.md#auth-04"],
@@ -543,7 +545,8 @@
       ["设备遗失与恢复实测", "../records/2026-12-01-lock-01-device-recovery-probe.md"],
       ["投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"],
       ["设备授权合同", "../planning/lock-01-implementation-contract.md#device-authorization"],
-      ["设备登记与领钥验收", "../records/2026-12-07-lock-01-device-keys.md"]
+      ["设备登记与领钥验收", "../records/2026-12-07-lock-01-device-keys.md"],
+      ["双端设备确认验收", "../records/2026-12-07-lock-01-confirmed-chat.md"]
     ]
   },
   {
@@ -1065,7 +1068,7 @@
     "title": "协议选型与加密私聊",
     "stage": "P3",
     "status": "进行中",
-    "note": "设备登记及一次性密钥领取已在 Go HTTPS 与 SQLite v12 验收。前序探针覆盖投递、重载和离线补拉，下一批接入实际 SAS 和加密收发。",
+    "note": "独立加密私聊已通过真实双端 SAS、原子投递、重载、离线补拉和撤销换钥的本机试验验收。下一批接入设备与实例恢复。",
     "upstream": ["auth-04", "http", "db", "browser", "ops-01"],
     "sources": [
       ["实施依据 · LOCK-01", "../topics/privacy.md#lock-01"],
@@ -1079,7 +1082,8 @@
       ["投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"],
       ["浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"],
       ["首片实施合同", "../planning/lock-01-implementation-contract.md"],
-      ["设备登记与领钥验收", "../records/2026-12-07-lock-01-device-keys.md"]
+      ["设备登记与领钥验收", "../records/2026-12-07-lock-01-device-keys.md"],
+      ["双端确认与加密私聊验收", "../records/2026-12-07-lock-01-confirmed-chat.md"]
     ]
   },
   {
@@ -1452,7 +1456,7 @@
     "title": "加密私聊与限时消息",
     "stage": "P3",
     "status": "进行中",
-    "note": "加密私聊首片已验收设备登记与领钥。阶段出口还覆盖实际设备信任、加密收发、恢复与限时语义。",
+    "note": "加密私聊首片已验收设备登记、真实设备确认和加密收发。阶段出口还覆盖实例和设备恢复、正式 Web 交付与限时语义。",
     "upstream": ["auth-04", "lock-01", "lock-02"],
     "sources": [
       ["RadishChat 项目整体规划", "../planning/project-plan.md"],

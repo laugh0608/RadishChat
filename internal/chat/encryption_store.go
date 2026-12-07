@@ -60,6 +60,69 @@ CREATE TABLE encryption_device_pairs (
 PRAGMA user_version = 12;
 `
 
+const migrateV12ToV13 = `
+CREATE TABLE encryption_verifications (
+  room_id TEXT NOT NULL REFERENCES encryption_rooms(id),
+  id TEXT NOT NULL,
+  initiator TEXT NOT NULL REFERENCES encryption_devices(id),
+  receiver TEXT NOT NULL REFERENCES encryption_devices(id),
+  epoch TEXT NOT NULL,
+  expires INTEGER NOT NULL,
+  initiator_confirmed INTEGER NOT NULL DEFAULT 0,
+  receiver_confirmed INTEGER NOT NULL DEFAULT 0,
+  cancelled INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (room_id,id),
+  CHECK (initiator<>receiver)
+);
+CREATE TABLE encryption_verification_events (
+  sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id TEXT NOT NULL,
+  flow_id TEXT NOT NULL,
+  sender TEXT NOT NULL REFERENCES encryption_devices(id),
+  target TEXT NOT NULL REFERENCES encryption_devices(id),
+  type TEXT NOT NULL,
+  content TEXT NOT NULL,
+  FOREIGN KEY (room_id,flow_id) REFERENCES encryption_verifications(room_id,id) ON DELETE CASCADE,
+  UNIQUE (room_id,flow_id,sender,type)
+);
+CREATE INDEX encryption_verification_inbox ON encryption_verification_events(room_id,target,sequence);
+CREATE TABLE encryption_messages (
+  sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL UNIQUE,
+  room_id TEXT NOT NULL REFERENCES encryption_rooms(id),
+  epoch TEXT NOT NULL,
+  sender TEXT NOT NULL REFERENCES encryption_devices(id),
+  request_id TEXT NOT NULL,
+  fingerprint BLOB NOT NULL,
+  sender_version INTEGER NOT NULL,
+  peer_version INTEGER NOT NULL,
+  session_id TEXT NOT NULL,
+  sent_at INTEGER NOT NULL,
+  ciphertext TEXT NOT NULL,
+  UNIQUE (room_id,epoch,sender,request_id)
+);
+CREATE INDEX encryption_message_history ON encryption_messages(room_id,epoch,sequence);
+CREATE INDEX encryption_message_session ON encryption_messages(room_id,epoch,sender,session_id);
+CREATE TABLE encryption_envelopes (
+  sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+  message_id TEXT NOT NULL REFERENCES encryption_messages(id),
+  room_id TEXT NOT NULL REFERENCES encryption_rooms(id),
+  target TEXT NOT NULL REFERENCES encryption_devices(id),
+  content TEXT NOT NULL,
+  UNIQUE (message_id,target)
+);
+CREATE INDEX encryption_envelope_inbox ON encryption_envelopes(room_id,target,sequence);
+CREATE TABLE encryption_envelope_progress (
+  room_id TEXT NOT NULL REFERENCES encryption_rooms(id),
+  device_id TEXT NOT NULL REFERENCES encryption_devices(id),
+  last_ack TEXT NOT NULL DEFAULT '',
+  batch_token TEXT NOT NULL DEFAULT '',
+  batch_through INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (room_id,device_id)
+);
+PRAGMA user_version = 13;
+`
+
 func revokeEncryptionDevices(ctx context.Context, tx *sql.Tx, userID int64, deviceID string) error {
 	res, err := tx.ExecContext(ctx, `UPDATE encryption_devices SET state='revoked', token_hash=NULL
 		WHERE user_id=? AND state<>'revoked' AND (?='' OR id=?)`, userID, deviceID, deviceID)
@@ -78,6 +141,14 @@ func revokeEncryptionDevices(ctx context.Context, tx *sql.Tx, userID int64, devi
 	if _, err := tx.ExecContext(ctx, `DELETE FROM encryption_one_time_keys WHERE device_id IN
 		(SELECT id FROM encryption_devices WHERE user_id=? AND state='revoked')`, userID); err != nil {
 		return fmt.Errorf("撤销一次性密钥库存: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM encryption_verifications WHERE initiator IN
+		(SELECT id FROM encryption_devices WHERE user_id=? AND state='revoked') OR receiver IN
+		(SELECT id FROM encryption_devices WHERE user_id=? AND state='revoked');
+		DELETE FROM encryption_envelopes WHERE target IN (SELECT id FROM encryption_devices WHERE user_id=? AND state='revoked');
+		DELETE FROM encryption_envelope_progress WHERE device_id IN (SELECT id FROM encryption_devices WHERE user_id=? AND state='revoked')`,
+		userID, userID, userID, userID); err != nil {
+		return fmt.Errorf("撤销验证事件与待投递信封: %w", err)
 	}
 	return advanceEncryptionDirectory(ctx, tx, userID)
 }

@@ -17,7 +17,8 @@ const (
 	botInstallationSchemaVersion  = 5
 	accountStateSchemaVersion     = 8
 	encryptionDeviceSchemaVersion = 12
-	currentSchemaVersion          = encryptionDeviceSchemaVersion
+	encryptionChatSchemaVersion   = 13
+	currentSchemaVersion          = encryptionChatSchemaVersion
 )
 
 const schemaV1 = `
@@ -334,6 +335,11 @@ func openDB(path string) (*sql.DB, error) {
 		case 11:
 			if _, err := tx.ExecContext(ctx, migrateV11ToV12); err != nil {
 				return fmt.Errorf("SQLite 从 v11 迁移到 v12 失败: %w", err)
+			}
+			fallthrough
+		case 12:
+			if _, err := tx.ExecContext(ctx, migrateV12ToV13); err != nil {
+				return fmt.Errorf("SQLite 从 v12 迁移到 v13 失败: %w", err)
 			}
 			return nil
 		case currentSchemaVersion:

@@ -25,11 +25,11 @@ type encryptionClaimResponse struct {
 	Keys map[string]map[string]map[string]matrixOneTimeKey `json:"one_time_keys"`
 }
 
-func encryptionTestInstance(t *testing.T, path string) instance {
+func encryptionTestInstance(t *testing.T, path, webDir string) instance {
 	t.Helper()
 	host := httptest.NewUnstartedServer(nil)
 	cfg := Config{PublicURL: "https://" + host.Listener.Addr().String(), Database: path,
-		Registration: RegistrationOpen, EncryptionDeviceKeys: true}
+		Registration: RegistrationOpen, EncryptionDeviceKeys: true, WebDir: webDir}
 	s, err := New(cfg)
 	if err != nil {
 		host.Close()
@@ -127,7 +127,7 @@ func encryptionTestUploads(t *testing.T, alice, bob encryptionDevice) (matrixKey
 }
 
 func TestEncryptionDeviceEnrollmentAndOneTimeKeyClaims(t *testing.T) {
-	i := encryptionTestInstance(t, filepath.Join(t.TempDir(), "chat.sqlite"))
+	i := encryptionTestInstance(t, filepath.Join(t.TempDir(), "chat.sqlite"), "")
 	a, b := encryptionTestClient(t, i), encryptionTestClient(t, i)
 	var alice, bob user
 	call(t, a, i.host.URL, "POST", "/register", credentials{Username: "alice", Password: encryptionTestPassword}, 201, &alice)
@@ -337,7 +337,7 @@ INSERT INTO messages(id,room_id,sender_id,body,sent_at,request_id) VALUES (3,7,1
 		t.Fatal(err)
 	}
 	i := newInstance(t, Config{Database: path})
-	checkDBInt(t, i.s.db, "PRAGMA user_version", 12)
+	checkDBInt(t, i.s.db, "PRAGMA user_version", currentSchemaVersion)
 	checkDBInt(t, i.s.db, "SELECT count(*) FROM encryption_instance", 1)
 	checkDBInt(t, i.s.db, "SELECT count(*) FROM encryption_accounts", 0)
 	client := browser(t)
