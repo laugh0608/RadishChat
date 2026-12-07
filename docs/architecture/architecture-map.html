@@ -170,7 +170,7 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 加密私聊已有生产 Web 候选。本机验收完成，真实内测等待受邀成员和目标实例。",
+    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 加密私聊首片通过单台 Mac 的 HTTPS 验收，下一项是限时消息首片设计。",
     "upstream": [],
     "sources": [
       ["当前状态", "../status/current.md"],
@@ -185,7 +185,7 @@
       ["LOCK-01 设备与实例恢复", "../records/2026-12-07-lock-01-recovery.md"],
       ["LOCK-01 Web 候选", "../records/2026-12-07-lock-01-web.md"]
     ],
-    "focus": ["lock-01", "beta"]
+    "focus": ["lock-02", "lock-01"]
   },
   {
     "id": "runtime",
@@ -303,7 +303,7 @@
     "title": "React · Web 客户端",
     "stage": "P1–P3",
     "status": "进行中",
-    "note": "同源 Web 展示账号、会话与群管理，并在显式启用时提供独立加密私聊候选。目标浏览器验收待安排。",
+    "note": "同源 Web 展示账号、会话与群管理，并在显式启用时提供独立加密私聊候选。当前候选已在单台 Mac 验收。",
     "upstream": ["http", "sse"],
     "sources": [
       ["main.tsx", "../../web/src/main.tsx"],
@@ -316,13 +316,15 @@
     "parent": "browser",
     "title": "加密私聊 Web 候选",
     "stage": "P3",
-    "status": "待验收",
-    "note": "独立页面按需加载 Matrix WASM，提供设备登记、双端核对、加密收发和显式历史恢复。已通过本机 Caddy HTTPS 验收。",
+    "status": "已完成",
+    "note": "独立页面按需加载 Matrix WASM。已在本机临时 CA、Caddy 与 Chrome 验证生产页面、证书、资源及回滚。",
     "upstream": ["http", "sse", "lock-01", "ops-01-03"],
     "sources": [
       ["正式 Web 入口", "../../web/src/encryption/page.tsx"],
       ["浏览器加密客户端", "../../web/src/encryption/crypto.ts"],
-      ["Web 候选验收", "../records/2026-12-07-lock-01-web.md"]
+      ["Web 候选验收", "../records/2026-12-07-lock-01-web.md"],
+      ["本机 HTTPS 验收", "../records/2026-12-07-lock-01-target-preflight.md"],
+      ["本机验收步骤", "../../deploy/README.md#lock-01-local-acceptance"]
     ]
   },
   {
@@ -1086,8 +1088,8 @@
     "parent": "privacy",
     "title": "协议选型与加密私聊",
     "stage": "P3",
-    "status": "待验收",
-    "note": "历史恢复、旧快照隔离和生产 Web 候选通过本机验收。目标反代及受控成员浏览器的放行验收待安排。",
+    "status": "已完成",
+    "note": "首片历史恢复、旧快照隔离和生产 Web 候选已在单台 Mac 验收。对外放行另行复核。",
     "upstream": ["auth-04", "http", "db", "browser", "ops-01", "ops-02"],
     "sources": [
       ["实施依据 · LOCK-01", "../topics/privacy.md#lock-01"],
@@ -1104,7 +1106,7 @@
       ["设备登记与领钥验收", "../records/2026-12-07-lock-01-device-keys.md"],
       ["双端确认与加密私聊验收", "../records/2026-12-07-lock-01-confirmed-chat.md"],
       ["设备与实例恢复验收", "../records/2026-12-07-lock-01-recovery.md"],
-      ["Web 候选验收", "../records/2026-12-07-lock-01-web.md"]
+      ["Web 本机 HTTPS 验收", "../records/2026-12-07-lock-01-target-preflight.md"]
     ]
   },
   {
@@ -1477,7 +1479,7 @@
     "title": "加密私聊与限时消息",
     "stage": "P3",
     "status": "进行中",
-    "note": "加密私聊及恢复已有生产 Web 候选。阶段出口仍需目标环境放行与限时语义。",
+    "note": "加密私聊与恢复首片已在单台 Mac 验收。当前继续定义限时消息首片。",
     "upstream": ["auth-04", "lock-01", "lock-02"],
     "sources": [
       ["RadishChat 项目整体规划", "../planning/project-plan.md"],

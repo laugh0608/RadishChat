@@ -49,7 +49,9 @@
 
 加密入口的用户提示明确保护范围，消息正文在已确认设备上解密，服务器保存密文和元数据。该承诺依赖用户信任实际提供并更新客户端代码的实例运营者和浏览器环境。同源内的路由共用浏览器安全边界。可以更改页面或静态资源的一方拥有影响密钥使用和读取正文的能力。备份文件持有人在缺少独立恢复材料时只能取得加密数据，以及声明的可见元数据。[首片可见范围](lock-01-first-slice.md#首个场景与可见范围) · [W3C Web Cryptography 安全考虑](https://www.w3.org/TR/webcrypto-2/#security-considerations)
 
-使用实际 Go 二进制和生产 Web 构建提供同源、按内容版本命名的脚本和 WASM，绑定候选镜像与依赖版本。加密入口的 CSP 只为 `script-src` 加入 `'wasm-unsafe-eval'`，保留其他现行限制。WASM 按需加载，使用 `application/wasm`，上线前经目标 HTTPS 反代检查 MIME、压缩、缓存和回滚。探针已验证 Chrome。首批受控放行使用目标成员实际采用的桌面浏览器版本，有多个浏览器系列时分别验收，记录冷加载与第二次加载耗时，以及 SAS 核对和更换设备所需步骤。遇到 WASM、存储或互斥失败时，提示加密入口不可用，并保留独立的普通聊天。`/api/v1/info` 的加密能力在产品放行前保持关闭。[Chrome 本机实测](../records/2026-12-07-lock-01-browser-integration.md) · [CSP `script-src`](https://www.w3.org/TR/CSP3/#directive-script-src)
+使用实际 Go 二进制和生产 Web 构建提供同源、按内容版本命名的脚本和 WASM，绑定候选镜像与依赖版本。加密入口的 CSP 只为 `script-src` 加入 `'wasm-unsafe-eval'`，保留其他现行限制。WASM 按需加载，使用 `application/wasm`。当前首片在单台 Mac 上使用回环 HTTPS 反代、临时 CA 与隔离 Chrome。验收证书信任和主机名、交付摘要、类型、压缩、缓存、SAS、换机及回滚。遇到 WASM、存储或互斥失败时，提示加密入口不可用，并保留独立的普通聊天。[本机 HTTPS 验收](../records/2026-12-07-lock-01-target-preflight.md) · [CSP `script-src`](https://www.w3.org/TR/CSP3/#directive-script-src)
+
+实际对外部署或邀请成员时，按届时的反代、浏览器与辅助技术复核交付和隐私提示。`/api/v1/info` 的加密能力在产品放行前保持关闭。镜像清单预检可用于本机和日后的部署复核。[单台 Mac 验收步骤](../../deploy/README.md#lock-01-local-acceptance)
 
 <a id="implementation-order"></a>
 
@@ -59,7 +61,7 @@
 | --- | --- |
 | 1. 设备登记与领钥 | 已通过本机验收。Go HTTPS 和 SQLite v12 覆盖独立设备凭据、同账号设备启用、撤销、预置配对及并发领取。复验真实 SDK 请求、v11 升级和普通聊天。[本批验收](../records/2026-12-07-lock-01-device-keys.md) |
 | 2. 双端确认与加密投递 | 已通过 Go HTTPS 和隔离 Chrome 本机验收。独立浏览器完成真实 SAS、原子发送、撤销交错、确认丢失重载、同设备双标签页与离线补拉。旧设备持旧会话密钥也无法解密撤销后的新密文。[本批验收](../records/2026-12-07-lock-01-confirmed-chat.md) |
-| 3. 设备和实例恢复 | 已通过 SQLite v14、本机 Go HTTPS、隔离 Chrome 和本机候选镜像验收。覆盖正常重启、旧快照隔离、错误恢复材料、指定版本的部分历史恢复、新设备重配对及普通聊天与 Bot 回归。目标部署环境和正式入口随第 4 批验收。[本批验收](../records/2026-12-07-lock-01-recovery.md) |
-| 4. Web 放行 | 已接入生产构建的独立候选页面，并在本机 Chrome 验证登记、核对、收发、回执重试、换机和历史恢复。仍需在目标反代和受控成员使用的浏览器复验同源资源、CSP、装载失败、换设备和隐私提示，再决定能力通告。[候选验收](../records/2026-12-07-lock-01-web.md) |
+| 3. 设备和实例恢复 | 已通过 SQLite v14、本机 Go HTTPS、隔离 Chrome 和本机候选镜像验收。覆盖正常重启、旧快照隔离、错误恢复材料、指定版本的部分历史恢复、新设备重配对及普通聊天与 Bot 回归。[本批验收](../records/2026-12-07-lock-01-recovery.md) |
+| 4. Web 本机验收 | 已在单台 Mac 用临时 CA、Caddy 与隔离 Chrome 验收生产页面，覆盖证书、同源交付、CSP、加载失败、双端确认、重试、换机、历史恢复和配置回滚。对外放行另行决定。[本批验收](../records/2026-12-07-lock-01-target-preflight.md) |
 
 前三批的路由和配额见试验 API，恢复放行命令见部署说明。[设备与领钥](../api/v1.md#encryption-device-keys) · [历史恢复](../api/v1.md#encrypted-recovery) · [部署说明](../../deploy/README.md#sqlite-backup-restore) · [当前状态](../status/current.md)

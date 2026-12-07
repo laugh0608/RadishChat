@@ -7,7 +7,7 @@ async driver => {
   const check = (ok, message) => { if (!ok) throw new Error(message); };
   const click = (page, name) => page.getByRole('button', {name, exact: true}).click();
   async function page(width) {
-    const context = await browser.newContext({ignoreHTTPSErrors: true, viewport: {width, height: 850}});
+    const context = await browser.newContext({viewport: {width, height: 850}});
     contexts.push(context);
     const result = await context.newPage();
     result.setDefaultTimeout(10000);

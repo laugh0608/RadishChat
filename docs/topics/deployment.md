@@ -17,7 +17,7 @@
 
 P3 含加密结构的快照经 `restore` 生成新代次并隔离账号和备份版本。旧凭据、密钥队列和游标清除，历史密文保留。放行账号与指定版本需分别核对快照外记录。[恢复验收](../records/2026-12-07-lock-01-recovery.md) · [当前恢复操作](../../deploy/README.md#sqlite-backup-restore)
 
-LOCK-01 Web 候选通过独立开关启用。候选需验证反代后的入口 CSP、带哈希资源的 MIME、压缩、缓存和关闭入口回滚。[Web 候选配置](../../deploy/README.md#lock-01-web-preview) · [Web 候选验收](../records/2026-12-07-lock-01-web.md)
+LOCK-01 Web 候选通过独立开关启用。单台 Mac 的 HTTPS 验收覆盖临时 CA 信任、主机名、入口 CSP、资源摘要、MIME、压缩、缓存和配置回滚。[本机验收步骤](../../deploy/README.md#lock-01-local-acceptance) · [本机 HTTPS 验收](../records/2026-12-07-lock-01-target-preflight.md)
 
 ### OPS-01 首批实施任务
 

@@ -14,12 +14,12 @@ P3 的 LOCK-01 已在隔离 Go/SQLite 与 Chrome 中验证原子投递、撤销�
 
 LOCK-01 第三批已通过本机验收。SQLite v14 记录保管于服务器的加密备份版本，恢复后的旧账号与旧版本由维护者按独立记录分别放行。Chrome 验证了错误材料被拒、只恢复前两条已备份消息，以及新代次完成双端确认后继续收发。候选镜像在本机 Caddy HTTPS 下验证了备份、恢复和账号隔离。[设备与实例恢复验收](../records/2026-12-07-lock-01-recovery.md)
 
-LOCK-01 第四批已接入生产 Web 构建。独立 HTTPS 入口支持设备登记与换机、双端核对、加密收发、回执重试和历史恢复。候选仍由双开关控制，正式能力通告保持关闭。[Web 候选验收](../records/2026-12-07-lock-01-web.md)
+当前开发验收使用单台 Mac、本机回环 HTTPS、临时 CA 和隔离浏览器。LOCK-01 加密私聊首片已完成本机验收，覆盖证书信任和主机名校验、双端核对、加密收发、回执重试、换机、历史恢复及配置回滚。候选由双开关控制，正式能力通告保持关闭。[本机 HTTPS 验收](../records/2026-12-07-lock-01-target-preflight.md)
 
 ## 接下来的事项
 
-1. 在目标反代和受控成员实际使用的浏览器上复验 LOCK-01 Web 候选，核对交付版本、设备核对与换机、失败回退和隐私提示。按结果决定受控放行。[Web 候选配置](../../deploy/README.md#lock-01-web-preview) · [Web 交付](../planning/lock-01-implementation-contract.md#web-delivery)
-2. 受邀成员、目标实例与维护者就绪后安排 P2 内测。开放前核对实际 HTTPS、邀请码、维护权限和备份恢复。在目标实例补做成员所用浏览器与辅助技术复验，然后观察小群完成实际沟通后的回访、断线续聊表现。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [阶段出口](../planning/project-plan.md#里程碑与阶段出口)
+1. 推进 LOCK-02 限时消息首片设计。先确定一种适用会话和计时起点，明确过期后的离线补拉、设备副本与备份恢复边界，再据此设计单台 Mac 可复跑的验收场景。[限时消息专题](../topics/privacy.md#lock-02)
+2. 实际邀请成员或对外部署时，按届时的 HTTPS 入口、浏览器及辅助技术安排 P2 内测和 LOCK-01 放行复核。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [外部部署复核](../../deploy/README.md#lock-01-target-acceptance)
 3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
 
 ## 已有验收与待安排事项

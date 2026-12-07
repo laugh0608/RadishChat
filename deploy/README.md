@@ -27,6 +27,35 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$candidate_im
 
 撤回候选时将两个开关都设回 `off`，用同一镜像重建应用容器并核对普通聊天、`/encrypted` 与加密 API 的响应。数据库可随同一镜像保留。需要回退数据库版本时，按下文的升级前备份流程在新卷恢复。[SQLite 备份与恢复](#sqlite-backup-restore)
 
+<a id="lock-01-local-acceptance"></a>
+
+### 单台 Mac 的 HTTPS 验收
+
+从仓库根目录用本机已有的候选镜像运行 `bash testdata/lock-01-delivery/run-candidate-acceptance.sh "$candidate_image"`。脚本需要本机 Docker Compose、`caddy:2.11.4-alpine` 镜像、Chrome、Node.js、Python 3、curl 和 OpenSSL。它在回环端口创建临时 Caddy 和合成账号，验证证书信任、主机名、生产页面与配置回滚。隔离 Chrome 仅使用该次验证通过的证书公钥，Mac 系统信任设置保持原样。退出后清理本次资源。[验收脚本](../testdata/lock-01-delivery/run-candidate-acceptance.sh)
+
+<a id="lock-01-target-acceptance"></a>
+
+### 对外部署时的复核
+
+实际对外部署或邀请成员时，使用受控准入，在已授权的环境复核交付。将 `authorized_origin` 设为届时准许验证的 HTTPS 来源。预检逐个比对候选镜像内页面、脚本、样式和 WASM 的 SHA-256，并检查 CSP、类型、缓存和能力通告。脚本只发起无凭据的 HTTPS GET 请求，验证 TLS 并拒绝重定向。
+
+```sh
+candidate_id=$(docker image inspect --format '{{.Id}}' "$candidate_image")
+docker run --rm --network none --entrypoint sh "$candidate_id" \
+  -ec 'cd /app/web && sha256sum index.html assets/*' > candidate-assets.sha256
+python3 testdata/lock-01-delivery/check-web-delivery.py "$authorized_origin" candidate-assets.sha256
+```
+
+反代提供 gzip 时可加 `--require-gzip` 校验压缩后的 WASM 仍与镜像一致。使用其他编码时记录真实浏览器取得的编码和缓存情况。内部证书可用 `--ca-file` 提供信任根。预检报告 CSP 差异时，核对反代是否改写了候选策略后再签收。[预检实现](../testdata/lock-01-delivery/check-web-delivery.py)
+
+| 验收项 | 记录与判据 |
+| --- | --- |
+| 交付身份和资源 | 记录源码提交、镜像摘要、反代版本及预检结果。记录每种实际浏览器的版本、冷加载和再次加载结果，核对普通入口不加载 WASM，加密入口失败后仍可返回普通会话。 |
+| 设备、收发和恢复 | 用隔离的合成账号，在受控成员实际使用的浏览器上完成登记和 SAS 独立核对，复验重试、离线补拉、旧设备撤销、换机和显式历史恢复。使用辅助技术时复核焦点、对话标题、核对数字与失败提示。 |
+| 正文与回滚 | 以合成标记检查日志、SSE、Bot 和运维读取路径。获准演练回滚时关闭候选开关，用同一清单运行 `--disabled`，再确认普通账号仍可登录并读到原有普通历史。 |
+
+将通过、失败和未覆盖项分别写入验收记录。真实签收后再决定候选放行范围及能力通告。[LOCK-01 放行合同](../docs/planning/lock-01-implementation-contract.md#web-delivery)
+
 <a id="local-account-disable"></a>
 
 ## 本地账号停用与恢复
