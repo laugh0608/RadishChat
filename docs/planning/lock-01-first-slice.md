@@ -1,6 +1,6 @@
 # LOCK-01 加密私聊首片方案
 
-2026-12-01。方案状态为草案。首片评审面向一对一加密私聊，由 LOCK-01 持有会话和密钥边界，与 AUTH-04 共同评审设备确认与撤销。P2 受邀内测和本阶段的实现顺序继续按整体规划安排。[整体规划](project-plan.md#里程碑与阶段出口) · [LOCK-01](../topics/privacy.md#lock-01) · [AUTH-04](../topics/identity.md#auth-04)
+2026-12-01。方案状态为草案。首片评审面向一对一加密私聊，由 LOCK-01 持有会话和密钥边界，与 AUTH-04 共同评审设备确认与撤销。12 月 7 日的实施合同细化设备凭据、投递、快照恢复和 Web 交付条件。P2 受邀内测和本阶段的实现顺序继续按整体规划安排。[首片实施合同](lock-01-implementation-contract.md) · [整体规划](project-plan.md#里程碑与阶段出口) · [LOCK-01](../topics/privacy.md#lock-01)
 
 ## 首个场景与可见范围
 
@@ -22,7 +22,7 @@
 | Signal 协议与官方 libsignal | 官方库提供移动端与 Node 原生扩展等绑定，项目明确表示第三方使用不受支持，库采用 AGPL-3.0。进一步考虑前需确认浏览器路径、维护投入和分发许可。[官方 libsignal](https://github.com/signalapp/libsignal) |
 | MLS 与 OpenMLS | MLS 标准覆盖成员加入、移除与密钥更新，OpenMLS 上游采用 MIT 并提供 WASM 构建路径。应用仍需设计身份认证和消息投递服务，也需验证 Web 的状态持久化、设备确认和历史恢复。保留为后续对照候选。[MLS 协议](https://www.rfc-editor.org/rfc/rfc9420.html) · [MLS 架构](https://www.rfc-editor.org/rfc/rfc9750.html) · [OpenMLS](https://github.com/openmls/openmls) |
 
-Matrix WASM 已在隔离 Go/SQLite 与 Chrome 中跑通实际会话与成员授权、原子投递、重载后重试和离线补拉。候选 CSP 可加载同源 WASM。正式实施前仍须确定设备凭据、备份恢复及同源 Web 的交付信任，并核对目标浏览器和代理。[协议选型评审](../records/2026-12-01-lock-01-protocol-review.md#integration-gate) · [投递集成记录](../records/2026-12-07-lock-01-delivery-integration.md) · [浏览器集成验证](../records/2026-12-07-lock-01-browser-integration.md)
+Matrix WASM 已在隔离 Go/SQLite 与 Chrome 中跑通实际会话与成员授权、原子投递、重载后重试和离线补拉。候选 CSP 可加载同源 WASM。首片实施合同提出设备凭据、备份恢复、同源 Web 信任及目标浏览器和代理的验收条件。[协议选型评审](../records/2026-12-01-lock-01-protocol-review.md#integration-gate) · [投递集成记录](../records/2026-12-07-lock-01-delivery-integration.md) · [浏览器集成验证](../records/2026-12-07-lock-01-browser-integration.md) · [实施顺序](lock-01-implementation-contract.md#implementation-order)
 
 ## 候选设备信任与恢复约束
 
@@ -56,7 +56,7 @@ Matrix SAS 隔离探针已验证，指定设备的双方确认可以建立信任
 
 仍有可信设备时，先由该设备按协议确认替换设备，并处理聊天对端对新设备的确认。首片只给替换设备发确认之后的新消息密钥。仅凭站点登录，用户仍可取得自己有权访问的历史密文。此时界面应让用户知道哪些消息缺少密钥，且仍需完成新的设备确认。[设备遗失与恢复实测](../records/2026-12-01-lock-01-device-recovery-probe.md)
 
-保留独立恢复材料的用户，可在重新取得站点访问权后下载加密备份，在设备本地核对恢复密钥与备份公钥，再导入备份覆盖的会话密钥。恢复界面须说明成功恢复的范围和仍然缺少的密钥。恢复材料由用户独立控制。恢复历史后，发送和新设备信任仍走独立确认流程。备份的版本更新、覆盖范围、恢复材料存放方式与设备撤销后的备份密钥处置留待协议选型评审。[Matrix 备份规范](https://spec.matrix.org/latest/client-server-api/#server-side-key-backups)
+保留独立恢复材料的用户，可在重新取得站点访问权后下载已放行的加密备份，在设备本地核对恢复密钥与备份公钥，再导入备份覆盖的会话密钥。恢复界面须说明成功恢复的范围和仍然缺少的密钥。恢复材料由用户独立控制。恢复历史后，发送和新设备信任仍走独立确认流程。版本更新、恢复后放行和设备撤销时的处置见实施合同。[备份与快照恢复](lock-01-implementation-contract.md#snapshot-and-key-backup) · [Matrix 备份规范](https://spec.matrix.org/latest/client-server-api/#server-side-key-backups)
 
 ## 下一轮隔离验收
 

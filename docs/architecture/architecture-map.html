@@ -170,7 +170,7 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "P2 稳定主线 6fc2d1e 已回流 dev。真实内测等待受邀成员和目标实例。P3 已完成本机投递与浏览器验证，接下来评审正式设备凭据、恢复合同及 Web 交付信任。",
+    "note": "P2 稳定主线 6fc2d1e 已回流 dev。真实内测等待受邀成员和目标实例。P3 首片实施合同已形成评审稿，下一批先做设备登记和一次性密钥领取。",
     "upstream": [],
     "sources": [
       ["当前状态", "../status/current.md"],
@@ -178,7 +178,8 @@
       ["WEB-02 本机验收汇总", "../records/2026-12-01-web-02-acceptance.md"],
       ["P2 受邀小群本机演练", "../records/2026-12-01-p2-small-group-rehearsal.md"],
       ["LOCK-01 投递集成验证与架构复核", "../records/2026-12-07-lock-01-delivery-integration.md"],
-      ["LOCK-01 浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"]
+      ["LOCK-01 浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"],
+      ["LOCK-01 首片实施合同", "../planning/lock-01-implementation-contract.md"]
     ],
     "focus": ["lock-01", "beta"]
   },
@@ -529,7 +530,7 @@
     "title": "设备与会话管理",
     "stage": "P3",
     "status": "进行中",
-    "note": "与 LOCK-01 共同评审。已实测 SAS、撤销和备份恢复，以预置设备验证实际账号会话参与投递授权。正式设备凭据待设计。",
+    "note": "与 LOCK-01 共同评审。已实测 SAS、撤销和密钥备份恢复，评审稿已提出独立设备凭据、设备启用和双端配对授权。",
     "upstream": ["auth-01"],
     "sources": [
       ["实施依据 · AUTH-04", "../topics/identity.md#auth-04"],
@@ -538,7 +539,8 @@
       ["SQLite 事务探针", "../records/2026-12-01-lock-01-sqlite-transaction-probe.md"],
       ["交互式设备确认探针", "../records/2026-12-01-lock-01-interactive-device-verification.md"],
       ["设备遗失与恢复实测", "../records/2026-12-01-lock-01-device-recovery-probe.md"],
-      ["投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"]
+      ["投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"],
+      ["设备授权评审稿", "../planning/lock-01-implementation-contract.md#device-authorization"]
     ]
   },
   {
@@ -1060,8 +1062,8 @@
     "title": "协议选型与加密私聊",
     "stage": "P3",
     "status": "进行中",
-    "note": "隔离 Go/SQLite 与 Chrome 已验证原子投递、撤销、回滚、重载后原样重试、换钥和离线补拉，已对照候选 CSP 与 WASM 交付。正式设备凭据、恢复合同及 Web 交付信任待评审。",
-    "upstream": ["auth-04", "http", "db", "browser"],
+    "note": "隔离 Go/SQLite 与 Chrome 已验证投递、撤销、回滚、重载后换钥和离线补拉。评审稿已提出设备凭据、快照恢复和 Web 放行条件。",
+    "upstream": ["auth-04", "http", "db", "browser", "ops-01"],
     "sources": [
       ["实施依据 · LOCK-01", "../topics/privacy.md#lock-01"],
       ["加密私聊首片草案", "../planning/lock-01-first-slice.md"],
@@ -1072,7 +1074,8 @@
       ["设备遗失与恢复实测", "../records/2026-12-01-lock-01-device-recovery-probe.md"],
       ["协议选型评审", "../records/2026-12-01-lock-01-protocol-review.md"],
       ["投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"],
-      ["浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"]
+      ["浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"],
+      ["首片实施合同", "../planning/lock-01-implementation-contract.md"]
     ]
   },
   {
@@ -1445,13 +1448,14 @@
     "title": "加密私聊与限时消息",
     "stage": "P3",
     "status": "进行中",
-    "note": "首片阶段性协议评审、本机 Go/SQLite 投递和 Chrome 重载补拉已完成。阶段出口还覆盖正式设备信任、恢复与限时语义。",
+    "note": "加密私聊首片形成实施合同评审稿，设备登记与一次性密钥领取待实施。阶段出口还覆盖正式设备信任、恢复与限时语义。",
     "upstream": ["auth-04", "lock-01", "lock-02"],
     "sources": [
       ["RadishChat 项目整体规划", "../planning/project-plan.md"],
       ["LOCK-01 加密私聊首片草案", "../planning/lock-01-first-slice.md"],
       ["LOCK-01 投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"],
-      ["LOCK-01 浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"]
+      ["LOCK-01 浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"],
+      ["LOCK-01 首片实施顺序与验收", "../planning/lock-01-implementation-contract.md#implementation-order"]
     ]
   },
   {
