@@ -23,6 +23,8 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$candidate_im
 
 在独立 HTTPS 验收实例的环境文件中同时设置 `RADISHCHAT_LOCK01_DEVICE_KEYS=on` 和 `RADISHCHAT_LOCK01_WEB=on`，再重建应用容器。当前候选面向本地账号。已登录用户从会话页进入「加密私聊 · 候选」。`/encrypted` 单独下发允许 WebAssembly 编译的 CSP。脚本、WASM 与许可文件由同源 Go 服务提供，带内容哈希的资源可长期缓存，入口 HTML 每次重验。
 
+设备开关负责加密 API，Web 开关额外启用 `/encrypted` 并设置 `encryptedChatPreview`。Web 开关要求同时启用设备接口，并提供生产 Web 目录。正式能力位 `endToEndEncryption` 当前为 `false`。[候选 API](../docs/api/v1.md#encryption-device-keys)
+
 用受控成员实际使用的浏览器验证两台设备登记、独立渠道核对三组数字、加密收发和断线重试。记录同一版本的冷加载与再次加载结果。通过反代验证 `application/wasm`、压缩、缓存和 CSP。用合成消息核对普通历史、通知、日志、Bot 和维护入口的可见范围。验收通过前，`/api/v1/info` 的正式能力通告保持关闭。[Web 放行合同](../docs/planning/lock-01-implementation-contract.md#web-delivery)
 
 撤回候选时将两个开关都设回 `off`，用同一镜像重建应用容器并核对普通聊天、`/encrypted` 与加密 API 的响应。数据库可随同一镜像保留。需要回退数据库版本时，按下文的升级前备份流程在新卷恢复。[SQLite 备份与恢复](#sqlite-backup-restore)

@@ -174,6 +174,7 @@
     "upstream": [],
     "sources": [
       ["当前状态", "../status/current.md"],
+      ["12 月 7 日提交与架构复核", "../records/2026-12-07-development-review.md"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"],
       ["WEB-02 本机验收汇总", "../records/2026-12-01-web-02-acceptance.md"],
       ["P2 受邀小群本机演练", "../records/2026-12-01-p2-small-group-rehearsal.md"],
@@ -261,13 +262,14 @@
     "id": "http",
     "parent": "host",
     "title": "Go · REST API v1",
-    "stage": "P1–P2",
+    "stage": "P1–P3",
     "status": "已完成",
-    "note": "/api/v1/info 通告实例能力，当前端到端加密为 false。服务端分别校验真人 Cookie 与 Bot Bearer，真人写请求校验 Origin，/healthz 检查数据库连接。",
+    "note": "REST API 校验真人 Cookie、Bot Bearer 和写入 Origin。显式启动加密候选后，实时收发另验设备凭据、双方配对和代次。实例信息独立通告 Web 候选，正式加密能力仍为 false。",
     "upstream": ["db"],
     "sources": [
       ["server.go", "../../internal/chat/server.go"],
       ["RadishChat Web API v1", "../api/v1.md"],
+      ["加密私聊候选 API", "../api/v1.md#encrypted-direct-chat"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
     ]
   },
@@ -277,11 +279,12 @@
     "title": "SSE · 实时同步提示",
     "stage": "P1",
     "status": "已完成",
-    "note": "服务端向已登录账号发送 sync 信号，浏览器随后按成员资格和游标从 REST 接口补拉。事件流中不传正文。",
+    "note": "已登录账号收到通用 sync 信号。普通消息补拉与加密密文、设备信封读取分别通过授权 REST 接口。",
     "upstream": ["http"],
     "sources": [
       ["events.go", "../../internal/chat/events.go"],
-      ["P1 消息分页与补拉验收", "../records/2026-11-15-message-paging-sync.md"]
+      ["P1 消息分页与补拉验收", "../records/2026-11-15-message-paging-sync.md"],
+      ["加密投递与补拉合同", "../planning/lock-01-implementation-contract.md#delivery-and-sync"]
     ]
   },
   {
@@ -401,9 +404,9 @@
     "id": "https",
     "parent": "operations",
     "title": "Docker Compose 与 Caddy",
-    "stage": "P1–P2",
+    "stage": "P1–P3",
     "status": "已完成",
-    "note": "镜像通过独立数据卷保存状态。两套 Caddy HTTPS 主机名和隔离数据卷用于验证同版本实例之间的身份及历史隔离。",
+    "note": "隔离 Caddy 主机名及数据卷用于实例隔离。P3 验收在单台 Mac 检查临时 CA、主机名、候选资源摘要和配置回滚后的普通历史。",
     "upstream": ["host"],
     "sources": [
       ["Dockerfile", "../../Dockerfile"],
@@ -411,6 +414,7 @@
       ["Caddyfile.example", "../../deploy/Caddyfile.example"],
       ["compose.acceptance.yaml", "../../deploy/compose.acceptance.yaml"],
       ["Caddyfile.acceptance", "../../deploy/Caddyfile.acceptance"],
+      ["P3 单台 Mac HTTPS 验收", "../records/2026-12-07-lock-01-target-preflight.md"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
     ]
   },
@@ -1115,10 +1119,11 @@
     "title": "限时消息与阅后消失",
     "stage": "P3",
     "status": "待开始",
-    "note": "先确定一种会话类型及起算语义，再验证失效、离线补拉、通知、多设备与备份留存。",
+    "note": "下一项起草限时消息合同。待评审建议从独立加密私聊的首次成功提交起算，覆盖重试、离线跨过到期点和旧快照恢复。",
     "upstream": ["msg-02", "lock-01"],
     "sources": [
-      ["实施依据 · LOCK-02", "../topics/privacy.md#lock-02"]
+      ["实施依据 · LOCK-02", "../topics/privacy.md#lock-02"],
+      ["接下来的事项", "../status/current.md#接下来的事项"]
     ]
   },
   {

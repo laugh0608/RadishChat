@@ -44,6 +44,8 @@ Web 首次打开会话时读取最近一页。如果已确认会话为空，后�
 
 Bot 回复提交后与真人消息共用群内消息 ID 顺序、SSE 提示和本次成员历史下限。客户端在同一历史页区分真人作者和带 `kind: "bot"` 的作者。Bot 回复的授权和重试规则见 [回复 API](../api/v1.md#bot-command-replies)。
 
+独立加密私聊复用同一 SSE 更新提示。加密密文、设备信封和历史恢复各有 REST 入口，普通消息游标仍用于普通会话。加密的发送重试绑定恢复代次、房间和原发送设备，信封由接收设备验证后分批确认。[加密投递合同](../planning/lock-01-implementation-contract.md#delivery-and-sync) · [加密私聊 API](../api/v1.md#encrypted-direct-chat)
+
 <a id="msg-03"></a>
 
 ## MSG-03 Markdown 与正文格式
