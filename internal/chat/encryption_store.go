@@ -130,8 +130,16 @@ func revokeEncryptionDevices(ctx context.Context, tx *sql.Tx, userID int64, devi
 		return fmt.Errorf("撤销加密设备凭据: %w", err)
 	}
 	n, err := res.RowsAffected()
-	if err != nil || n == 0 {
+	if err != nil {
 		return err
+	}
+	if n != 0 || deviceID == "" {
+		if _, err := tx.ExecContext(ctx, "UPDATE encryption_backups SET state='paused' WHERE user_id=? AND state='active'", userID); err != nil {
+			return fmt.Errorf("暂停加密密钥备份写入: %w", err)
+		}
+	}
+	if n == 0 {
+		return nil
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM encryption_device_pairs WHERE device_a IN
 		(SELECT id FROM encryption_devices WHERE user_id=? AND state='revoked') OR device_b IN
@@ -158,11 +166,13 @@ func advanceEncryptionDirectory(ctx context.Context, tx *sql.Tx, userID int64) e
 	return err
 }
 
-func sanitizeEncryptionCopy(ctx context.Context, tx *sql.Tx) error {
-	_, err := tx.ExecContext(ctx, `DELETE FROM encryption_device_pairs;
+func sanitizeEncryptionCopy(ctx context.Context, tx *sql.Tx, rotate bool) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM encryption_device_pairs;
 		DELETE FROM encryption_one_time_keys;
-		UPDATE encryption_devices SET state='revoked', token_hash=NULL WHERE state<>'revoked';
-		UPDATE encryption_instance SET epoch=lower(hex(randomblob(16))) WHERE singleton=1;
+		UPDATE encryption_devices SET state='revoked', token_hash=NULL WHERE state<>'revoked'`); err != nil || !rotate {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE encryption_instance SET epoch=lower(hex(randomblob(16))) WHERE singleton=1;
 		UPDATE encryption_accounts SET version=version+1`)
 	return err
 }

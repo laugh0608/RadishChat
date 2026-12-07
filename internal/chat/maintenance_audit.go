@@ -53,6 +53,10 @@ func openMaintenanceDB(ctx context.Context, database, mode string) (*sql.DB, err
 		db.Close()
 		return nil, fmt.Errorf("数据库版本为 v%d，维护命令要求 v%d", version, currentSchemaVersion)
 	}
+	if err := rejectBackupFile(ctx, db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	return db, nil
 }
 

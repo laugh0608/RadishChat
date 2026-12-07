@@ -13,12 +13,13 @@ import (
 )
 
 const (
-	botSchemaVersion              = 4
-	botInstallationSchemaVersion  = 5
-	accountStateSchemaVersion     = 8
-	encryptionDeviceSchemaVersion = 12
-	encryptionChatSchemaVersion   = 13
-	currentSchemaVersion          = encryptionChatSchemaVersion
+	botSchemaVersion                = 4
+	botInstallationSchemaVersion    = 5
+	accountStateSchemaVersion       = 8
+	encryptionDeviceSchemaVersion   = 12
+	encryptionChatSchemaVersion     = 13
+	encryptionRecoverySchemaVersion = 14
+	currentSchemaVersion            = encryptionRecoverySchemaVersion
 )
 
 const schemaV1 = `
@@ -272,6 +273,9 @@ func openDB(path string) (*sql.DB, error) {
 	}
 	ctx := context.Background()
 	err = transaction(ctx, db, func(tx *sql.Tx) error {
+		if err := rejectBackupFile(ctx, tx); err != nil {
+			return err
+		}
 		var version int
 		if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 			return err
@@ -340,6 +344,11 @@ func openDB(path string) (*sql.DB, error) {
 		case 12:
 			if _, err := tx.ExecContext(ctx, migrateV12ToV13); err != nil {
 				return fmt.Errorf("SQLite 从 v12 迁移到 v13 失败: %w", err)
+			}
+			fallthrough
+		case 13:
+			if _, err := tx.ExecContext(ctx, migrateV13ToV14); err != nil {
+				return fmt.Errorf("SQLite 从 v13 迁移到 v14 失败: %w", err)
 			}
 			return nil
 		case currentSchemaVersion:

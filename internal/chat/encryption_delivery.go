@@ -228,11 +228,13 @@ func requireEncryptionRoomPair(r *http.Request, tx *sql.Tx, userID int64, d encr
 	return nil
 }
 
+type encryptionHistoryPage struct {
+	Messages []encryptionMessage `json:"messages"`
+	More     bool                `json:"more"`
+}
+
 func (s *Server) listEncryptedMessages(w http.ResponseWriter, r *http.Request, u user) {
-	const limit = 50
-	ctx, room := r.Context(), r.PathValue("room")
-	result := []encryptionMessage{}
-	more := false
+	var page encryptionHistoryPage
 	err := s.encryptionDeviceTransaction(r, u.ID, func(tx *sql.Tx, d encryptionDevice) error {
 		if err := requireEncryptionRoomPair(r, tx, u.ID, d); err != nil {
 			return err
@@ -240,44 +242,74 @@ func (s *Server) listEncryptedMessages(w http.ResponseWriter, r *http.Request, u
 		if r.URL.Query().Get("epoch") != d.Epoch {
 			return errEncryptionEpoch
 		}
-		var sequence int64
-		if after := r.URL.Query().Get("after"); after != "" {
-			err := tx.QueryRowContext(ctx, `SELECT sequence FROM encryption_messages WHERE id=? AND room_id=? AND epoch=?`,
-				after, room, d.Epoch).Scan(&sequence)
-			if errors.Is(err, sql.ErrNoRows) {
-				return errEncryptionKey
-			}
-			if err != nil {
-				return err
-			}
-		}
-		rows, err := tx.QueryContext(ctx, `SELECT m.id,a.matrix_id,m.sender,m.sent_at,m.ciphertext FROM encryption_messages m
-			JOIN encryption_devices sender ON sender.id=m.sender JOIN encryption_accounts a ON a.user_id=sender.user_id
-			WHERE m.room_id=? AND m.epoch=? AND m.sequence>? ORDER BY m.sequence LIMIT ?`, room, d.Epoch, sequence, limit+1)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			if len(result) == limit {
-				more = true
-				break
-			}
-			var item encryptionMessage
-			var ciphertext string
-			if err := rows.Scan(&item.ID, &item.Sender, &item.Device, &item.SentAt, &ciphertext); err != nil {
-				return err
-			}
-			item.Ciphertext = json.RawMessage(ciphertext)
-			result = append(result, item)
-		}
-		return rows.Err()
+		var err error
+		page, err = readEncryptionHistory(r, tx, d.Epoch, "")
+		return err
 	})
 	if err != nil {
 		encryptionError(w, "list-encrypted-messages", err)
 		return
 	}
-	reply(w, http.StatusOK, map[string]any{"messages": result, "more": more})
+	reply(w, http.StatusOK, page)
+}
+
+func (s *Server) listRecoveryMessages(w http.ResponseWriter, r *http.Request, u user) {
+	var page encryptionHistoryPage
+	err := s.encryptionBackupRead(r, u.ID, func(tx *sql.Tx, version string) error {
+		var err error
+		page, err = readEncryptionHistory(r, tx, "", version)
+		return err
+	})
+	if err != nil {
+		encryptionError(w, "list-encryption-recovery-messages", err)
+		return
+	}
+	reply(w, http.StatusOK, page)
+}
+
+func readEncryptionHistory(r *http.Request, tx *sql.Tx, epoch, backupVersion string) (encryptionHistoryPage, error) {
+	const limit = 50
+	ctx, room := r.Context(), r.PathValue("room")
+	page := encryptionHistoryPage{Messages: []encryptionMessage{}}
+	filter := "m.room_id=? AND m.epoch=?"
+	scope := epoch
+	if backupVersion != "" {
+		filter = `m.room_id=? AND EXISTS (SELECT 1 FROM encryption_backup_keys k
+			WHERE k.version=? AND k.room_id=m.room_id AND k.session_id=m.session_id)`
+		scope = backupVersion
+	}
+	var sequence int64
+	if after := r.URL.Query().Get("after"); after != "" {
+		err := tx.QueryRowContext(ctx, "SELECT sequence FROM encryption_messages m WHERE "+filter+" AND m.id=?",
+			room, scope, after).Scan(&sequence)
+		if errors.Is(err, sql.ErrNoRows) {
+			return page, errEncryptionKey
+		}
+		if err != nil {
+			return page, err
+		}
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT m.id,a.matrix_id,m.sender,m.sent_at,m.ciphertext FROM encryption_messages m
+		JOIN encryption_devices sender ON sender.id=m.sender JOIN encryption_accounts a ON a.user_id=sender.user_id
+		WHERE `+filter+" AND m.sequence>? ORDER BY m.sequence LIMIT ?", room, scope, sequence, limit+1)
+	if err != nil {
+		return page, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		if len(page.Messages) == limit {
+			page.More = true
+			break
+		}
+		var item encryptionMessage
+		var ciphertext string
+		if err := rows.Scan(&item.ID, &item.Sender, &item.Device, &item.SentAt, &ciphertext); err != nil {
+			return page, err
+		}
+		item.Ciphertext = json.RawMessage(ciphertext)
+		page.Messages = append(page.Messages, item)
+	}
+	return page, rows.Err()
 }
 
 func (s *Server) listEncryptionEnvelopes(w http.ResponseWriter, r *http.Request, u user) {

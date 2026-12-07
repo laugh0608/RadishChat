@@ -99,7 +99,9 @@ radishchat ops data prune
 
 ## SQLite 备份、恢复与升级回退
 
-`radishchat backup <备份文件>` 从 `RADISHCHAT_DATABASE` 生成快照，`radishchat restore <备份文件>` 向该变量指定的新路径恢复。当前开发版本的命令可读取 v1 至 v13 并保留原库版本，检查 SQLite 完整性和外键，清除副本内的登录会话与未完成的 OIDC 流程。v4 起副本保留 Bot 定义及所有者，清除 Bot 凭据摘要。v5 起也清除待审批和生效的安装，v6 起的待交付命令事件与去重摘要随安装清除。v7 起已发送的 Bot 回复和作者身份随群历史保留。v8 起副本保留快照中的账号状态和密码散列，清除恢复码。v9 起维护审计随快照保留操作时间，v10 起保留举报和结案状态，v11 起也保留导出、清理审计。v12 起副本生成新加密代次并清除设备凭据、配对和一次性公钥库存。v13 同时清除 SAS 事件、待投递信封和补拉进度，保留已提交密文供后续恢复验收。目标使用受保护的本地目录和 `0600` 的文件。命令拒绝覆盖现有数据库及其 SQLite 辅助文件。正常重启沿用原卷内的账号状态、有效会话、Bot 凭据、安装及有效事件。[本机维护审计](#maintenance-audit) · [普通群举报审阅与结案](#message-reports) · [账号恢复设计](../docs/topics/identity.md#auth-03-local-design) · [加密实例恢复合同](../docs/planning/lock-01-implementation-contract.md#snapshot-and-key-backup)
+`radishchat backup <备份文件>` 从 `RADISHCHAT_DATABASE` 生成保留原库版本的备份文件，服务拒绝直接从备份启动。`radishchat restore <备份文件>` 向该变量指定的新路径恢复。当前候选支持 v1 至 v14，检查 SQLite 完整性和外键，拒绝覆盖数据库及其辅助文件。副本使用 `0600`，清除登录会话、未完成的 OIDC 流程、恢复码、Bot 凭据及授权。账号状态、普通聊天、Bot 作者、举报和维护审计按快照保留。[本机维护审计](#maintenance-audit) · [账号恢复设计](../docs/topics/identity.md#auth-03-local-design)
+
+备份含 v12 起的加密结构时，`restore` 将恢复库升级至 v14，生成新加密代次，清除旧设备凭据、配对、一次性公钥、SAS 事件、待投递信封和游标。已提交密文保留原代次，快照中的账号及密钥备份版本进入隔离。v1 至 v11 的恢复副本保留原版本。正常重启沿用活动库的有效账号、设备和 Bot 授权、加密代次、待投递信封和游标。[加密实例恢复合同](../docs/planning/lock-01-implementation-contract.md#snapshot-and-key-backup)
 
 在源实例的安装目录停止应用，将数据卷以只读方式交给带维护命令的候选镜像。备份仍含账号、密码散列、成员和消息正文。单独保存备份记录和原版本镜像标识，限制备份目录和副本的访问权限。将示例中的镜像标签替换为当前使用的候选产物。
 
@@ -144,6 +146,15 @@ recovery_compose up -d --no-build --wait
 对照快照之后单独保管的维护记录，补做仍然有效的停用，为需要废止快照密码的账号发起恢复。对恢复为待处理的已结案件，核对举报编号、原消息和处理结果后，从维护记录取出原结案时间，并用 `radishchat ops reports close "$report_id" "$decision" --replay-closed-at "$original_closed_at"` 补做。原结案时间使用 Unix 毫秒，决定举报的到期时间。补做操作的审计记录实际执行时间。原案件已不在快照中时，仍须核对并补做有效的账号停用。完成后在恢复库执行 `radishchat ops data prune` 并核对清理结果，已存在的审计和结案记录沿用快照中的时间。
 
 待恢复账号由维护者核实后签发新码。使用 Bot 的实例还应核对历史回复仍显示原作者，确认旧凭据访问 `/api/v1/bot/me` 返回 401。重新签发并安装后，Bot 使用新安装的游标读取后续命令。将确认通过的实例接回反代入口。备份保存在长期受保护的存储中，按实例的数据留存要求管理。[本地账号停用与恢复](#local-account-disable) · [Bot Web 操作](../docs/topics/bots.md#bot-01-web)
+
+启用了 LOCK-01 试验入口的实例，在恢复库用下列命令分别放行本地账号与指定备份版本。先依据快照之外的受保护记录核对账号的撤权、密码轮换及恢复状态，按需完成账号恢复。账号恢复正常后，填写独立记录编号执行第一条命令。只有独立记录确认指定版本仍可用且所有者明确选择该版本时，才执行第二条命令。保留无法核对的版本的隔离状态。记录编号使用字母、数字、点、下划线、冒号和连字符，避免在命令或维护记录中保存恢复密钥。
+
+```sh
+radishchat ops encryption allow-account "$user_id" "$account_evidence_id"
+radishchat ops encryption allow-backup "$user_id" "$backup_version" "$backup_evidence_id"
+```
+
+放行的旧版本只提供读取。客户端仍需持有对应的恢复材料，实时收发仍需新设备完成双端确认。获得放行的账号可在新代次创建新的备份。设备全部遗失时，可先用 AUTH-03 撤销旧设备并恢复站点登录，再登记新设备。[历史恢复试验接口](../docs/api/v1.md#encrypted-recovery)
 
 ## 双实例验收
 

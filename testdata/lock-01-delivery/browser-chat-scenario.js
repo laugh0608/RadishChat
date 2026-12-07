@@ -15,12 +15,12 @@ async driver => {
     check(await page.evaluate(() => window.lock01Load.ready), 'WASM failed to initialize');
   }
 
-  async function open(username, register = true, activate = true) {
+  async function open(username, register = true, activate = true, base = origin) {
     const context = await browser.newContext({ ignoreHTTPSErrors: true });
     contexts.push(context);
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
-    await page.goto(`${origin}/lock01-chat`);
+    await page.goto(`${base}/lock01-chat`);
     await load(page);
     return { page, ...await call(session(page), 'start', { username, password, register, activate }) };
   }
@@ -152,6 +152,18 @@ async driver => {
     check(history.messages.length === 2 && history.messages[0].id === retry.data.id, 'visible message history has a duplicate');
     check(await call(b, 'decrypt', { room, message: history.messages[0] }) === 'LOCK01_REAL_FIRST', 'first message did not decrypt');
     check(await call(b, 'decrypt', { room, message: history.messages[1] }) === 'LOCK01_REAL_SECOND', 'second message did not decrypt');
+    stage = 'key backup';
+    const deleted = await call(b, 'createBackup');
+    const backup = await call(b, 'createBackup');
+    check(deleted.count === 2 && backup.count === 2, 'expected two keys per real SDK backup');
+    const backupBase = '/api/v1/encryption/backups';
+    const backupPath = `${backupBase}/${backup.version}`;
+    const deletePath = `${backupBase}/${deleted.version}`;
+    const api = (client, { path, method = 'GET', body }) => client.page.evaluate(async ({ path, method, body }) => {
+      const response = await fetch(path, { method, headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body });
+      return { status: response.status, data: response.status === 204 ? null : await response.json() };
+    }, { path, method, body });
+    check((await api(a, { path: `${backupPath}/rooms` })).status === 404, 'peer could read another account backup');
 
     stage = 'revocation and replacement SAS';
     await call(b, 'activate', replacement.deviceId);
@@ -161,6 +173,10 @@ async driver => {
     const queuedWire = await call(a, 'pending', room);
     const queuedReceipt = await call(a, 'send', { room });
     check(queuedReceipt.status === 201, 'send before revocation failed');
+    const pending = await call(b, 'inbox', { room, interrupt: true });
+    check(pending.count === 1, 'snapshot should capture an unacknowledged envelope');
+    check((await api(b, { path: '/lock01-chat-fixture/backup', method: 'POST' })).status === 204, 'could not snapshot current state');
+    check((await api(b, { path: deletePath, method: 'DELETE' })).status === 204, 'backup deletion failed');
     await call(a, 'prepare', { room, text: 'LOCK01_STALE' });
     await call(replacement, 'revoke', b.deviceId);
     check((await call(b, 'inbox', { room })).status === 403, 'revoked device read inbox');
@@ -169,6 +185,18 @@ async driver => {
       return { status: response.status, ...await response.json() };
     }, { url: messagesURL, wire: queuedWire });
     check(oldReceipt.status === 200 && oldReceipt.id === queuedReceipt.data.id, 'revoking a recipient invalidated the sender receipt');
+    stage = 'replacement key restore before pairing';
+    const wrongKey = await call(replacement, 'restoreHistory', { version: backup.version, room });
+    check(wrongKey.reason === 'backup-key-mismatch', 'another recovery key was accepted');
+    const recovered = await call(replacement, 'restoreHistory', { ...backup, room });
+    check(recovered.imported === 2 && recovered.messages.map(item => item.body).join() === 'LOCK01_REAL_FIRST,LOCK01_REAL_SECOND',
+      'recovery did not return just the backed-up messages');
+    check((await api(replacement, { path: `${backupPath}/keys?epoch=${replacement.epoch}`, method: 'PUT', body: '{"rooms":{}}' })).status === 409,
+      'paused backup version still accepted uploads');
+    check((await api(replacement, { path: `${deletePath}/rooms` })).status === 404, 'deleted version could be read');
+    check((await api(replacement, { path: `/api/v1/encryption/rooms/${encodeURIComponent(room)}/envelopes?epoch=${replacement.epoch}` })).status === 403,
+      'history recovery granted a live envelope before SAS');
+    stage = 'replacement SAS';
     await finishSas(a, replacement, await startSas(a, replacement));
     check((await call(a, 'send', { room })).status === 409, 'stale roster accepted the old request');
     await call(a, 'discard', room);
@@ -180,8 +208,43 @@ async driver => {
     check(await call(replacement, 'decrypt', { room, message: newest }) === 'LOCK01_REAL_AFTER_REVOKE', 'new device could not decrypt');
     check(await call(replacement, 'missingKey', { room, message: history.messages[0] }), 'replacement could decrypt old history');
     check(await call(b, 'missingKey', { room, message: newest }), 'revoked device decrypted new ciphertext with old keys');
+
+    stage = 'instance restore';
+    const restored = await api(a, { path: '/lock01-chat-fixture/restore', method: 'POST', body: JSON.stringify({ version: backup.version }) });
+    check(restored.status === 200, 'restored instance did not start');
+    const readerContext = await browser.newContext({ ignoreHTTPSErrors: true });
+    contexts.push(readerContext);
+    const reader = session(await readerContext.newPage());
+    await reader.page.goto(`${restored.data.origin}/lock01-chat`);
+    await load(reader.page);
+    check((await api(reader, { path: '/api/v1/login', method: 'POST', body: JSON.stringify({ username: 'bob', password }) })).status === 200,
+      'could not log in for history-only recovery');
+    const restoredHistory = await call(reader, 'restoreHistory', { ...backup, room });
+    check(JSON.stringify(restoredHistory.messages) === JSON.stringify(recovered.messages), 'account-only restore did not preserve backed-up history');
+    check((await api(reader, { path: '/api/v1/encryption/device' })).status === 403, 'history-only recovery registered a device');
+    const a2 = await open('alice', false, true, restored.data.origin);
+    const b2 = { ...reader, ...await call(reader, 'start', { password }) };
+    check(a2.epoch !== a.epoch && a2.userId === a.userId && b2.userId === b.userId, 'instance restore changed identity or reused the epoch');
+    check((await call(a2, 'create', 'bob')).id === room, 'restored room identity changed');
+    check((await api(b2, { path: `${deletePath}/rooms` })).status === 404, 'snapshot restored a deleted version to the read API');
+    check((await api(b2, { path: `${backupPath}/keys?epoch=${b2.epoch}`, method: 'PUT', body: '{"rooms":{}}' })).status === 409,
+      'released historical version accepted a new upload');
+    await finishSas(a2, b2, await startSas(a2, b2));
+    const historyPath = `/api/v1/encryption/rooms/${encodeURIComponent(room)}/messages`;
+    check((await api(a2, { path: historyPath, method: 'POST', body: queuedWire })).status === 409, 'restored room accepted old frozen delivery');
+    check((await api(b2, { path: `${historyPath}?epoch=${a.epoch}` })).status === 409, 'restored room accepted old history epoch');
+    const oldAck = JSON.stringify({ epoch: b2.epoch, batchToken: pending.batchToken });
+    check((await api(b2, { path: `/api/v1/encryption/rooms/${encodeURIComponent(room)}/envelopes/ack`, method: 'POST', body: oldAck })).status === 409,
+      'restored room accepted an old inbox token stamped with the fresh epoch');
+    check((await call(b2, 'history', { room })).messages.length === 0, 'live room contained old messages after fresh SAS');
+    const postRestore = await call(a2, 'prepare', { room, text: 'LOCK01_REAL_AFTER_RESTORE' });
+    check(postRestore.session !== queued.session && (await call(a2, 'send', { room })).status === 201, 'fresh epoch could not send');
+    check((await call(b2, 'inbox', { room })).count === 1, 'fresh epoch included an old or missing envelope');
+    const restoredLive = (await call(b2, 'history', { room })).messages[0];
+    check(await call(b2, 'decrypt', { room, message: restoredLive }) === 'LOCK01_REAL_AFTER_RESTORE', 'could not decrypt after fresh SAS');
     return { result: 'LOCK01_CONFIRMED_CHAT_PASSED', browser: browser.version(), messages: 4,
-      actualSas: true, exactRetry: true, cursorReplay: true, tabLock: true, revocation: true };
+      actualSas: true, exactRetry: true, cursorReplay: true, tabLock: true, revocation: true,
+      recoveredSessions: recovered.imported, freshEpoch: true };
   } catch (error) {
     throw new Error(`${stage}: ${error.message}`);
   } finally {

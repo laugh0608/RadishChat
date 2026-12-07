@@ -209,11 +209,15 @@ func internal(w http.ResponseWriter, operation string, err error) {
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, dest any) bool {
+	return readJSONLimit(w, r, dest, 64<<10)
+}
+
+func readJSONLimit(w http.ResponseWriter, r *http.Request, dest any, limit int64) bool {
 	if ct := strings.TrimSpace(strings.SplitN(r.Header.Get("Content-Type"), ";", 2)[0]); ct != "application/json" {
 		fail(w, 415, "请求必须使用 application/json")
 		return false
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dest); err != nil || dec.Decode(new(any)) != io.EOF {
 		fail(w, 400, "请求格式无效或过大")

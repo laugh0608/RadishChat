@@ -1,5 +1,5 @@
 import {
-  CollectStrategy, DecryptionErrorCode, DecryptionSettings, DeviceId, DeviceLists, EncryptionAlgorithm,
+  BackupDecryptionKey, CollectStrategy, DecryptionErrorCode, DecryptionSettings, DeviceId, DeviceLists, EncryptionAlgorithm,
   EncryptionSettings, OlmMachine, RequestType, RoomId, TrustRequirement, UserId,
   VerificationMethod, VerificationRequestPhase, initAsync,
 } from '@matrix-org/matrix-sdk-crypto-wasm';
@@ -244,15 +244,93 @@ export async function startup() {
     return data;
   }
 
+  async function createBackup() {
+    const secret = BackupDecryptionKey.createRandomKey();
+    try {
+      const { algorithm, publicKeyBase64 } = secret.megolmV1PublicKey;
+      const auth = { public_key: publicKeyBase64 };
+      auth.signatures = JSON.parse((await machine.sign(JSON.stringify(auth))).asJSON());
+      const { version } = await ok('/backups', 'POST', { epoch: device.epoch, algorithm, auth_data: auth });
+      await machine.enableBackupV1(publicKeyBase64, version);
+      try {
+        let count = 0;
+        for (let outgoing; (outgoing = await machine.backupRoomKeys());) {
+          const path = `/backups/${version}/keys?epoch=${device.epoch}`;
+          const saved = await ok(path, 'PUT', outgoing.body);
+          const replay = await ok(path, 'PUT', outgoing.body);
+          check(same(saved, replay), 'backup upload retry changed the count or etag');
+          await acknowledge(outgoing, saved);
+          count = saved.count;
+        }
+        return { version, recoveryKey: secret.toBase64(), count };
+      } finally {
+        await machine.disableBackup();
+      }
+    } finally {
+      secret.free();
+    }
+  }
+
+  async function restoreHistory({ version, recoveryKey, room }) {
+    const info = (await ok('/backups')).find(item => item.version === version);
+    if (!info) return { reason: 'backup-unavailable' };
+    const secret = recoveryKey ? BackupDecryptionKey.fromBase64(recoveryKey) : BackupDecryptionKey.createRandomKey();
+    try {
+      const { algorithm, publicKeyBase64 } = secret.megolmV1PublicKey;
+      if (info.algorithm !== algorithm || info.auth_data.public_key !== publicKeyBase64) {
+        return { reason: 'backup-key-mismatch' };
+      }
+      const path = `/backups/${version}${roomPath(room)}`;
+      const sessions = new Map();
+      let after = '';
+      do {
+        const page = await ok(`${path}/keys?${new URLSearchParams({ after })}`);
+        for (const [id, { session_data: data }] of Object.entries(page.sessions)) {
+          const session = JSON.parse(secret.decryptV1(data.ephemeral, data.mac, data.ciphertext));
+          sessions.set(id, { ...session, room_id: room, session_id: id });
+        }
+        after = page.next;
+      } while (after);
+      // Recovery has its own memory-only store and never grants live trust to a device.
+      const reader = await OlmMachine.initialize(new UserId(info.userId), new DeviceId(crypto.randomUUID()));
+      try {
+        const result = await reader.importBackedUpRoomKeys(new Map([[new RoomId(room), sessions]]), () => {}, version);
+        const messages = [];
+        after = '';
+        do {
+          const page = await ok(`${path}/messages?${new URLSearchParams({ after })}`);
+          for (const message of page.messages) {
+            try {
+              messages.push({ id: message.id, body: await decryptMessage(reader, room, message) });
+            } catch (error) {
+              if (![DecryptionErrorCode.MissingRoomKey, DecryptionErrorCode.UnknownMessageIndex].includes(error.code)) throw error;
+              messages.push({ id: message.id, unavailable: true });
+            }
+          }
+          after = page.more ? page.messages.at(-1).id : '';
+        } while (after);
+        return { imported: result.importedCount, messages };
+      } finally {
+        reader.close();
+      }
+    } finally {
+      secret.free();
+    }
+  }
+
+  async function decryptMessage(reader, room, message) {
+    const event = { event_id: message.id, sender: message.sender, origin_server_ts: message.sentAt,
+      type: 'm.room.encrypted', content: message.ciphertext };
+    const clear = await reader.decryptRoomEvent(JSON.stringify(event), new RoomId(room), new DecryptionSettings(TrustRequirement.Untrusted));
+    return JSON.parse(clear.event).content.body;
+  }
+
   async function decrypt({ room, message }) {
     if (message.deviceId !== device.deviceId || message.sender !== device.userId) {
       const sender = await machine.getDevice(new UserId(message.sender), new DeviceId(message.deviceId), 0);
       check(sender?.isVerified(), 'sender device is not verified locally');
     }
-    const event = { event_id: message.id, sender: message.sender, origin_server_ts: message.sentAt,
-      type: 'm.room.encrypted', content: message.ciphertext };
-    const clear = await machine.decryptRoomEvent(JSON.stringify(event), new RoomId(room), new DecryptionSettings(TrustRequirement.Untrusted));
-    return JSON.parse(clear.event).content.body;
+    return decryptMessage(machine, room, message);
   }
 
   async function inbox({ room, interrupt = false }) {
@@ -295,7 +373,8 @@ export async function startup() {
   }
 
   return { start, track, pullVerification, requestSas, sasAction, sasState, confirmPair, prepare, send, history, decrypt,
-    inbox, ackInbox, missingKey, create: username => ok('/rooms/direct', 'POST', { username }), rooms: () => ok('/rooms'),
+    inbox, ackInbox, missingKey, createBackup, restoreHistory,
+    create: username => ok('/rooms/direct', 'POST', { username }), rooms: () => ok('/rooms'),
     activate: id => ok(`/devices/${id}/activate`, 'POST'), revoke: id => ok(`/devices/${id}`, 'DELETE'),
     pending: room => read(room, 'pending')?.wire, discard: room => remove(room, 'pending') };
 }

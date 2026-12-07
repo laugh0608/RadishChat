@@ -10,7 +10,7 @@
 
 ## LOCK-01 协议选型与加密私聊
 
-- 阶段与状态：P3，进行中。设备登记与一次性密钥、真实双端 SAS、独立房间及加密收发已通过 Go HTTPS 和隔离 Chrome 验收。下一批接入设备与实例恢复，之后验收正式 Web 交付。[设备登记与领钥验收](../records/2026-12-07-lock-01-device-keys.md) · [加密私聊验收](../records/2026-12-07-lock-01-confirmed-chat.md) · [首片实施合同](../planning/lock-01-implementation-contract.md)
+- 阶段与状态：P3，进行中。设备登记、双端 SAS、加密收发、显式历史恢复及实例快照隔离已通过本机验收。下一批接入并验收正式 Web 交付。[加密私聊验收](../records/2026-12-07-lock-01-confirmed-chat.md) · [恢复验收](../records/2026-12-07-lock-01-recovery.md) · [首片实施合同](../planning/lock-01-implementation-contract.md)
 - 范围：比较成熟方案的客户端支持、许可、设备确认、轮换和恢复。明确会话类型、内容与元数据可见面。
 - 依赖与基础：P0 先提供下列设计输入，供首批合同评审。P3 评估 Matrix 等候选的适用性，与 [AUTH-04](identity.md#auth-04) 约定设备信任，并用隔离试验验证。
 - 验收：两设备在明确身份信任下收发。验证服务端、未受信任设备及已撤销设备各自可见的内容，覆盖撤销后的新消息和密钥。换机和恢复按合同验证。Web 发布另须核对客户端代码的交付信任。[下一轮隔离验收](../planning/lock-01-first-slice.md#下一轮隔离验收)

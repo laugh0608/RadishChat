@@ -59,17 +59,26 @@ func (s *Server) encryptionDeviceRoutes() {
 	s.mux.HandleFunc("POST "+base+"/rooms/{room}/messages", s.withUser(s.sendEncryptedMessage))
 	s.mux.HandleFunc("GET "+base+"/rooms/{room}/envelopes", s.withUser(s.listEncryptionEnvelopes))
 	s.mux.HandleFunc("POST "+base+"/rooms/{room}/envelopes/ack", s.withUser(s.acknowledgeEncryptionEnvelopes))
+	s.mux.HandleFunc("POST "+base+"/backups", s.withUser(s.createEncryptionBackup))
+	s.mux.HandleFunc("GET "+base+"/backups", s.withUser(s.listEncryptionBackups))
+	s.mux.HandleFunc("DELETE "+base+"/backups/{version}", s.withUser(s.deleteEncryptionBackup))
+	s.mux.HandleFunc("PUT "+base+"/backups/{version}/keys", s.withUser(s.uploadEncryptionBackup))
+	s.mux.HandleFunc("GET "+base+"/backups/{version}/rooms", s.withUser(s.listEncryptionBackupRooms))
+	s.mux.HandleFunc("GET "+base+"/backups/{version}/rooms/{room}/keys", s.withUser(s.readEncryptionBackup))
+	s.mux.HandleFunc("GET "+base+"/backups/{version}/rooms/{room}/messages", s.withUser(s.listRecoveryMessages))
 }
 
 func encryptionError(w http.ResponseWriter, operation string, err error) {
 	status := http.StatusForbidden
 	switch err {
-	case errEncryptionDevice, errEncryptionPair:
+	case errEncryptionDevice, errEncryptionPair, errEncryptionRecovery:
+	case errEncryptionBackup:
+		status = http.StatusNotFound
 	case errEncryptionPassword:
 		status = http.StatusUnauthorized
 	case errEncryptionKey:
 		status = http.StatusBadRequest
-	case errEncryptionEpoch, errEncryptionVersion, errEncryptionKeyReuse, errEncryptionEnrollment, errEncryptionVerification, errEncryptionSession:
+	case errEncryptionEpoch, errEncryptionVersion, errEncryptionKeyReuse, errEncryptionEnrollment, errEncryptionVerification, errEncryptionSession, errEncryptionBackupEdit:
 		status = http.StatusConflict
 	case errEncryptionCapacity:
 		status = http.StatusTooManyRequests
@@ -103,6 +112,9 @@ func lookupEncryptionDevice(ctx context.Context, tx *sql.Tx, accountID int64, to
 
 func (s *Server) encryptionDeviceTransaction(r *http.Request, userID int64, operation func(*sql.Tx, encryptionDevice) error) error {
 	return s.userTransaction(r, userID, func(tx *sql.Tx) error {
+		if err := requireEncryptionRecoveryAccess(r.Context(), tx, userID); err != nil {
+			return err
+		}
 		d, err := lookupEncryptionDevice(r.Context(), tx, userID, encryptionDeviceToken(r))
 		if err != nil {
 			return err
@@ -149,6 +161,9 @@ func (s *Server) enrollEncryptionDevice(w http.ResponseWriter, r *http.Request, 
 	token := randomText(32)
 	d := encryptionDevice{State: "pending"}
 	err = s.userTransaction(r, u.ID, func(tx *sql.Tx) error {
+		if err := requireEncryptionRecoveryAccess(ctx, tx, u.ID); err != nil {
+			return err
+		}
 		var current bool
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE id=? AND password=?
 			AND NOT EXISTS (SELECT 1 FROM external_accounts WHERE user_id=users.id))`, u.ID, hash.String).Scan(&current); err != nil {

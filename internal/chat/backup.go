@@ -9,8 +9,30 @@ import (
 	"path/filepath"
 )
 
-// CopyDatabase 写入一份保留数据库版本和业务数据、清除认证状态及 Bot 授权的副本。
+const backupApplicationID = 0x5243424b // RCBK
+
+// CopyDatabase 写入一份供恢复使用的独立副本。
 func CopyDatabase(ctx context.Context, source, destination string) error {
+	return copyDatabase(ctx, source, destination, false)
+}
+
+// BackupDatabase 生成必须先经过 CopyDatabase 恢复才能启动的备份文件。
+func BackupDatabase(ctx context.Context, source, destination string) error {
+	return copyDatabase(ctx, source, destination, true)
+}
+
+func rejectBackupFile(ctx context.Context, db rowQuerier) error {
+	var applicationID int
+	if err := db.QueryRowContext(ctx, "PRAGMA application_id").Scan(&applicationID); err != nil {
+		return fmt.Errorf("读取 SQLite 应用标记: %w", err)
+	}
+	if applicationID == backupApplicationID {
+		return errors.New("SQLite 备份文件须先执行 restore")
+	}
+	return nil
+}
+
+func copyDatabase(ctx context.Context, source, destination string, backup bool) error {
 	source, err := filepath.Abs(source)
 	if err != nil {
 		return err
@@ -50,7 +72,7 @@ func CopyDatabase(ctx context.Context, source, destination string) error {
 	if err := snapshotDatabase(ctx, source, path); err != nil {
 		return fmt.Errorf("生成 SQLite 快照: %w", err)
 	}
-	if err := prepareDatabaseCopy(ctx, path); err != nil {
+	if err := prepareDatabaseCopy(ctx, path, backup); err != nil {
 		return fmt.Errorf("验证或清理 SQLite 快照: %w", err)
 	}
 	file, err := os.OpenFile(path, os.O_RDWR, 0)
@@ -84,7 +106,7 @@ func snapshotDatabase(ctx context.Context, source, path string) error {
 	return err
 }
 
-func prepareDatabaseCopy(ctx context.Context, path string) error {
+func prepareDatabaseCopy(ctx context.Context, path string, backup bool) error {
 	db, err := sqliteDatabase(path, "rw")
 	if err != nil {
 		return err
@@ -97,6 +119,17 @@ func prepareDatabaseCopy(ctx context.Context, path string) error {
 		var version int
 		if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 			return err
+		}
+		if !backup && version >= encryptionDeviceSchemaVersion && version < encryptionRecoverySchemaVersion {
+			if version == encryptionDeviceSchemaVersion {
+				if _, err := tx.ExecContext(ctx, migrateV12ToV13); err != nil {
+					return fmt.Errorf("升级副本的加密投递结构: %w", err)
+				}
+			}
+			if _, err := tx.ExecContext(ctx, migrateV13ToV14); err != nil {
+				return fmt.Errorf("升级副本的加密恢复结构: %w", err)
+			}
+			version = encryptionRecoverySchemaVersion
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions; DELETE FROM oidc_flows"); err != nil {
 			return err
@@ -117,9 +150,21 @@ func prepareDatabaseCopy(ctx context.Context, path string) error {
 			}
 		}
 		if version >= encryptionDeviceSchemaVersion {
-			if err := sanitizeEncryptionCopy(ctx, tx); err != nil {
+			if err := sanitizeEncryptionCopy(ctx, tx, !backup); err != nil {
 				return fmt.Errorf("清除副本的加密设备授权: %w", err)
 			}
+		}
+		if version >= encryptionRecoverySchemaVersion {
+			if err := isolateEncryptionCopy(ctx, tx); err != nil {
+				return fmt.Errorf("隔离副本的加密账号和密钥备份: %w", err)
+			}
+		}
+		applicationID := 0
+		if backup {
+			applicationID = backupApplicationID
+		}
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA application_id = %d", applicationID)); err != nil {
+			return fmt.Errorf("写入 SQLite 副本标记: %w", err)
 		}
 		if version >= encryptionChatSchemaVersion {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM encryption_verifications; DELETE FROM encryption_envelopes;

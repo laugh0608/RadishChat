@@ -84,19 +84,94 @@ func TestLOCK01BrowserConfirmedChat(t *testing.T) {
 	if webDir == "" || cli == "" || err != nil || len(entries) != 1 {
 		t.Fatal("run testdata/lock-01-delivery/run-browser-probe.sh to build the browser fixture")
 	}
-	i := encryptionTestInstance(t, filepath.Join(t.TempDir(), "chat.sqlite"), webDir)
+	dir := t.TempDir()
+	i := encryptionTestInstance(t, filepath.Join(dir, "chat.sqlite"), webDir)
+	backupPath := filepath.Join(dir, "backup.sqlite")
+	restoredPath := filepath.Join(dir, "restored.sqlite")
 	if _, err := i.s.db.Exec(`CREATE TRIGGER reject_probe_envelope BEFORE INSERT ON encryption_envelopes
 		WHEN EXISTS (SELECT 1 FROM encryption_messages WHERE id=NEW.message_id AND request_id='fixture-reject-envelope')
 		BEGIN SELECT RAISE(ABORT,'injected envelope write failure'); END`); err != nil {
 		t.Fatal(err)
 	}
-	i.s.mux.HandleFunc("GET /lock01-chat", func(w http.ResponseWriter, r *http.Request) {
+	installChatBrowserPage(i.s, entries[0])
+	i.s.mux.HandleFunc("POST /lock01-chat-fixture/backup", func(w http.ResponseWriter, r *http.Request) {
+		if err := BackupDatabase(r.Context(), i.cfg.Database, backupPath); err != nil {
+			t.Errorf("fixture backup: %v", err)
+			fail(w, 500, "fixture backup failed")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	i.s.mux.HandleFunc("POST /lock01-chat-fixture/restore", func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			Version string `json:"version"`
+		}
+		if !readJSON(w, r, &input) {
+			return
+		}
+		ctx := r.Context()
+		restore := func() (*httptest.Server, error) {
+			if err := CopyDatabase(ctx, backupPath, restoredPath); err != nil {
+				return nil, err
+			}
+			for _, userID := range []int64{1, 2} {
+				if err := AllowRestoredEncryptionAccount(ctx, restoredPath, userID, "fixture-account-verified"); err != nil {
+					return nil, err
+				}
+			}
+			if err := AllowRestoredEncryptionBackup(ctx, restoredPath, 2, input.Version, "fixture-backup-verified"); err != nil {
+				return nil, err
+			}
+			host := httptest.NewUnstartedServer(nil)
+			cfg := i.cfg
+			cfg.Database, cfg.PublicURL = restoredPath, "https://"+host.Listener.Addr().String()
+			s, err := New(cfg)
+			if err != nil {
+				host.Close()
+				return nil, err
+			}
+			installChatBrowserPage(s, entries[0])
+			host.Config.Handler = s
+			host.StartTLS()
+			t.Cleanup(func() { host.Close(); s.Close() })
+			return host, nil
+		}
+		host, err := restore()
+		if err != nil {
+			t.Errorf("fixture restore: %v", err)
+			fail(w, 500, "fixture restore failed")
+			return
+		}
+		reply(w, http.StatusOK, map[string]string{"origin": host.URL})
+	})
+	fixtureSPKI := sha256.Sum256(i.host.Certificate().RawSubjectPublicKeyInfo)
+	runLockBrowserScenario(t, cli, i.host.URL+"/lock01-chat", "browser-chat-scenario.js", "LOCK01_CONFIRMED_CHAT_PASSED",
+		base64.StdEncoding.EncodeToString(fixtureSPKI[:]))
+	checkDBInt(t, i.s.db, "SELECT count(*) FROM encryption_messages", 4)
+	checkDBInt(t, i.s.db, "SELECT count(*) FROM encryption_messages WHERE ciphertext LIKE '%LOCK01_REAL_%'", 0)
+	checkDBInt(t, i.s.db, "SELECT count(*) FROM messages", 0)
+	checkDBInt(t, i.s.db, "SELECT count(*) FROM encryption_envelopes", 0)
+	checkDBInt(t, i.s.db, "SELECT count(*) FROM encryption_device_pairs", 1)
+	restored, err := sqliteDatabase(restoredPath, "ro")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restored.Close()
+	checkDBInt(t, restored, "SELECT count(*) FROM encryption_messages", 4)
+	checkDBInt(t, restored, "SELECT count(*) FROM encryption_messages WHERE ciphertext LIKE '%LOCK01_REAL_%'", 0)
+	checkDBInt(t, restored, "SELECT count(*) FROM encryption_envelopes", 0)
+	checkDBInt(t, restored, "SELECT count(*) FROM encryption_device_pairs", 1)
+	checkDBInt(t, restored, "SELECT count(*) FROM encryption_one_time_keys WHERE device_id IN (SELECT id FROM encryption_devices WHERE state='revoked')", 0)
+}
+
+func installChatBrowserPage(s *Server, entryPath string) {
+	s.mux.HandleFunc("GET /lock01-chat", func(w http.ResponseWriter, r *http.Request) {
 		original := r.Clone(r.Context())
 		original.URL.Path = "/"
 		original.Header.Del("If-Modified-Since")
 		original.Header.Del("If-None-Match")
 		page := httptest.NewRecorder()
-		i.s.ServeHTTP(page, original)
+		s.ServeHTTP(page, original)
 		if page.Code != http.StatusOK || !bytes.Contains(page.Body.Bytes(), []byte("</body>")) {
 			http.Error(w, "probe needs the built Go index page", http.StatusInternalServerError)
 			return
@@ -110,17 +185,9 @@ func TestLOCK01BrowserConfirmedChat(t *testing.T) {
 		csp := w.Header().Get("Content-Security-Policy")
 		w.Header().Set("Content-Security-Policy", strings.Replace(csp, "script-src 'self';", "script-src 'self' 'wasm-unsafe-eval';", 1))
 		entry := fmt.Sprintf(`<section aria-label="加密私聊试验" id="lock01-probe" data-chat></section><script type="module" src="/assets/%s"></script></body>`,
-			filepath.Base(entries[0]))
+			filepath.Base(entryPath))
 		_, _ = w.Write(bytes.Replace(page.Body.Bytes(), []byte("</body>"), []byte(entry), 1))
 	})
-	fixtureSPKI := sha256.Sum256(i.host.Certificate().RawSubjectPublicKeyInfo)
-	runLockBrowserScenario(t, cli, i.host.URL+"/lock01-chat", "browser-chat-scenario.js", "LOCK01_CONFIRMED_CHAT_PASSED",
-		base64.StdEncoding.EncodeToString(fixtureSPKI[:]))
-	checkDBInt(t, i.s.db, "SELECT count(*) FROM encryption_messages", 4)
-	checkDBInt(t, i.s.db, "SELECT count(*) FROM encryption_messages WHERE ciphertext LIKE '%LOCK01_REAL_%'", 0)
-	checkDBInt(t, i.s.db, "SELECT count(*) FROM messages", 0)
-	checkDBInt(t, i.s.db, "SELECT count(*) FROM encryption_envelopes", 0)
-	checkDBInt(t, i.s.db, "SELECT count(*) FROM encryption_device_pairs", 1)
 }
 
 func runLockBrowserScenario(t *testing.T, cli, base, filename, want, fixtureSPKI string) {
