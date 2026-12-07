@@ -11,7 +11,9 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -23,7 +25,7 @@ type Config struct {
 	OIDCIssuer, OIDCClientID, OIDCSecret, OIDCClientAuth string
 	Registration                                         RegistrationMode
 	InviteCode, TrustedProxyIP                           string
-	EncryptionDeviceKeys                                 bool
+	EncryptionDeviceKeys, EncryptionWeb                  bool
 }
 
 type Server struct {
@@ -64,6 +66,9 @@ func New(cfg Config) (*Server, error) {
 	}
 	if cfg.EncryptionDeviceKeys && u.Scheme != "https" {
 		return nil, errors.New("加密设备与密钥接口需要 HTTPS 源地址")
+	}
+	if cfg.EncryptionWeb && (!cfg.EncryptionDeviceKeys || cfg.WebDir == "") {
+		return nil, errors.New("加密 Web 候选需要启用加密设备接口并配置 Web 构建目录")
 	}
 	var inviteHash []byte
 	switch cfg.Registration {
@@ -121,6 +126,7 @@ func (s *Server) routes() {
 			"name": "RadishChat", "apiVersion": 1, "registration": s.cfg.Registration != RegistrationOff,
 			"registrationInviteRequired": s.cfg.Registration == RegistrationInvite,
 			"radishLogin":                s.oidc != nil, "endToEndEncryption": false,
+			"encryptedChatPreview": s.cfg.EncryptionWeb,
 		})
 	})
 	s.mux.HandleFunc("POST /api/v1/register", s.register)
@@ -162,13 +168,40 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { fail(w, 404, "接口不存在") })
 
 	if s.cfg.WebDir != "" {
-		assets := http.StripPrefix("/assets/", http.FileServer(http.Dir(filepath.Join(s.cfg.WebDir, "assets"))))
-		s.mux.Handle("GET /assets/", assets)
-		s.mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+		s.webRoutes()
+	}
+}
+
+const webPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+
+var hashedWebAsset = regexp.MustCompile(`^[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8}\.(js|css|wasm)$`)
+
+func (s *Server) webRoutes() {
+	assetDir := filepath.Join(s.cfg.WebDir, "assets")
+	assets := http.StripPrefix("/assets/", http.FileServer(http.Dir(assetDir)))
+	s.mux.HandleFunc("GET /assets/", func(w http.ResponseWriter, r *http.Request) {
+		name := strings.TrimPrefix(r.URL.Path, "/assets/")
+		if hashedWebAsset.MatchString(name) {
+			if info, err := os.Stat(filepath.Join(assetDir, name)); err == nil && info.Mode().IsRegular() {
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				if strings.HasSuffix(name, ".wasm") {
+					w.Header().Set("Content-Type", "application/wasm")
+				}
+			}
+		}
+		assets.ServeHTTP(w, r)
+	})
+	servePage := func(policy string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Security-Policy", policy)
 			w.Header().Set("Cache-Control", "no-cache")
 			http.ServeFile(w, r, filepath.Join(s.cfg.WebDir, "index.html"))
-		})
+		}
+	}
+	s.mux.HandleFunc("GET /{$}", servePage(webPolicy))
+	if s.cfg.EncryptionWeb {
+		policy := strings.Replace(webPolicy, "script-src 'self';", "script-src 'self' 'wasm-unsafe-eval';", 1)
+		s.mux.HandleFunc("GET /encrypted", servePage(policy))
 	}
 }
 

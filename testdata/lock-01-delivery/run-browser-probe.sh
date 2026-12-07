@@ -28,4 +28,5 @@ cp -R "$probe_dir/probe-dist/assets/." "$probe_dir/dist/assets/"
 cd "$repo_dir"
 GOCACHE="${GOCACHE:-$probe_dir/go-cache}" LOCK01_WEB_DIR="$probe_dir/dist" \
   LOCK01_PLAYWRIGHT_CLI="$probe_dir/node_modules/.bin/playwright-cli" \
-  go test -mod=readonly -tags=lock01probe,lock01browser -run '^TestLOCK01Browser(Integration|ConfirmedChat)$' -count=1 -v ./internal/chat
+  go test -mod=readonly -tags=lock01probe,lock01browser \
+  -run "${LOCK01_BROWSER_TESTS:-^TestLOCK01Browser(Integration|ConfirmedChat|ProductionWeb)$}" -count=1 -v ./internal/chat

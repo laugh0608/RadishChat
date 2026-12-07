@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -36,6 +37,7 @@ type encryptionDevice struct {
 	Epoch            string         `json:"epoch"`
 	Version          int64          `json:"version"`
 	State            string         `json:"state"`
+	Fingerprint      string         `json:"fingerprint,omitempty"`
 	OneTimeKeyCounts map[string]int `json:"one_time_key_counts,omitempty"`
 	keys             sql.NullString
 }
@@ -43,6 +45,7 @@ type encryptionDevice struct {
 func (s *Server) encryptionDeviceRoutes() {
 	const base = "/api/v1/encryption"
 	s.mux.HandleFunc("POST "+base+"/devices", s.withUser(s.enrollEncryptionDevice))
+	s.mux.HandleFunc("GET "+base+"/devices", s.withUser(s.listOwnedEncryptionDevices))
 	s.mux.HandleFunc("GET "+base+"/device", s.withUser(s.currentEncryptionDevice))
 	s.mux.HandleFunc("POST "+base+"/devices/{device}/activate", s.withUser(s.activateEncryptionDevice))
 	s.mux.HandleFunc("DELETE "+base+"/devices/{device}", s.withUser(s.removeEncryptionDevice))
@@ -56,6 +59,7 @@ func (s *Server) encryptionDeviceRoutes() {
 	s.mux.HandleFunc("POST "+base+"/rooms/{room}/verification/events", s.withUser(s.sendVerificationEvent))
 	s.mux.HandleFunc("POST "+base+"/rooms/{room}/verification/{flow}/confirm", s.withUser(s.confirmEncryptionVerification))
 	s.mux.HandleFunc("GET "+base+"/rooms/{room}/messages", s.withUser(s.listEncryptedMessages))
+	s.mux.HandleFunc("GET "+base+"/rooms/{room}/messages/{message}", s.withUser(s.getEncryptedMessage))
 	s.mux.HandleFunc("POST "+base+"/rooms/{room}/messages", s.withUser(s.sendEncryptedMessage))
 	s.mux.HandleFunc("GET "+base+"/rooms/{room}/envelopes", s.withUser(s.listEncryptionEnvelopes))
 	s.mux.HandleFunc("POST "+base+"/rooms/{room}/envelopes/ack", s.withUser(s.acknowledgeEncryptionEnvelopes))
@@ -213,6 +217,13 @@ func (s *Server) currentEncryptionDevice(w http.ResponseWriter, r *http.Request,
 	var result encryptionDevice
 	err := s.encryptionDeviceTransaction(r, u.ID, func(tx *sql.Tx, d encryptionDevice) error {
 		result = d
+		if d.keys.Valid {
+			var keys matrixDeviceKeys
+			if err := json.Unmarshal([]byte(d.keys.String), &keys); err != nil {
+				return err
+			}
+			result.Fingerprint = keys.Keys["ed25519:"+d.ID]
+		}
 		var count int
 		if err := tx.QueryRowContext(r.Context(), `SELECT count(*) FROM encryption_one_time_keys WHERE device_id=? AND consumed=0`, d.ID).Scan(&count); err != nil {
 			return err
@@ -222,6 +233,37 @@ func (s *Server) currentEncryptionDevice(w http.ResponseWriter, r *http.Request,
 	})
 	if err != nil {
 		encryptionError(w, "encryption-device", err)
+		return
+	}
+	reply(w, http.StatusOK, result)
+}
+
+func (s *Server) listOwnedEncryptionDevices(w http.ResponseWriter, r *http.Request, u user) {
+	type ownedDevice struct {
+		DeviceID string `json:"deviceId"`
+		State    string `json:"state"`
+	}
+	result := []ownedDevice{}
+	err := s.encryptionDeviceTransaction(r, u.ID, func(tx *sql.Tx, d encryptionDevice) error {
+		rows, err := tx.QueryContext(r.Context(), `SELECT id,state FROM encryption_devices
+			WHERE user_id=? AND epoch=? AND expires>unixepoch()
+			AND (state='active' OR (state='pending' AND enrollment_until>unixepoch())) AND (?='active' OR id=?)
+			ORDER BY id`, u.ID, d.Epoch, d.State, d.ID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var item ownedDevice
+			if err := rows.Scan(&item.DeviceID, &item.State); err != nil {
+				return err
+			}
+			result = append(result, item)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		encryptionError(w, "list-owned-encryption-devices", err)
 		return
 	}
 	reply(w, http.StatusOK, result)

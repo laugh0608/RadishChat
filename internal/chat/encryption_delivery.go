@@ -233,6 +233,33 @@ type encryptionHistoryPage struct {
 	More     bool                `json:"more"`
 }
 
+func (s *Server) getEncryptedMessage(w http.ResponseWriter, r *http.Request, u user) {
+	var result encryptionMessage
+	var ciphertext string
+	err := s.encryptionDeviceTransaction(r, u.ID, func(tx *sql.Tx, d encryptionDevice) error {
+		if err := requireEncryptionRoomPair(r, tx, u.ID, d); err != nil {
+			return err
+		}
+		if r.URL.Query().Get("epoch") != d.Epoch {
+			return errEncryptionEpoch
+		}
+		err := tx.QueryRowContext(r.Context(), `SELECT m.id,a.matrix_id,m.sender,m.sent_at,m.ciphertext FROM encryption_messages m
+			JOIN encryption_devices sender ON sender.id=m.sender JOIN encryption_accounts a ON a.user_id=sender.user_id
+			WHERE m.id=? AND m.room_id=? AND m.epoch=?`, r.PathValue("message"), r.PathValue("room"), d.Epoch).
+			Scan(&result.ID, &result.Sender, &result.Device, &result.SentAt, &ciphertext)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errMissing
+		}
+		return err
+	})
+	if err != nil {
+		encryptionError(w, "get-encrypted-message", err)
+		return
+	}
+	result.Ciphertext = json.RawMessage(ciphertext)
+	reply(w, http.StatusOK, result)
+}
+
 func (s *Server) listEncryptedMessages(w http.ResponseWriter, r *http.Request, u user) {
 	var page encryptionHistoryPage
 	err := s.encryptionDeviceTransaction(r, u.ID, func(tx *sql.Tx, d encryptionDevice) error {

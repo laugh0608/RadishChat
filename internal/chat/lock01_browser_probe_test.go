@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -162,6 +163,80 @@ func TestLOCK01BrowserConfirmedChat(t *testing.T) {
 	checkDBInt(t, restored, "SELECT count(*) FROM encryption_envelopes", 0)
 	checkDBInt(t, restored, "SELECT count(*) FROM encryption_device_pairs", 1)
 	checkDBInt(t, restored, "SELECT count(*) FROM encryption_one_time_keys WHERE device_id IN (SELECT id FROM encryption_devices WHERE state='revoked')", 0)
+}
+
+func TestLOCK01BrowserProductionWeb(t *testing.T) {
+	webDir, cli := os.Getenv("LOCK01_WEB_DIR"), os.Getenv("LOCK01_PLAYWRIGHT_CLI")
+	if webDir == "" || cli == "" {
+		t.Fatal("run testdata/lock-01-delivery/run-browser-probe.sh to build the product Web")
+	}
+	host := httptest.NewUnstartedServer(nil)
+	cfg := Config{PublicURL: "https://" + host.Listener.Addr().String(), Database: filepath.Join(t.TempDir(), "chat.sqlite"),
+		WebDir: webDir, Registration: RegistrationOpen, EncryptionDeviceKeys: true, EncryptionWeb: true}
+	s, err := New(cfg)
+	if err != nil {
+		host.Close()
+		t.Fatal(err)
+	}
+	host.Config.Handler = s
+	host.StartTLS()
+	t.Cleanup(func() { host.Close(); s.Close() })
+	t.Cleanup(func() {
+		if !t.Failed() {
+			return
+		}
+		var events string
+		_ = s.db.QueryRow(`SELECT coalesce(group_concat(kind||'='||n), '') FROM (
+			SELECT replace(type,'m.key.verification.','') AS kind,count(*) AS n FROM encryption_verification_events GROUP BY type)`).Scan(&events)
+		var cancelled, confirms, pairs int
+		_ = s.db.QueryRow(`SELECT (SELECT count(*) FROM encryption_verifications WHERE cancelled=1),
+			(SELECT coalesce(sum(initiator_confirmed+receiver_confirmed),0) FROM encryption_verifications),
+			(SELECT count(*) FROM encryption_device_pairs)`).Scan(&cancelled, &confirms, &pairs)
+		t.Logf("SAS fixture events %s, cancellations %d, confirmations %d, pairs %d", events, cancelled, confirms, pairs)
+	})
+	fixtureSPKI := sha256.Sum256(host.Certificate().RawSubjectPublicKeyInfo)
+	runLockBrowserScenario(t, cli, host.URL, "browser-product.js", "LOCK01_PRODUCT_WEB_PASSED",
+		base64.StdEncoding.EncodeToString(fixtureSPKI[:]))
+	checkDBInt(t, s.db, "SELECT count(*) FROM encryption_messages", 3)
+	checkDBInt(t, s.db, "SELECT count(*) FROM encryption_messages WHERE instr(ciphertext,'LOCK01_WEB_')>0", 0)
+	checkDBInt(t, s.db, "SELECT count(*) FROM encryption_backup_keys WHERE instr(session_data,'LOCK01_WEB_')>0", 0)
+	checkDBInt(t, s.db, "SELECT count(*) FROM messages WHERE instr(body,'LOCK01_WEB_')>0", 0)
+	checkDBInt(t, s.db, "SELECT count(*) FROM encryption_device_pairs", 1)
+	var roomID string
+	if err := s.db.QueryRow("SELECT id FROM encryption_rooms").Scan(&roomID); err != nil {
+		t.Fatal(err)
+	}
+	client := browser(t)
+	client.Transport = host.Client().Transport
+	var alice user
+	call(t, client, host.URL, "POST", "/login", credentials{Username: "alice", Password: encryptionTestPassword}, 200, &alice)
+	call(t, client, host.URL, "GET", "/rooms/"+url.PathEscape(roomID)+"/messages", nil, 404)
+	bot := createTestBot(t, client, host.URL, "Synthetic Guard")
+	token := rotateTestBot(t, client, host.URL, bot.ID)
+	req, err := http.NewRequest(http.MethodGet, host.URL+"/api/v1/bot/rooms/"+url.PathEscape(roomID)+"/installation", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	response, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNotFound {
+		t.Fatalf("Bot could address an encrypted room: %d", response.StatusCode)
+	}
+	exportPath := filepath.Join(t.TempDir(), "export.json")
+	if err := ExportAccountData(t.Context(), cfg.Database, alice.ID, alice.Username, exportPath); err != nil {
+		t.Fatal(err)
+	}
+	exported, err := os.ReadFile(exportPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(exported, []byte("LOCK01_WEB_")) || bytes.Contains(exported, []byte(roomID)) {
+		t.Fatal("maintenance export included encrypted private message data")
+	}
 }
 
 func installChatBrowserPage(s *Server, entryPath string) {

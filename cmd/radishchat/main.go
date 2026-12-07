@@ -52,6 +52,7 @@ func run() error {
 		InviteCode:           os.Getenv("RADISHCHAT_INVITE_CODE"),
 		TrustedProxyIP:       os.Getenv("RADISHCHAT_TRUSTED_PROXY_IP"),
 		EncryptionDeviceKeys: os.Getenv("RADISHCHAT_LOCK01_DEVICE_KEYS") == "on",
+		EncryptionWeb:        os.Getenv("RADISHCHAT_LOCK01_WEB") == "on",
 	})
 	if err != nil {
 		return err

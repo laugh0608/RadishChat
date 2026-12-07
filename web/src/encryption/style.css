@@ -1,0 +1,26 @@
+.encrypted-page{max-width:1160px;margin:auto;padding:clamp(16px,4vw,44px);line-height:1.55}
+.encrypted-header,.encrypted-account{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.encrypted-header{margin-bottom:16px}
+.encrypted-header h1{font-size:clamp(1.55rem,3vw,2.3rem)}
+.encrypted-boundary{background:var(--pale);border:1px solid var(--rule);border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:.9rem}
+.encrypted-layout{display:grid;grid-template-columns:minmax(230px,305px) minmax(0,1fr);gap:16px;align-items:start}
+.encrypted-content{display:grid;gap:16px;min-width:0}
+.encrypted-section{min-width:0;background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:16px}
+.encrypted-section h2{font-size:1.08rem;overflow-wrap:anywhere}
+.encrypted-section h3{font-size:1rem;margin:0}
+.encrypted-section .primary,.encrypted-section .secondary{justify-self:start}
+.encrypted-section select{font:inherit;min-width:0;width:100%;background:#fffefb;color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:8px}
+.encrypted-room-list:empty,.encrypted-messages:empty{display:none}
+.encrypted-room-list [aria-current=true]{background:var(--pale);border-color:var(--rule)}
+.device-details{display:grid;border-block:1px solid var(--rule);padding-block:8px}
+.device-details summary{font-weight:650;cursor:pointer}
+.device-details p,.device-entry{margin-block:8px;overflow-wrap:anywhere}
+.device-entry{display:grid;gap:5px;border-top:1px solid var(--rule)}
+.encrypted-comparison{background:var(--pale);border-radius:9px;padding:12px}
+.sas-code{font-size:1.45rem;font-weight:700;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.encrypted-messages{display:grid;gap:10px;list-style:none;padding:0;margin:0;max-height:48vh;overflow:auto}
+.encrypted-messages li{background:#f5f2e9;border:1px solid var(--rule);border-radius:9px;padding:8px 12px;overflow-wrap:anywhere}
+.encrypted-messages .encrypted-own{background:var(--pale)}
+.encrypted-messages p{white-space:pre-wrap}
+.encrypted-section textarea{resize:vertical}
+@media(max-width:720px){.encrypted-layout{grid-template-columns:minmax(0,1fr)}}

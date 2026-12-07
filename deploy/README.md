@@ -17,6 +17,16 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$candidate_im
 - 只在确认应用实际收到的 TCP 对端 IP 是直接反向代理、且代理只传递一个可信客户端地址时，设置 `RADISHCHAT_TRUSTED_PROXY_IP`。宿主机反代经过 Docker 端口转发时，对端可能是 Docker 网关。未设置时，速率限制按应用看到的对端 IP 计数，该代理后的客户端可能共享限额。
 - 镜像以 UID `10001` 运行，健康检查访问容器内 `/healthz`。新命名卷的 `/data` 为 `0700`，SQLite 文件为 `0600`。已有卷升级时保留原权限，部署者应检查卷的属主和模式。Docker 管理员可访问命名卷和容器环境变量，应限制 Docker 管理权限。收集诊断资料时保护环境文件、Cookie、邀请码和 SQLite 数据。
 
+<a id="lock-01-web-preview"></a>
+
+## 加密私聊 Web 候选
+
+在独立 HTTPS 验收实例的环境文件中同时设置 `RADISHCHAT_LOCK01_DEVICE_KEYS=on` 和 `RADISHCHAT_LOCK01_WEB=on`，再重建应用容器。当前候选面向本地账号。已登录用户从会话页进入「加密私聊 · 候选」。`/encrypted` 单独下发允许 WebAssembly 编译的 CSP。脚本、WASM 与许可文件由同源 Go 服务提供，带内容哈希的资源可长期缓存，入口 HTML 每次重验。
+
+用受控成员实际使用的浏览器验证两台设备登记、独立渠道核对三组数字、加密收发和断线重试。记录同一版本的冷加载与再次加载结果。通过反代验证 `application/wasm`、压缩、缓存和 CSP。用合成消息核对普通历史、通知、日志、Bot 和维护入口的可见范围。验收通过前，`/api/v1/info` 的正式能力通告保持关闭。[Web 放行合同](../docs/planning/lock-01-implementation-contract.md#web-delivery)
+
+撤回候选时将两个开关都设回 `off`，用同一镜像重建应用容器并核对普通聊天、`/encrypted` 与加密 API 的响应。数据库可随同一镜像保留。需要回退数据库版本时，按下文的升级前备份流程在新卷恢复。[SQLite 备份与恢复](#sqlite-backup-restore)
+
 <a id="local-account-disable"></a>
 
 ## 本地账号停用与恢复

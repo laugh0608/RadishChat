@@ -3,19 +3,23 @@ export type Room = {id: number; kind: 'direct' | 'group'; name: string; peerUser
 type BotAuthor = {kind: 'bot'; id: string; displayName: string};
 export type Message = {id: number; author: Account | BotAuthor; markdown: string; sentAt: number};
 export type Page = {messages: Message[]; more: boolean};
-export type Info = {registration: boolean; registrationInviteRequired?: boolean; radishLogin: boolean};
+export type Info = {registration: boolean; registrationInviteRequired?: boolean; radishLogin: boolean; encryptedChatPreview?: boolean};
 
 export class RequestError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
 
 export async function api<T>(path: string, method = 'GET', data?: unknown, signal?: AbortSignal, membershipId?: string): Promise<T> {
+  return apiJSON(path, method, data === undefined ? undefined : JSON.stringify(data), signal, membershipId);
+}
+
+export async function apiJSON<T>(path: string, method: string, body?: string, signal?: AbortSignal, membershipId?: string): Promise<T> {
   const headers = new Headers();
-  if (data !== undefined) headers.set('Content-Type', 'application/json');
+  if (body !== undefined) headers.set('Content-Type', 'application/json');
   if (membershipId) headers.set('X-RadishChat-Membership', membershipId);
   const result = await fetch(`/api/v1${path}`, {
     method, signal, headers, cache: 'no-store', credentials: 'same-origin',
-    body: data === undefined ? undefined : JSON.stringify(data),
+    body,
   });
   if (!result.ok) {
     const body = await result.json().catch(() => ({}));
