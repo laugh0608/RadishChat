@@ -22,7 +22,7 @@
 | Signal 协议与官方 libsignal | 官方库提供移动端与 Node 原生扩展等绑定，项目明确表示第三方使用不受支持，库采用 AGPL-3.0。进一步考虑前需确认浏览器路径、维护投入和分发许可。[官方 libsignal](https://github.com/signalapp/libsignal) |
 | MLS 与 OpenMLS | MLS 标准覆盖成员加入、移除与密钥更新，OpenMLS 上游采用 MIT 并提供 WASM 构建路径。应用仍需设计身份认证和消息投递服务，也需验证 Web 的状态持久化、设备确认和历史恢复。保留为后续对照候选。[MLS 协议](https://www.rfc-editor.org/rfc/rfc9420.html) · [MLS 架构](https://www.rfc-editor.org/rfc/rfc9750.html) · [OpenMLS](https://github.com/openmls/openmls) |
 
-浏览器探针已验证 Matrix WASM 在隔离配置中的密钥持久化。选型评审建议优先验证 Matrix WASM 与现有 Go/SQLite 的集成。已复核 SDK 可在确认前准备密文，以及当前 Web CSP 对 WASM 编译的限制。下一步在隔离环境验收实际授权下的原子投递、撤销交错、浏览器重载和 Web 资源交付。[浏览器探针记录](../records/2026-12-01-lock-01-web-crypto-probe.md) · [协议选型评审](../records/2026-12-01-lock-01-protocol-review.md#integration-gate)
+浏览器探针已验证 Matrix WASM 在隔离配置中的密钥持久化。选型评审复核了 SDK 确认前准备密文的行为，以及当前 Web CSP 对 WASM 编译的限制。本机 Go/SQLite 探针已结合实际会话与成员授权跑通原子投递、撤销、回滚和原样重试。下一步验收浏览器重载、离线补拉和 Web 资源交付。[浏览器探针记录](../records/2026-12-01-lock-01-web-crypto-probe.md) · [协议选型评审](../records/2026-12-01-lock-01-protocol-review.md#integration-gate) · [投递集成记录](../records/2026-12-07-lock-01-delivery-integration.md)
 
 ## 候选设备信任与恢复约束
 

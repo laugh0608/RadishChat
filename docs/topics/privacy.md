@@ -10,7 +10,7 @@
 
 ## LOCK-01 协议选型与加密私聊
 
-- 阶段与状态：P3。阶段性选型评审完成，Matrix WASM 优先进入集成验证。已有 SDK、撤销、SQLite 写事务和恢复探针证据，待在 Go/SQLite 授权路径验证真实密文与密钥信封的原子投递。[首片草案](../planning/lock-01-first-slice.md) · [协议选型评审](../records/2026-12-01-lock-01-protocol-review.md) · [设备遗失与恢复实测](../records/2026-12-01-lock-01-device-recovery-probe.md)
+- 阶段与状态：P3，进行中。Matrix WASM 已在隔离 Go/SQLite 实例验证实际密文与密钥信封的原子投递、撤销、回滚与重试。下一步验证浏览器待发请求、离线补拉和 WASM 交付。[首片草案](../planning/lock-01-first-slice.md) · [投递集成记录](../records/2026-12-07-lock-01-delivery-integration.md) · [设备遗失与恢复实测](../records/2026-12-01-lock-01-device-recovery-probe.md)
 - 范围：比较成熟方案的客户端支持、许可、设备确认、轮换和恢复。明确会话类型、内容与元数据可见面。
 - 依赖与基础：P0 先提供下列设计输入，供首批合同评审。P3 评估 Matrix 等候选的适用性，与 [AUTH-04](identity.md#auth-04) 约定设备信任，并用隔离试验验证。
 - 验收：两设备在明确身份信任下收发。验证服务端、未受信任设备及已撤销设备各自可见的内容，覆盖撤销后的新消息和密钥。换机和恢复按合同验证。Web 发布另须核对客户端代码的交付信任。[下一轮隔离验收](../planning/lock-01-first-slice.md#下一轮隔离验收)
