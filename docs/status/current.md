@@ -1,6 +1,6 @@
 # 当前状态
 
-规划更新日期 2026-12-07。[投递验证与架构复核](../records/2026-12-07-lock-01-delivery-integration.md) · [浏览器集成验证](../records/2026-12-07-lock-01-browser-integration.md) · [首片实施合同](../planning/lock-01-implementation-contract.md)
+规划更新日期 2026-12-07。[投递验证与架构复核](../records/2026-12-07-lock-01-delivery-integration.md) · [浏览器集成验证](../records/2026-12-07-lock-01-browser-integration.md) · [设备登记与领钥验收](../records/2026-12-07-lock-01-device-keys.md)
 
 **P2 候选 `fd6232d` 已通过本机联合验收。** 同一 Linux ARM64 镜像完成 HTTPS 双实例验证，覆盖独立 Bot 接入与撤权、账号恢复、举报停用、受控导出、到期清理、快照恢复及固定样本迁移至 SQLite v11。[P2 候选联合验收](../records/2026-11-17-p2-local-joint-acceptance.md)
 
@@ -10,9 +10,11 @@
 
 P3 的 LOCK-01 已在隔离 Go/SQLite 与 Chrome 中验证原子投递、撤销、回滚、重载后原样重试和离线游标补拉。浏览器恢复原确认后，SDK 可能再次给出原信封。探针丢弃旧的出站加密会话，换钥后继续发送。实际 Go 页面已验证 WASM 的限定 CSP、同源资源和加载失败回退。[投递集成记录](../records/2026-12-07-lock-01-delivery-integration.md) · [浏览器集成验证](../records/2026-12-07-lock-01-browser-integration.md)
 
+设备登记与一次性密钥领取已通过 Go HTTPS 本机验收。SQLite v12 加入独立设备凭据、设备公钥、配对和领钥库存。用 Matrix WASM 的真实上传与领钥请求复验并发消费、丢失响应和撤销，配对在本轮由夹具提供。[验收记录](../records/2026-12-07-lock-01-device-keys.md) · [试验 API](../api/v1.md#encryption-device-keys)
+
 ## 接下来的事项
 
-1. 按 LOCK-01 首片实施合同评审稿，下一批从设备登记与一次性密钥领取着手。先核对实际 SDK 请求，再用现有 Go 会话和 SQLite 迁移验证独立设备凭据、设备配对授权及并发领钥，复验 v11 升级与普通聊天。后续依次验收加密投递、设备与实例恢复、Web 放行。[首批实施与验收](../planning/lock-01-implementation-contract.md#implementation-order)
+1. 推进 LOCK-01 第二批，接入独立加密私聊、定向 SAS 和双方设备确认，用真实确认替代夹具配对。随后接入加密收发，复验撤销交错、重载重试、同设备双标签页和离线游标。[实施顺序与验收](../planning/lock-01-implementation-contract.md#implementation-order)
 2. 受邀成员、目标实例与维护者就绪后安排 P2 内测。开放前核对实际 HTTPS、邀请码、维护权限和备份恢复。在目标实例补做成员所用浏览器与辅助技术复验，然后观察小群完成实际沟通后的回访、断线续聊表现。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [阶段出口](../planning/project-plan.md#里程碑与阶段出口)
 3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
 

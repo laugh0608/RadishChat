@@ -23,6 +23,7 @@ type Config struct {
 	OIDCIssuer, OIDCClientID, OIDCSecret, OIDCClientAuth string
 	Registration                                         RegistrationMode
 	InviteCode, TrustedProxyIP                           string
+	EncryptionDeviceKeys                                 bool
 }
 
 type Server struct {
@@ -60,6 +61,9 @@ func New(cfg Config) (*Server, error) {
 	u, ok := originURL(cfg.PublicURL)
 	if !ok || cfg.PublicURL != u.Scheme+"://"+u.Host {
 		return nil, errors.New("RADISHCHAT_PUBLIC_URL 必须为 HTTPS 源地址，本机回环地址可用 HTTP")
+	}
+	if cfg.EncryptionDeviceKeys && u.Scheme != "https" {
+		return nil, errors.New("加密设备与密钥接口需要 HTTPS 源地址")
 	}
 	var inviteHash []byte
 	switch cfg.Registration {
@@ -152,6 +156,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/rooms/{room}/messages", s.withUser(s.listMessages))
 	s.mux.HandleFunc("POST /api/v1/rooms/{room}/messages", s.withUser(s.sendMessage))
 	s.mux.HandleFunc("POST /api/v1/rooms/{room}/messages/{message}/reports", s.withUser(s.submitMessageReport))
+	if s.cfg.EncryptionDeviceKeys {
+		s.encryptionDeviceRoutes()
+	}
 	s.mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { fail(w, 404, "接口不存在") })
 
 	if s.cfg.WebDir != "" {

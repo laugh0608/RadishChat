@@ -116,6 +116,11 @@ func prepareDatabaseCopy(ctx context.Context, path string) error {
 				return fmt.Errorf("清除 Bot 安装授权: %w", err)
 			}
 		}
+		if version >= encryptionDeviceSchemaVersion {
+			if err := sanitizeEncryptionCopy(ctx, tx); err != nil {
+				return fmt.Errorf("清除副本的加密设备授权: %w", err)
+			}
+		}
 		var integrity string
 		if err := tx.QueryRowContext(ctx, "PRAGMA integrity_check").Scan(&integrity); err != nil {
 			return err

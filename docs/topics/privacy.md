@@ -10,7 +10,7 @@
 
 ## LOCK-01 协议选型与加密私聊
 
-- 阶段与状态：P3，进行中。隔离 Go/SQLite 与 Chrome 探针已验证密文和信封的原子投递、撤销、回滚、重载后的原样重试和离线补拉。实际 Go 页面已验证候选 CSP 和 WASM 交付。首片实施合同已形成评审稿，设备登记与一次性密钥领取待实施。[首片实施合同](../planning/lock-01-implementation-contract.md) · [投递集成记录](../records/2026-12-07-lock-01-delivery-integration.md) · [浏览器集成验证](../records/2026-12-07-lock-01-browser-integration.md)
+- 阶段与状态：P3，进行中。设备登记与一次性密钥领取已通过 Go HTTPS 本机验收，真实双端 SAS 及加密收发是下一批。隔离 Go/SQLite 与 Chrome 探针已有原子投递、撤销、回滚、重载重试、离线补拉及 WASM 交付证据。[设备登记与领钥验收](../records/2026-12-07-lock-01-device-keys.md) · [首片实施合同](../planning/lock-01-implementation-contract.md) · [浏览器集成验证](../records/2026-12-07-lock-01-browser-integration.md)
 - 范围：比较成熟方案的客户端支持、许可、设备确认、轮换和恢复。明确会话类型、内容与元数据可见面。
 - 依赖与基础：P0 先提供下列设计输入，供首批合同评审。P3 评估 Matrix 等候选的适用性，与 [AUTH-04](identity.md#auth-04) 约定设备信任，并用隔离试验验证。
 - 验收：两设备在明确身份信任下收发。验证服务端、未受信任设备及已撤销设备各自可见的内容，覆盖撤销后的新消息和密钥。换机和恢复按合同验证。Web 发布另须核对客户端代码的交付信任。[下一轮隔离验收](../planning/lock-01-first-slice.md#下一轮隔离验收)

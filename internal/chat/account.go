@@ -113,5 +113,8 @@ func transitionLocalAccount(ctx context.Context, tx *sql.Tx, id int64, status st
 	if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id=?", id); err != nil {
 		return "", fmt.Errorf("撤销账号会话: %w", err)
 	}
+	if err := revokeEncryptionDevices(ctx, tx, id, ""); err != nil {
+		return "", err
+	}
 	return result, nil
 }

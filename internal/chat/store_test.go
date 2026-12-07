@@ -164,7 +164,7 @@ CREATE INDEX message_reports_closed_at ON users(username);
 		t.Fatal(err)
 	}
 	defer db.Close()
-	checkDBInt(t, db, "PRAGMA user_version", 11)
+	checkDBInt(t, db, "PRAGMA user_version", currentSchemaVersion)
 	checkDBInt(t, db, "SELECT count(*) FROM message_reports WHERE id=7 AND created_at=100 AND closed_at=200 AND decision='dismissed'", 1)
 	checkDBInt(t, db, `SELECT count(*) FROM maintenance_audit WHERE id=17 AND occurred_at=200 AND report_id=7
 		AND action='report.close' AND result='dismissed' AND reports_deleted IS NULL AND audit_deleted IS NULL`, 1)

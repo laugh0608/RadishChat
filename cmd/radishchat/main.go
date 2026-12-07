@@ -41,16 +41,17 @@ func run() error {
 		secret = strings.TrimRight(string(data), "\r\n")
 	}
 	s, err := chat.New(chat.Config{
-		PublicURL:      env("RADISHCHAT_PUBLIC_URL", "http://127.0.0.1:8080"),
-		Database:       env("RADISHCHAT_DATABASE", defaultDatabase),
-		WebDir:         env("RADISHCHAT_WEB_DIR", "web/dist"),
-		OIDCIssuer:     os.Getenv("RADISHCHAT_OIDC_ISSUER"),
-		OIDCClientID:   os.Getenv("RADISHCHAT_OIDC_CLIENT_ID"),
-		OIDCClientAuth: os.Getenv("RADISHCHAT_OIDC_CLIENT_AUTH"),
-		OIDCSecret:     secret,
-		Registration:   chat.RegistrationMode(env("RADISHCHAT_REGISTRATION", "off")),
-		InviteCode:     os.Getenv("RADISHCHAT_INVITE_CODE"),
-		TrustedProxyIP: os.Getenv("RADISHCHAT_TRUSTED_PROXY_IP"),
+		PublicURL:            env("RADISHCHAT_PUBLIC_URL", "http://127.0.0.1:8080"),
+		Database:             env("RADISHCHAT_DATABASE", defaultDatabase),
+		WebDir:               env("RADISHCHAT_WEB_DIR", "web/dist"),
+		OIDCIssuer:           os.Getenv("RADISHCHAT_OIDC_ISSUER"),
+		OIDCClientID:         os.Getenv("RADISHCHAT_OIDC_CLIENT_ID"),
+		OIDCClientAuth:       os.Getenv("RADISHCHAT_OIDC_CLIENT_AUTH"),
+		OIDCSecret:           secret,
+		Registration:         chat.RegistrationMode(env("RADISHCHAT_REGISTRATION", "off")),
+		InviteCode:           os.Getenv("RADISHCHAT_INVITE_CODE"),
+		TrustedProxyIP:       os.Getenv("RADISHCHAT_TRUSTED_PROXY_IP"),
+		EncryptionDeviceKeys: os.Getenv("RADISHCHAT_LOCK01_DEVICE_KEYS") == "on",
 	})
 	if err != nil {
 		return err

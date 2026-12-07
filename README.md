@@ -2,7 +2,7 @@
 
 RadishChat 是 Radish 系列独立的在线即时通讯软件，专注日常私聊、小群聊天和 Markdown 消息。每个实例可以自部署并开放本地注册，也可配置 Radish 登录。当前采用 Go 服务端和 React Web，后续计划提供可连接用户指定实例的 Flutter 客户端。
 
-P2 的双实例联合验收覆盖独立 Bot、账号恢复、数据治理与 SQLite v11 迁移。稳定主线 `6fc2d1e` 已回流 `dev`，并完成 WEB-02 本机验收、小群、维护和 Bot 演练。受邀内测等待成员和目标实例。P3 加密私聊已完成本机投递与浏览器验证，首片实施合同进入评审。[当前状态](docs/status/current.md) · [P2 联合验收](docs/records/2026-11-17-p2-local-joint-acceptance.md) · [WEB-02 验收汇总](docs/records/2026-12-01-web-02-acceptance.md) · [运行示例 Bot](examples/pingbot/README.md)
+P2 的双实例联合验收覆盖独立 Bot、账号恢复、数据治理与 SQLite v11 迁移。稳定主线 `6fc2d1e` 已回流 `dev`，并完成 WEB-02 本机验收、小群、维护和 Bot 演练。受邀内测等待成员和目标实例。P3 已完成设备登记及一次性密钥的 Go HTTPS 本机验收，下一批接入真实设备确认和加密收发。[当前状态](docs/status/current.md) · [P2 联合验收](docs/records/2026-11-17-p2-local-joint-acceptance.md) · [WEB-02 验收汇总](docs/records/2026-12-01-web-02-acceptance.md) · [运行示例 Bot](examples/pingbot/README.md)
 
 | 要了解什么 | 从这里开始 |
 | --- | --- |

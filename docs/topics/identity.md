@@ -91,7 +91,7 @@ OPS-02 的停用结案已复用本地账号撤权事务和维护审计。P2 候�
 
 ## AUTH-04 设备与会话管理
 
-- 阶段与状态：P3。Go/SQLite 探针已用预置设备状态验证现有账号会话与加密投递资格的衔接。与 LOCK-01 的评审稿提出独立设备凭据、同账号设备启用和双端 SAS 配对的授权范围，待实施。[设备授权评审稿](../planning/lock-01-implementation-contract.md#device-authorization) · [投递集成记录](../records/2026-12-07-lock-01-delivery-integration.md) · [交互式设备确认探针](../records/2026-12-01-lock-01-interactive-device-verification.md) · [设备遗失与恢复实测](../records/2026-12-01-lock-01-device-recovery-probe.md)
+- 阶段与状态：P3，进行中。独立设备凭据、同账号设备启用、撤销和账号恢复后的旧设备拒绝已在 Go HTTPS 与 SQLite v12 库通过验收。配对授权已由夹具验证，下一批接入真实双端 SAS。[设备登记验收](../records/2026-12-07-lock-01-device-keys.md) · [设备授权合同](../planning/lock-01-implementation-contract.md#device-authorization) · [交互式设备确认探针](../records/2026-12-01-lock-01-interactive-device-verification.md)
 - 范围：管理设备标识、确认、撤销和会话终止。明确本地账号、OIDC 账号和设备授权之间的关系。
 - 依赖与基础：负责描述设备和站点会话管理需求。与 LOCK-01 评审实例内稳定设备标识、会话和设备凭据绑定、撤销后的投递授权，并向 Flutter 提供设备管理契约。[LOCK-01](privacy.md#lock-01) · [首个集成验证](../records/2026-12-01-lock-01-protocol-review.md#integration-gate)
 - 验收：被撤销设备无法继续取得新授权，换机和遗失场景有可说明的体验及验证。
