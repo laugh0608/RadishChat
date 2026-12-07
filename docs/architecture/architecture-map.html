@@ -170,14 +170,15 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "P2 稳定主线 6fc2d1e 已回流 dev。真实内测等待受邀成员和目标实例。P3 首轮本机加密投递验证已通过，接下来验证浏览器重载、补拉和 WASM 交付。",
+    "note": "P2 稳定主线 6fc2d1e 已回流 dev。真实内测等待受邀成员和目标实例。P3 已完成本机投递与浏览器验证，接下来评审正式设备凭据、恢复合同及 Web 交付信任。",
     "upstream": [],
     "sources": [
       ["当前状态", "../status/current.md"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"],
       ["WEB-02 本机验收汇总", "../records/2026-12-01-web-02-acceptance.md"],
       ["P2 受邀小群本机演练", "../records/2026-12-01-p2-small-group-rehearsal.md"],
-      ["LOCK-01 投递集成验证与架构复核", "../records/2026-12-07-lock-01-delivery-integration.md"]
+      ["LOCK-01 投递集成验证与架构复核", "../records/2026-12-07-lock-01-delivery-integration.md"],
+      ["LOCK-01 浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"]
     ],
     "focus": ["lock-01", "beta"]
   },
@@ -1059,7 +1060,7 @@
     "title": "协议选型与加密私聊",
     "stage": "P3",
     "status": "进行中",
-    "note": "已用 Matrix WASM 在隔离 Go/SQLite 实例验证版本检查、密文与信封原子提交、撤销、回滚和重试。浏览器重载、离线补拉和 WASM 交付待验证。",
+    "note": "隔离 Go/SQLite 与 Chrome 已验证原子投递、撤销、回滚、重载后原样重试、换钥和离线补拉，已对照候选 CSP 与 WASM 交付。正式设备凭据、恢复合同及 Web 交付信任待评审。",
     "upstream": ["auth-04", "http", "db", "browser"],
     "sources": [
       ["实施依据 · LOCK-01", "../topics/privacy.md#lock-01"],
@@ -1070,7 +1071,8 @@
       ["交互式设备确认探针", "../records/2026-12-01-lock-01-interactive-device-verification.md"],
       ["设备遗失与恢复实测", "../records/2026-12-01-lock-01-device-recovery-probe.md"],
       ["协议选型评审", "../records/2026-12-01-lock-01-protocol-review.md"],
-      ["投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"]
+      ["投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"],
+      ["浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"]
     ]
   },
   {
@@ -1443,12 +1445,13 @@
     "title": "加密私聊与限时消息",
     "stage": "P3",
     "status": "进行中",
-    "note": "首片阶段性协议评审和 Go/SQLite 投递集成验证已完成。阶段出口还覆盖设备信任、恢复、离线与限时语义。",
+    "note": "首片阶段性协议评审、本机 Go/SQLite 投递和 Chrome 重载补拉已完成。阶段出口还覆盖正式设备信任、恢复与限时语义。",
     "upstream": ["auth-04", "lock-01", "lock-02"],
     "sources": [
       ["RadishChat 项目整体规划", "../planning/project-plan.md"],
       ["LOCK-01 加密私聊首片草案", "../planning/lock-01-first-slice.md"],
-      ["LOCK-01 投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"]
+      ["LOCK-01 投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"],
+      ["LOCK-01 浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"]
     ]
   },
   {

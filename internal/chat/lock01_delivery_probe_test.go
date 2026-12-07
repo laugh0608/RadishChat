@@ -14,6 +14,8 @@ import (
 	"net/url"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -189,6 +191,16 @@ func (p lockDeliveryProbe) send(w http.ResponseWriter, r *http.Request, u user) 
 }
 
 func (p lockDeliveryProbe) pull(w http.ResponseWriter, r *http.Request, u user) {
+	after, limit := int64(0), int64(-1)
+	if r.URL.Query().Has("after") {
+		var err error
+		after, err = strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
+		if err != nil || after < 0 {
+			fail(w, http.StatusBadRequest, "invalid probe cursor")
+			return
+		}
+		limit = 1
+	}
 	type delivery struct {
 		ID         int64           `json:"id"`
 		Ciphertext json.RawMessage `json:"ciphertext"`
@@ -197,7 +209,8 @@ func (p lockDeliveryProbe) pull(w http.ResponseWriter, r *http.Request, u user) 
 	result := []delivery{}
 	if p.withDevice(w, r, u, func(tx *sql.Tx, m lockProbeMembership) error {
 		rows, err := tx.QueryContext(r.Context(), `SELECT d.id, d.ciphertext, e.payload FROM probe_deliveries d
-			JOIN probe_envelopes e ON e.delivery=d.id WHERE d.room=? AND e.target=? ORDER BY d.id`, m.room, m.device)
+			JOIN probe_envelopes e ON e.delivery=d.id WHERE d.room=? AND e.target=? AND d.id>?
+			ORDER BY d.id LIMIT ?`, m.room, m.device, after, limit)
 		if err != nil {
 			return err
 		}
@@ -215,6 +228,59 @@ func (p lockDeliveryProbe) pull(w http.ResponseWriter, r *http.Request, u user) 
 	}) {
 		reply(w, http.StatusOK, result)
 	}
+}
+
+const lockProbeRoute = "/api/v1/lock01-probe/{room}"
+
+func (p lockDeliveryProbe) register(t *testing.T, loseConfirmation bool) {
+	p.mux.HandleFunc("GET "+lockProbeRoute+"/devices", p.withUser(p.directory))
+	p.mux.HandleFunc("POST "+lockProbeRoute+"/send", p.withUser(p.send))
+	p.mux.HandleFunc("GET "+lockProbeRoute+"/pull", p.withUser(p.pull))
+	p.mux.HandleFunc("DELETE "+lockProbeRoute+"/devices/{device}", p.withUser(p.revoke))
+	if loseConfirmation {
+		var drops atomic.Int32
+		p.mux.HandleFunc("POST "+lockProbeRoute+"/drop-confirmation", p.withUser(func(w http.ResponseWriter, r *http.Request, u user) {
+			result := httptest.NewRecorder()
+			p.send(result, r, u)
+			want := http.StatusCreated
+			if drops.Add(1) > 1 {
+				// Chromium can replay the POST after losing the connection before it sees headers.
+				want = http.StatusOK
+			}
+			if result.Code != want {
+				t.Errorf("write before dropping confirmation returned %d, want %d", result.Code, want)
+				w.WriteHeader(result.Code)
+				return
+			}
+			t.Logf("dropping HTTP %d confirmation", result.Code)
+			conn, _, err := http.NewResponseController(w).Hijack()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			conn.Close()
+		}))
+	}
+}
+
+func newLockProbeRoom(t *testing.T, i instance, extraBobDevices ...string) (room, map[string]string) {
+	t.Helper()
+	a, alice := addUser(t, i.host.URL, "alice")
+	b, bob := addUser(t, i.host.URL, "bob")
+	var direct room
+	call(t, a, i.host.URL, "POST", "/rooms/direct", map[string]string{"username": "bob"}, http.StatusOK, &direct)
+	if _, err := i.s.db.Exec(lockProbeSchema); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := i.s.db.Exec(`INSERT INTO probe_versions VALUES (?, 1), (?, 1)`, alice.ID, bob.ID); err != nil {
+		t.Fatal(err)
+	}
+	clients := map[string]*http.Client{"A1": a, "B1": b}
+	for _, id := range extraBobDevices {
+		clients[id] = browser(t)
+		call(t, clients[id], i.host.URL, "POST", "/login", credentials{Username: "bob", Password: "fixture-only-password"}, http.StatusOK)
+	}
+	return direct, seedLockProbeDevices(t, i, clients, alice.ID, bob.ID)
 }
 
 func (p lockDeliveryProbe) revoke(w http.ResponseWriter, r *http.Request, u user) {
@@ -258,44 +324,9 @@ func TestLOCK01DeliveryIntegration(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Logf("SQLite %s", sqliteVersion)
-			a, alice := addUser(t, i.host.URL, "alice")
-			b, bob := addUser(t, i.host.URL, "bob")
-			var direct room
-			call(t, a, i.host.URL, "POST", "/rooms/direct", map[string]string{"username": "bob"}, http.StatusOK, &direct)
-			if _, err := i.s.db.Exec(lockProbeSchema); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := i.s.db.Exec(`INSERT INTO probe_versions VALUES (?, 1), (?, 1)`, alice.ID, bob.ID); err != nil {
-				t.Fatal(err)
-			}
-			clients := map[string]*http.Client{"A1": a, "B1": b, "B2": browser(t), "B3": browser(t)}
-			for _, id := range []string{"B2", "B3"} {
-				call(t, clients[id], i.host.URL, "POST", "/login", credentials{Username: "bob", Password: "fixture-only-password"}, http.StatusOK)
-			}
-			cookies := seedLockProbeDevices(t, i, clients, alice.ID, bob.ID)
+			direct, cookies := newLockProbeRoom(t, i, "B2", "B3")
 			probe := lockDeliveryProbe{i.s}
-			const route = "/api/v1/lock01-probe/{room}"
-			i.s.mux.HandleFunc("GET "+route+"/devices", i.s.withUser(probe.directory))
-			i.s.mux.HandleFunc("POST "+route+"/send", i.s.withUser(probe.send))
-			i.s.mux.HandleFunc("GET "+route+"/pull", i.s.withUser(probe.pull))
-			i.s.mux.HandleFunc("DELETE "+route+"/devices/{device}", i.s.withUser(probe.revoke))
-			if scenario.name == "lost_confirmation" {
-				i.s.mux.HandleFunc("POST "+route+"/drop-confirmation", i.s.withUser(func(w http.ResponseWriter, r *http.Request, u user) {
-					result := httptest.NewRecorder()
-					probe.send(result, r, u)
-					if result.Code != http.StatusCreated {
-						t.Errorf("write before dropping confirmation returned %d", result.Code)
-						w.WriteHeader(result.Code)
-						return
-					}
-					conn, _, err := http.NewResponseController(w).Hijack()
-					if err != nil {
-						t.Error(err)
-						return
-					}
-					conn.Close()
-				}))
-			}
+			probe.register(t, scenario.name == "lost_confirmation")
 			if scenario.name == "partial_write_rollback" {
 				if _, err := i.s.db.Exec(`CREATE TRIGGER probe_fail_second_envelope BEFORE INSERT ON probe_envelopes
 					WHEN NEW.target='B2' AND EXISTS (SELECT 1 FROM probe_envelopes WHERE delivery=NEW.delivery AND target='B1')

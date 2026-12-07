@@ -22,7 +22,7 @@
 | Signal 协议与官方 libsignal | 官方库提供移动端与 Node 原生扩展等绑定，项目明确表示第三方使用不受支持，库采用 AGPL-3.0。进一步考虑前需确认浏览器路径、维护投入和分发许可。[官方 libsignal](https://github.com/signalapp/libsignal) |
 | MLS 与 OpenMLS | MLS 标准覆盖成员加入、移除与密钥更新，OpenMLS 上游采用 MIT 并提供 WASM 构建路径。应用仍需设计身份认证和消息投递服务，也需验证 Web 的状态持久化、设备确认和历史恢复。保留为后续对照候选。[MLS 协议](https://www.rfc-editor.org/rfc/rfc9420.html) · [MLS 架构](https://www.rfc-editor.org/rfc/rfc9750.html) · [OpenMLS](https://github.com/openmls/openmls) |
 
-浏览器探针已验证 Matrix WASM 在隔离配置中的密钥持久化。选型评审复核了 SDK 确认前准备密文的行为，以及当前 Web CSP 对 WASM 编译的限制。本机 Go/SQLite 探针已结合实际会话与成员授权跑通原子投递、撤销、回滚和原样重试。下一步验收浏览器重载、离线补拉和 Web 资源交付。[浏览器探针记录](../records/2026-12-01-lock-01-web-crypto-probe.md) · [协议选型评审](../records/2026-12-01-lock-01-protocol-review.md#integration-gate) · [投递集成记录](../records/2026-12-07-lock-01-delivery-integration.md)
+Matrix WASM 已在隔离 Go/SQLite 与 Chrome 中跑通实际会话与成员授权、原子投递、重载后重试和离线补拉。候选 CSP 可加载同源 WASM。正式实施前仍须确定设备凭据、备份恢复及同源 Web 的交付信任，并核对目标浏览器和代理。[协议选型评审](../records/2026-12-01-lock-01-protocol-review.md#integration-gate) · [投递集成记录](../records/2026-12-07-lock-01-delivery-integration.md) · [浏览器集成验证](../records/2026-12-07-lock-01-browser-integration.md)
 
 ## 候选设备信任与恢复约束
 
@@ -48,7 +48,7 @@ Matrix SAS 隔离探针已验证，指定设备的双方确认可以建立信任
 
 准备好的版本、密文和信封作为同一份发送请求保存。传输结果不明时先原样重试。服务端明确拒绝过期请求后，刷新设备清单并处理待确认设备。按所选协议换钥并重新生成密文和信封后使用新的请求标识，无法安全重建时取消发送。写入竞争需要重试时，在有界的请求时间内使用新事务，重做授权与清单检查。[SQLite 隔离规则](https://www.sqlite.org/isolation.html) · [SQLite 事务规则](https://www.sqlite.org/lang_transaction.html)
 
-该边界已用仓库锁定的 SQLite 驱动和合成夹具验证。生产集成仍需评审设备凭据、密钥查询与变更同步，以及候选协议能否支撑补拉与换钥的客户端行为。[现有会话事务](../../internal/chat/auth.go) · [现有消息确认](../../internal/chat/rooms.go)
+浏览器重载后，收到同一请求的提交确认并通知 SDK，仍可能取回同一份待发密钥信封。探针先确认原样请求的回执，再使旧出站 Megolm 会话失效，让下一条消息换钥。正式实现需保证恢复期间的发送串行化，并评审多标签页和重启顺序。首片建议把 `m.room_key.withheld` 留在本地用于信任提示，跨端传送需单独确认用途与授权。[浏览器集成验证](../records/2026-12-07-lock-01-browser-integration.md) · [现有会话事务](../../internal/chat/auth.go)
 
 <a id="device-recovery"></a>
 

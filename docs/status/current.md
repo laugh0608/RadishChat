@@ -1,6 +1,6 @@
 # 当前状态
 
-规划更新日期 2026-12-07。[当日验证与架构复核](../records/2026-12-07-lock-01-delivery-integration.md)
+规划更新日期 2026-12-07。[投递验证与架构复核](../records/2026-12-07-lock-01-delivery-integration.md) · [浏览器集成验证](../records/2026-12-07-lock-01-browser-integration.md)
 
 **P2 候选 `fd6232d` 已通过本机联合验收。** 同一 Linux ARM64 镜像完成 HTTPS 双实例验证，覆盖独立 Bot 接入与撤权、账号恢复、举报停用、受控导出、到期清理、快照恢复及固定样本迁移至 SQLite v11。[P2 候选联合验收](../records/2026-11-17-p2-local-joint-acceptance.md)
 
@@ -8,11 +8,11 @@
 
 同一候选上的独立 `pingbot` 已验证群主安装、跨账号审批、窄屏命令、轮换后续读及撤权。已发送的 Bot 回复在撤权后仍随群历史保留。[独立 Bot 复验](../records/2026-12-01-p2-small-group-rehearsal.md#bot-rehearsal)
 
-P3 的 LOCK-01 已完成首轮本机投递集成。Matrix Rust Crypto WASM 生成的实际密文和定向信封通过现有 Go 会话与成员授权，在同一 SQLite 写事务处理。正常投递、发送与撤销的两种顺序、部分写入回滚和确认丢失重试均已实测。设备确认和密钥目录使用隔离夹具，浏览器路径待验证。[投递集成记录](../records/2026-12-07-lock-01-delivery-integration.md) · [协议选型评审](../records/2026-12-01-lock-01-protocol-review.md)
+P3 的 LOCK-01 已在隔离 Go/SQLite 与 Chrome 中验证原子投递、撤销、回滚、重载后原样重试和离线游标补拉。浏览器恢复原确认后，SDK 可能再次给出原信封。探针丢弃旧的出站加密会话，换钥后继续发送。实际 Go 页面已验证 WASM 的限定 CSP、同源资源和加载失败回退。[投递集成记录](../records/2026-12-07-lock-01-delivery-integration.md) · [浏览器集成验证](../records/2026-12-07-lock-01-browser-integration.md)
 
 ## 接下来的事项
 
-1. 继续做 LOCK-01 浏览器验证。用独立浏览器配置验证待发请求重载后原样重试、离线设备补拉并解密，以及客户端导入后推进游标。再用实际 Go 页面和 Web 构建核对同源 WASM、CSP、加载耗时与失败路径，评审是否处理 SDK 的 `m.room_key.withheld` 事件。[投递集成记录](../records/2026-12-07-lock-01-delivery-integration.md) · [集成验收条件](../records/2026-12-01-lock-01-protocol-review.md#integration-gate)
+1. 评审 LOCK-01 首片的正式实施合同。与 AUTH-04 定义设备凭据、清单版本和一次性密钥领取，并明确实例快照恢复后的设备撤权、密钥备份版本、待投递队列和增量游标。将恢复后换钥、候选 CSP 与同源 Web 交付信任纳入方案，再确定目标浏览器及代理上的验收条件。[浏览器集成验证](../records/2026-12-07-lock-01-browser-integration.md) · [实施条件](../records/2026-12-01-lock-01-protocol-review.md#integration-gate)
 2. 受邀成员、目标实例与维护者就绪后安排 P2 内测。开放前核对实际 HTTPS、邀请码、维护权限和备份恢复。在目标实例补做成员所用浏览器与辅助技术复验，然后观察小群完成实际沟通后的回访、断线续聊表现。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [阶段出口](../planning/project-plan.md#里程碑与阶段出口)
 3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
 
