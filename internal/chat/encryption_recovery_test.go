@@ -123,7 +123,7 @@ func TestEncryptionSnapshotQuarantinesOldAccountAndConsumedKey(t *testing.T) {
 }
 
 func TestRestoreLegacyEncryptionSnapshotsUpgradesAndIsolates(t *testing.T) {
-	for _, version := range []int{12, 13} {
+	for _, version := range []int{12, 13, 14} {
 		t.Run(fmt.Sprintf("v%d", version), func(t *testing.T) {
 			dir := t.TempDir()
 			source := filepath.Join(dir, "legacy.sqlite")
@@ -134,12 +134,28 @@ func TestRestoreLegacyEncryptionSnapshotsUpgradesAndIsolates(t *testing.T) {
 			defer db.Close()
 			schema := schemaV1 + migrateV1ToV2 + migrateV2ToV3 + migrateV3ToV4 + migrateV4ToV5 + migrateV5ToV6 +
 				migrateV6ToV7 + migrateV7ToV8 + migrateV8ToV9 + migrateV9ToV10 + migrateV10ToV11 + migrateV11ToV12
-			if version == 13 {
+			if version >= 13 {
 				schema += migrateV12ToV13
+			}
+			if version == 14 {
+				schema += migrateV13ToV14
 			}
 			if _, err := db.Exec(schema + `INSERT INTO users(id,username,display_name) VALUES (1,'alice','Alice');
 				INSERT INTO encryption_accounts(user_id,matrix_id) VALUES (1,'@alice:fixture.invalid');`); err != nil {
 				t.Fatal(err)
+			}
+			if version == 14 {
+				if _, err := db.Exec(`INSERT INTO users(id,username,display_name) VALUES (2,'bob','Bob');
+					INSERT INTO encryption_accounts(user_id,matrix_id) VALUES (2,'@bob:fixture.invalid');
+					INSERT INTO encryption_devices(id,user_id,epoch,state,enrollment_until,expires)
+					SELECT 'fixture-device',1,epoch,'revoked',0,0 FROM encryption_instance;
+					INSERT INTO encryption_rooms VALUES ('fixture-room',1,2);
+					INSERT INTO encryption_messages(id,room_id,epoch,sender,request_id,fingerprint,
+						sender_version,peer_version,session_id,sent_at,ciphertext)
+					SELECT '$fixture','fixture-room',epoch,'fixture-device','fixture-v14-request',X'012345',
+						1,1,'fixture-session',42,'legacy-ciphertext' FROM encryption_instance;`); err != nil {
+					t.Fatal(err)
+				}
 			}
 			target := filepath.Join(dir, "restored.sqlite")
 			if err := CopyDatabase(t.Context(), source, target); err != nil {
@@ -154,6 +170,10 @@ func TestRestoreLegacyEncryptionSnapshotsUpgradesAndIsolates(t *testing.T) {
 			checkDBInt(t, restored, "PRAGMA user_version", currentSchemaVersion)
 			checkDBInt(t, restored, "SELECT count(*) FROM encryption_recovery_accounts WHERE user_id=1 AND approved_at IS NULL", 1)
 			checkDBInt(t, restored, "SELECT count(*) FROM encryption_accounts WHERE matrix_id='@alice:fixture.invalid'", 1)
+			if version == 14 {
+				checkDBInt(t, restored, `SELECT count(*) FROM encryption_messages WHERE id='$fixture'
+					AND fingerprint=X'012345' AND sent_at=42 AND ciphertext='legacy-ciphertext' AND expires_at IS NULL`, 1)
+			}
 		})
 	}
 }

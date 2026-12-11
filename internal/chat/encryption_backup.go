@@ -244,13 +244,16 @@ func upsertEncryptionBackupSession(ctx context.Context, tx *sql.Tx, version, roo
 	}
 	// Prefer verification, then earlier history, then fewer forwarding hops.
 	result, err := tx.ExecContext(ctx, `INSERT INTO encryption_backup_keys
-		(version,room_id,session_id,first_message_index,forwarded_count,is_verified,session_data) VALUES(?,?,?,?,?,?,?)
+		(version,room_id,session_id,first_message_index,forwarded_count,is_verified,session_data)
+		SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS (
+			SELECT 1 FROM encryption_messages WHERE room_id=? AND session_id=? AND expires_at IS NOT NULL
+		)
 		ON CONFLICT(version,room_id,session_id) DO UPDATE SET
 		  first_message_index=excluded.first_message_index,forwarded_count=excluded.forwarded_count,
 		  is_verified=excluded.is_verified,session_data=excluded.session_data
 		WHERE (-excluded.is_verified,excluded.first_message_index,excluded.forwarded_count) <
 		  (-encryption_backup_keys.is_verified,encryption_backup_keys.first_message_index,encryption_backup_keys.forwarded_count)`,
-		version, room, session, key.FirstIndex, key.Forwarded, key.Verified, string(data))
+		version, room, session, key.FirstIndex, key.Forwarded, key.Verified, string(data), room, session)
 	if err != nil {
 		return false, err
 	}
@@ -328,8 +331,11 @@ func (s *Server) readEncryptionBackup(w http.ResponseWriter, r *http.Request, u 
 		if _, ok := matrixBytes(after, 32); after != "" && !ok {
 			return errEncryptionKey
 		}
-		rows, err := tx.QueryContext(ctx, `SELECT session_id,first_message_index,forwarded_count,is_verified,session_data
-			FROM encryption_backup_keys WHERE version=? AND room_id=? AND session_id>? ORDER BY session_id LIMIT ?`,
+		rows, err := tx.QueryContext(ctx, `SELECT k.session_id,k.first_message_index,k.forwarded_count,k.is_verified,k.session_data
+			FROM encryption_backup_keys k WHERE k.version=? AND k.room_id=? AND k.session_id>?
+			AND NOT EXISTS (SELECT 1 FROM encryption_messages m
+				WHERE m.room_id=k.room_id AND m.session_id=k.session_id AND m.expires_at IS NOT NULL)
+			ORDER BY k.session_id LIMIT ?`,
 			version, room, after, encryptionBackupPageSize+1)
 		if err != nil {
 			return err

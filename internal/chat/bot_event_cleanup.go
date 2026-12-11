@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func startBotEventCleanup(db *sql.DB) func() {
+func startRetentionCleanup(db *sql.DB) func() {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
@@ -22,6 +22,9 @@ func startBotEventCleanup(db *sql.DB) func() {
 			case now := <-ticker.C:
 				if err := pruneExpiredBotEvents(ctx, db, now); err != nil && ctx.Err() == nil {
 					slog.Error("清理 Bot 事件失败", "type", fmt.Sprintf("%T", err))
+				}
+				if err := pruneExpiredEncryptionMessages(ctx, db, now.UnixMilli()); err != nil && ctx.Err() == nil {
+					slog.Error("清理到期加密消息失败", "type", fmt.Sprintf("%T", err))
 				}
 			}
 		}

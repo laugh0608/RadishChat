@@ -131,6 +131,11 @@ func prepareDatabaseCopy(ctx context.Context, path string, backup bool) error {
 			}
 			version = encryptionRecoverySchemaVersion
 		}
+		if !backup && version == encryptionRecoverySchemaVersion {
+			if _, err := tx.ExecContext(ctx, migrateV14ToV15); err != nil {
+				return fmt.Errorf("升级副本的加密消息到期结构: %w", err)
+			}
+		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions; DELETE FROM oidc_flows"); err != nil {
 			return err
 		}

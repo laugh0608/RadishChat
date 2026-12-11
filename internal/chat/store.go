@@ -19,7 +19,8 @@ const (
 	encryptionDeviceSchemaVersion   = 12
 	encryptionChatSchemaVersion     = 13
 	encryptionRecoverySchemaVersion = 14
-	currentSchemaVersion            = encryptionRecoverySchemaVersion
+	encryptionExpirySchemaVersion   = 15
+	currentSchemaVersion            = encryptionExpirySchemaVersion
 )
 
 const schemaV1 = `
@@ -349,6 +350,11 @@ func openDB(path string) (*sql.DB, error) {
 		case 13:
 			if _, err := tx.ExecContext(ctx, migrateV13ToV14); err != nil {
 				return fmt.Errorf("SQLite 从 v13 迁移到 v14 失败: %w", err)
+			}
+			fallthrough
+		case 14:
+			if _, err := tx.ExecContext(ctx, migrateV14ToV15); err != nil {
+				return fmt.Errorf("SQLite 从 v14 迁移到 v15 失败: %w", err)
 			}
 			return nil
 		case currentSchemaVersion:

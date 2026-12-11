@@ -18,17 +18,19 @@ const (
 )
 
 var (
-	errEncryptionDevice       = errors.New("device-ineligible")
-	errEncryptionPair         = errors.New("device-pair-required")
-	errEncryptionPassword     = errors.New("password-required")
-	errEncryptionEpoch        = errors.New("encryption-epoch-changed")
-	errEncryptionVersion      = errors.New("device-list-changed")
-	errEncryptionKey          = errors.New("invalid-device-key")
-	errEncryptionKeyReuse     = errors.New("device-key-conflict")
-	errEncryptionCapacity     = errors.New("device-key-capacity")
-	errEncryptionEnrollment   = errors.New("device-already-enrolled")
-	errEncryptionVerification = errors.New("verification-incomplete-or-stale")
-	errEncryptionSession      = errors.New("encryption-session-changed")
+	errEncryptionDevice         = errors.New("device-ineligible")
+	errEncryptionPair           = errors.New("device-pair-required")
+	errEncryptionPassword       = errors.New("password-required")
+	errEncryptionEpoch          = errors.New("encryption-epoch-changed")
+	errEncryptionVersion        = errors.New("device-list-changed")
+	errEncryptionKey            = errors.New("invalid-device-key")
+	errEncryptionKeyReuse       = errors.New("device-key-conflict")
+	errEncryptionCapacity       = errors.New("device-key-capacity")
+	errEncryptionEnrollment     = errors.New("device-already-enrolled")
+	errEncryptionVerification   = errors.New("verification-incomplete-or-stale")
+	errEncryptionSession        = errors.New("encryption-session-changed")
+	errEncryptionTimedDisabled  = errors.New("timed-messages-disabled")
+	errEncryptionMessageExpired = errors.New("encryption-message-expired")
 )
 
 type encryptionDevice struct {
@@ -75,7 +77,9 @@ func (s *Server) encryptionDeviceRoutes() {
 func encryptionError(w http.ResponseWriter, operation string, err error) {
 	status := http.StatusForbidden
 	switch err {
-	case errEncryptionDevice, errEncryptionPair, errEncryptionRecovery:
+	case errEncryptionDevice, errEncryptionPair, errEncryptionRecovery, errEncryptionTimedDisabled:
+	case errEncryptionMessageExpired:
+		status = http.StatusGone
 	case errEncryptionBackup:
 		status = http.StatusNotFound
 	case errEncryptionPassword:

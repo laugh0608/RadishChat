@@ -26,22 +26,24 @@ type Config struct {
 	Registration                                         RegistrationMode
 	InviteCode, TrustedProxyIP                           string
 	EncryptionDeviceKeys, EncryptionWeb                  bool
+	EncryptionTimedMessages                              bool
 }
 
 type Server struct {
-	db                  *sql.DB
-	mux                 *http.ServeMux
-	cfg                 Config
-	oidc                *oidcLogin
-	secure              bool
-	proxyIP             netip.Addr
-	inviteHash          []byte
-	events              subscribers
-	gate                chan struct{}
-	stopBotEventCleanup func()
-	rateMu              sync.Mutex
-	attempts            map[string]rateEntry
-	nextSweep           time.Time
+	db                   *sql.DB
+	mux                  *http.ServeMux
+	cfg                  Config
+	oidc                 *oidcLogin
+	secure               bool
+	proxyIP              netip.Addr
+	inviteHash           []byte
+	events               subscribers
+	gate                 chan struct{}
+	encryptionNow        func() time.Time
+	stopRetentionCleanup func()
+	rateMu               sync.Mutex
+	attempts             map[string]rateEntry
+	nextSweep            time.Time
 }
 
 func originURL(s string) (*url.URL, bool) {
@@ -69,6 +71,9 @@ func New(cfg Config) (*Server, error) {
 	}
 	if cfg.EncryptionWeb && (!cfg.EncryptionDeviceKeys || cfg.WebDir == "") {
 		return nil, errors.New("加密 Web 候选需要启用加密设备接口并配置 Web 构建目录")
+	}
+	if cfg.EncryptionTimedMessages && !cfg.EncryptionDeviceKeys {
+		return nil, errors.New("限时消息试验需要启用加密设备接口")
 	}
 	var inviteHash []byte
 	switch cfg.Registration {
@@ -102,14 +107,14 @@ func New(cfg Config) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{db: db, mux: http.NewServeMux(), cfg: cfg, oidc: o, secure: u.Scheme == "https", proxyIP: proxyIP,
-		inviteHash: inviteHash, gate: make(chan struct{}, 4), attempts: make(map[string]rateEntry)}
+		inviteHash: inviteHash, gate: make(chan struct{}, 4), attempts: make(map[string]rateEntry), encryptionNow: time.Now}
 	s.routes()
-	s.stopBotEventCleanup = startBotEventCleanup(db)
+	s.stopRetentionCleanup = startRetentionCleanup(db)
 	return s, nil
 }
 
 func (s *Server) Close() error {
-	s.stopBotEventCleanup()
+	s.stopRetentionCleanup()
 	return s.db.Close()
 }
 

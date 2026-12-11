@@ -25,6 +25,8 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$candidate_im
 
 设备开关负责加密 API，Web 开关额外启用 `/encrypted` 并设置 `encryptedChatPreview`。Web 开关要求同时启用设备接口，并提供生产 Web 目录。正式能力位 `endToEndEncryption` 当前为 `false`。[候选 API](../docs/api/v1.md#encryption-device-keys)
 
+`RADISHCHAT_LOCK02_TIMED_MESSAGES` 默认关闭。当前仅在独立 HTTPS 后端验收实例上开启 `on`，并同时开启设备接口。限时发送及到期批次消费需支持相应契约的客户端，生产 Web 接续验收按首片合同安排。关闭开关后，已提交的限时消息仍按原期限失效。[限时消息首片合同](../docs/planning/lock-02-first-slice.md)
+
 用受控成员实际使用的浏览器验证两台设备登记、独立渠道核对三组数字、加密收发和断线重试。记录同一版本的冷加载与再次加载结果。通过反代验证 `application/wasm`、压缩、缓存和 CSP。用合成消息核对普通历史、通知、日志、Bot 和维护入口的可见范围。验收通过前，`/api/v1/info` 的正式能力通告保持关闭。[Web 放行合同](../docs/planning/lock-01-implementation-contract.md#web-delivery)
 
 撤回候选时将两个开关都设回 `off`，用同一镜像重建应用容器并核对普通聊天、`/encrypted` 与加密 API 的响应。数据库可随同一镜像保留。需要回退数据库版本时，按下文的升级前备份流程在新卷恢复。[SQLite 备份与恢复](#sqlite-backup-restore)
@@ -140,9 +142,9 @@ radishchat ops data prune
 
 ## SQLite 备份、恢复与升级回退
 
-`radishchat backup <备份文件>` 从 `RADISHCHAT_DATABASE` 生成保留原库版本的备份文件，服务拒绝直接从备份启动。`radishchat restore <备份文件>` 向该变量指定的新路径恢复。当前候选支持 v1 至 v14，检查 SQLite 完整性和外键，拒绝覆盖数据库及其辅助文件。副本使用 `0600`，清除登录会话、未完成的 OIDC 流程、恢复码、Bot 凭据及授权。账号状态、普通聊天、Bot 作者、举报和维护审计按快照保留。[本机维护审计](#maintenance-audit) · [账号恢复设计](../docs/topics/identity.md#auth-03-local-design)
+`radishchat backup <备份文件>` 从 `RADISHCHAT_DATABASE` 生成保留原库版本的备份文件，服务拒绝直接从备份启动。`radishchat restore <备份文件>` 向该变量指定的新路径恢复。当前开发版本支持 v1 至 v15，检查 SQLite 完整性和外键，拒绝覆盖数据库及其辅助文件。副本使用 `0600`，清除登录会话、未完成的 OIDC 流程、恢复码、Bot 凭据及授权。账号状态、普通聊天、Bot 作者、举报和维护审计按快照保留。[本机维护审计](#maintenance-audit) · [账号恢复设计](../docs/topics/identity.md#auth-03-local-design)
 
-备份含 v12 起的加密结构时，`restore` 将恢复库升级至 v14，生成新加密代次，清除旧设备凭据、配对、一次性公钥、SAS 事件、待投递信封和游标。已提交密文保留原代次，快照中的账号及密钥备份版本进入隔离。v1 至 v11 的恢复副本保留原版本。正常重启沿用活动库的有效账号、设备和 Bot 授权、加密代次、待投递信封和游标。[加密实例恢复合同](../docs/planning/lock-01-implementation-contract.md#snapshot-and-key-backup)
+备份含 v12 起的加密结构时，`restore` 将恢复库升级至 v15，生成新加密代次，清除旧设备凭据、配对、一次性公钥、SAS 事件、待投递信封和游标。已提交密文保留原代次和到期标记，快照中的账号及密钥备份版本进入隔离。限时消息处于显式历史恢复范围之外。v1 至 v11 的恢复副本保留原版本。正常重启沿用活动库的有效账号、设备和 Bot 授权、加密代次、待投递信封、游标和原到期时间。[加密实例恢复合同](../docs/planning/lock-01-implementation-contract.md#snapshot-and-key-backup) · [限时消息首片合同](../docs/planning/lock-02-first-slice.md)
 
 在源实例的安装目录停止应用，将数据卷以只读方式交给带维护命令的候选镜像。备份仍含账号、密码散列、成员和消息正文。单独保存备份记录和原版本镜像标识，限制备份目录和副本的访问权限。将示例中的镜像标签替换为当前使用的候选产物。
 

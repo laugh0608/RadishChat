@@ -1,6 +1,6 @@
 # 当前状态
 
-规划更新日期 2026-12-11。[LOCK-02 首片合同草案](../planning/lock-02-first-slice.md) · [12 月 7 日提交与架构复核](../records/2026-12-07-development-review.md)
+规划更新日期 2026-12-11。[LOCK-02 首片合同](../planning/lock-02-first-slice.md) · [12 月 7 日提交与架构复核](../records/2026-12-07-development-review.md)
 
 **P2 候选 `fd6232d` 已通过本机联合验收。** 同一 Linux ARM64 镜像完成 HTTPS 双实例验证，覆盖独立 Bot 接入与撤权、账号恢复、举报停用、受控导出、到期清理、快照恢复及固定样本迁移至 SQLite v11。[P2 候选联合验收](../records/2026-11-17-p2-local-joint-acceptance.md)
 
@@ -18,7 +18,7 @@ LOCK-01 第三批已通过本机验收。SQLite v14 记录保管于服务器的�
 
 ## 接下来的事项
 
-1. 定稿 LOCK-02 限时消息首片合同。独占加密会话、到期批次和混合备份已通过隔离探针。评审固定时长、历史恢复和元数据留存后，首批实施 Go 和 SQLite 的首次提交计时、原回执和到期读取，再接续 Web 与快照验收。[首片合同草案](../planning/lock-02-first-slice.md) · [隔离探针结果](../records/2026-12-11-lock-02-expiry-probe.md) · [本机验收表](../planning/lock-02-first-slice.md#acceptance)
+1. 接续 LOCK-02 生产 Web。Go 和 SQLite v15 已接入发送后 24 小时到期、原回执重试、历史和信封过滤及备份隔离。Web 下一批实现显式限时发送、会话轮换、到期界面与空批次确认，再完成本机 HTTPS 和快照恢复联合验收。[首片合同](../planning/lock-02-first-slice.md) · [后端验证](../records/2026-12-11-lock-02-backend.md) · [本机验收表](../planning/lock-02-first-slice.md#acceptance)
 2. 实际邀请成员或对外部署时，按届时的 HTTPS 入口、浏览器及辅助技术安排 P2 内测和 LOCK-01 放行复核。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [外部部署复核](../../deploy/README.md#lock-01-target-acceptance)
 3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
 

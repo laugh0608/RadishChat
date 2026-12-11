@@ -170,7 +170,7 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 加密私聊首片通过单台 Mac 的 HTTPS 验收，限时消息隔离探针已通过，首片草案待评审。",
+    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 加密私聊首片通过单台 Mac 的 HTTPS 验收，限时消息首片已实现试验后端，接续生产 Web。",
     "upstream": [],
     "sources": [
       ["当前状态", "../status/current.md"],
@@ -247,7 +247,7 @@
     "title": "SQLite · 实例数据库",
     "stage": "P1–P3",
     "status": "已完成",
-    "note": "SQLite 保存账号、成员资格、消息、Bot 及治理数据。当前开发版本迁移到 v14，增加加密备份版本、加密会话键与恢复放行记录。",
+    "note": "SQLite 保存账号、成员资格、消息、Bot 及治理数据。当前开发版本迁移到 v15，增加限时消息到期字段和清理索引。",
     "upstream": [],
     "sources": [
       ["store.go", "../../internal/chat/store.go"],
@@ -255,6 +255,7 @@
       ["v12 迁移与设备登记验收", "../records/2026-12-07-lock-01-device-keys.md"],
       ["v13 加密私聊验收", "../records/2026-12-07-lock-01-confirmed-chat.md"],
       ["v14 设备与实例恢复验收", "../records/2026-12-07-lock-01-recovery.md"],
+      ["v15 限时消息后端验证", "../records/2026-12-11-lock-02-backend.md"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
     ]
   },
@@ -874,7 +875,7 @@
     "title": "备份恢复与重新登录",
     "stage": "P1",
     "status": "已完成",
-    "note": "备份标记随快照保留，恢复至新路径后旧登录会话失效。v14 恢复加密结构时生成新代次并隔离账号和密钥备份。",
+    "note": "备份标记随快照保留。恢复加密结构至 v15 时生成新代次，隔离账号和密钥备份，保留限时消息的到期标记。",
     "upstream": ["ops-01-02", "auth-01-01", "ops-01-03"],
     "sources": [
       ["实施依据 · OPS-01-04", "../topics/deployment.md#ops-01-04"],
@@ -1081,7 +1082,7 @@
     "title": "端到端加密与消失消息",
     "stage": "P1、P3 / 后续",
     "status": "进行中",
-    "note": "普通聊天已交代服务端及备份的正文可见范围。加密私聊首片已在本机验收，限时消息首片草案待评审，加密群待启动。",
+    "note": "普通聊天已交代服务端及备份的正文可见范围。加密私聊首片已在本机验收，限时消息试验后端已接入，加密群待启动。",
     "upstream": [],
     "sources": [
       ["端到端加密与消失消息", "../topics/privacy.md"]
@@ -1119,12 +1120,13 @@
     "title": "限时消息与阅后消失",
     "stage": "P3",
     "status": "进行中",
-    "note": "会话密钥隔离、到期批次和混合备份已通过本机隔离探针。首片合同草案待评审，定稿后从首次提交计时、回执和到期读取开始实施。",
+    "note": "Go 与 SQLite v15 已实现 24 小时计时、回执、到期过滤与备份边界。默认关闭试验发送，接续生产 Web 与快照联合验收。",
     "upstream": ["msg-02", "lock-01", "ops-01"],
     "sources": [
       ["实施依据 · LOCK-02", "../topics/privacy.md#lock-02"],
-      ["首片合同草案", "../planning/lock-02-first-slice.md"],
+      ["首片合同", "../planning/lock-02-first-slice.md"],
       ["隔离探针结果", "../records/2026-12-11-lock-02-expiry-probe.md"],
+      ["Go 与 SQLite v15 后端验证", "../records/2026-12-11-lock-02-backend.md"],
       ["本机验收表", "../planning/lock-02-first-slice.md#acceptance"]
     ]
   },
@@ -1486,13 +1488,13 @@
     "title": "加密私聊与限时消息",
     "stage": "P3",
     "status": "进行中",
-    "note": "加密私聊与恢复首片已在单台 Mac 验收。限时消息的隔离探针已通过，首片合同待定稿。",
+    "note": "加密私聊与恢复首片已在单台 Mac 验收。限时消息试验后端通过本机 API 验证，接续生产 Web 与限时快照联合验收。",
     "upstream": ["auth-04", "lock-01", "lock-02"],
     "sources": [
       ["RadishChat 项目整体规划", "../planning/project-plan.md"],
       ["LOCK-01 加密私聊首片草案", "../planning/lock-01-first-slice.md"],
-      ["LOCK-02 限时消息首片草案", "../planning/lock-02-first-slice.md"],
-      ["LOCK-02 到期边界隔离探针", "../records/2026-12-11-lock-02-expiry-probe.md"],
+      ["LOCK-02 限时消息首片合同", "../planning/lock-02-first-slice.md"],
+      ["LOCK-02 后端验证", "../records/2026-12-11-lock-02-backend.md"],
       ["LOCK-01 投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"],
       ["LOCK-01 浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"],
       ["LOCK-01 设备与实例恢复", "../records/2026-12-07-lock-01-recovery.md"],
