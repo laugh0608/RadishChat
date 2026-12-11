@@ -170,12 +170,12 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 两个首片已复核本机出口及放行边界。加密群已完成收件人与三账号隔离探针，下一步形成首片实施合同。",
+    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 加密私聊和限时消息首片已完成本机验收。加密群完成隔离探针，下一步评审收件人、回执和换钥策略。",
     "upstream": [],
     "sources": [
-      ["当前状态", "../status/current.md"],
+      ["当前状态与接续事项", "../status/current.md#next-actions"],
       ["12 月 7 日提交与架构复核", "../records/2026-12-07-development-review.md"],
-      ["12 月 11 日提交复核与 P3 本机出口", "../records/2026-12-11-development-review.md"],
+      ["12 月 11 日收尾复核与 P3 本机出口", "../records/2026-12-11-development-review.md"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"],
       ["WEB-02 本机验收汇总", "../records/2026-12-01-web-02-acceptance.md"],
       ["P2 受邀小群本机演练", "../records/2026-12-01-p2-small-group-rehearsal.md"],
@@ -193,9 +193,9 @@
     "id": "runtime",
     "parent": "radishchat",
     "title": "运行架构",
-    "stage": "P1–P2",
+    "stage": "P1–P3",
     "status": "进行中",
-    "note": "一个实例运行一个 Go 服务，提供同源 React Web、REST 与 SSE，使用独立的 SQLite 数据库。Bot 进程从实例外拉取事件，部署者在本机执行维护命令。",
+    "note": "一个实例运行一个 Go 服务，提供同源 React Web、REST 与 SSE，使用独立的 SQLite 数据库。服务后台处理活动库留存，Bot 进程从实例外拉取事件，部署者在本机执行维护命令。",
     "upstream": [],
     "sources": [
       ["RadishChat 项目整体规划", "../planning/project-plan.md"],
@@ -232,9 +232,9 @@
     "id": "host",
     "parent": "runtime",
     "title": "实例与存储",
-    "stage": "P1–P2",
+    "stage": "P1–P3",
     "status": "已完成",
-    "note": "Go 单进程打开实例数据库并注册路由。候选镜像内的进程同时提供 Web 产物与版本化接口。",
+    "note": "Go 单进程打开实例数据库、注册路由并启动后台留存任务。候选镜像内的进程同时提供 Web 产物与版本化接口。",
     "upstream": [],
     "sources": [
       ["main.go", "../../cmd/radishchat/main.go"],
@@ -266,7 +266,7 @@
     "title": "Go · REST API v1",
     "stage": "P1–P3",
     "status": "已完成",
-    "note": "REST API 校验真人 Cookie、Bot Bearer 和写入 Origin。显式启动加密候选后，实时收发另验设备凭据、双方配对和代次。实例信息独立通告 Web 候选，正式加密能力仍为 false。",
+    "note": "REST API 校验真人 Cookie、Bot Bearer 和写入 Origin。加密收发另验设备凭据、双方配对和代次。实例信息分别通告加密 Web 与限时 Web 候选，正式加密能力仍为 false。",
     "upstream": ["db"],
     "sources": [
       ["server.go", "../../internal/chat/server.go"],
@@ -292,14 +292,16 @@
   {
     "id": "retention",
     "parent": "host",
-    "title": "Bot 事件清理",
-    "stage": "P2",
+    "title": "Bot 事件与限时密文清理",
+    "stage": "P2–P3",
     "status": "已完成",
-    "note": "服务启动时开启清理任务，每分钟清理到期命令事件并更新安装的可用游标边界。进程关闭时停止。",
+    "note": "Go 服务每分钟清理 Bot 到期事件并推进安装游标，也分批清空到期密文并删除信封。实时接口在到期点即时过滤。任务随进程停止。",
     "upstream": ["db"],
     "sources": [
-      ["bot_event_cleanup.go", "../../internal/chat/bot_event_cleanup.go"],
-      ["BOT-02-01 命令事件入队与拉取本机验收", "../records/2026-11-15-bot-command-delivery.md"]
+      ["后台留存任务", "../../internal/chat/bot_event_cleanup.go"],
+      ["加密消息到期清理", "../../internal/chat/encryption_expiry.go"],
+      ["BOT-02-01 命令事件入队与拉取本机验收", "../records/2026-11-15-bot-command-delivery.md"],
+      ["LOCK-02 后端验证", "../records/2026-12-11-lock-02-backend.md"]
     ]
   },
   {
@@ -875,15 +877,16 @@
     "id": "ops-01-04",
     "parent": "ops-01",
     "title": "备份恢复与重新登录",
-    "stage": "P1",
+    "stage": "P1–P3",
     "status": "已完成",
-    "note": "备份标记随快照保留。恢复加密结构至 v15 时生成新代次，隔离账号和密钥备份，保留限时消息的到期标记。",
+    "note": "备份保留原库版本和副本标记。恢复加密结构至 v15 时生成新代次，隔离账号和密钥备份，保留到期标记并限制显式恢复范围。",
     "upstream": ["ops-01-02", "auth-01-01", "ops-01-03"],
     "sources": [
       ["实施依据 · OPS-01-04", "../topics/deployment.md#ops-01-04"],
       ["P1 实例切换与 SQLite 恢复验收", "../records/2026-11-15-instance-switch-and-restore.md"],
       ["稳定主线 SQLite v11 恢复演练", "../records/2026-12-01-p2-small-group-rehearsal.md"],
       ["v14 设备与实例恢复验收", "../records/2026-12-07-lock-01-recovery.md"],
+      ["v15 限时消息快照验收", "../records/2026-12-11-lock-02-web.md"],
       ["backup.go", "../../internal/chat/backup.go"]
     ]
   },
@@ -1084,7 +1087,7 @@
     "title": "端到端加密与消失消息",
     "stage": "P1、P3 / 后续",
     "status": "进行中",
-    "note": "普通聊天已交代服务端及备份的正文可见范围。加密私聊和限时消息首片已在本机验收，加密群待评审。",
+    "note": "普通聊天已交代服务端及备份的正文可见范围。加密私聊和限时消息首片已在本机验收。加密群已完成隔离探针，下一步起草实施合同。",
     "upstream": [],
     "sources": [
       ["端到端加密与消失消息", "../topics/privacy.md"]
@@ -1123,7 +1126,7 @@
     "stage": "P3",
     "status": "已完成",
     "note": "首片已完成生产 Web、回环 HTTPS 和 SQLite v15 快照联合验收。新建限时消息默认关闭，目标环境放行另行复核。",
-    "upstream": ["msg-02", "lock-01", "ops-01"],
+    "upstream": ["msg-02", "lock-01", "retention", "ops-01-04"],
     "sources": [
       ["实施依据 · LOCK-02", "../topics/privacy.md#lock-02"],
       ["首片合同", "../planning/lock-02-first-slice.md"],

@@ -1,6 +1,6 @@
 # 当前状态
 
-规划更新日期 2026-12-11。[P3 本机出口复核](../records/2026-12-11-development-review.md) · [LOCK-03 首片评审草案](../planning/lock-03-first-slice.md)
+规划更新日期 2026-12-11。[当日开发复核与 P3 本机出口](../records/2026-12-11-development-review.md) · [LOCK-03 首片评审草案](../planning/lock-03-first-slice.md)
 
 **P2 候选 `fd6232d` 已通过本机联合验收。** 同一 Linux ARM64 镜像完成 HTTPS 双实例验证，覆盖独立 Bot 接入与撤权、账号恢复、举报停用、受控导出、到期清理、快照恢复及固定样本迁移至 SQLite v11。[P2 候选联合验收](../records/2026-11-17-p2-local-joint-acceptance.md)
 
@@ -20,9 +20,11 @@ LOCK-02 首片已完成生产 Web、回环 HTTPS 与 SQLite v15 快照联合验�
 
 LOCK-03 已完成锁定 SDK 的收件人试验和三账号回环 Chrome 探针。SDK 同批生成了群外受信任设备的信封。夹具筛选到准入设备，混合请求整批未确认，换钥后可继续收发。成员变更、换机、重试与旧快照隔离已在夹具验证，产品实现待开始。[隔离探针记录](../records/2026-12-11-lock-03-group-probe.md)
 
+<a id="next-actions"></a>
+
 ## 接下来的事项
 
-1. 根据 LOCK-03 探针形成首片实施合同。先确定混合密钥请求的确认规则、重启后的待发恢复和换钥成本，再拆分群 SAS、正式设备撤权、群备份排除与产品验收。[首片评审草案](../planning/lock-03-first-slice.md) · [隔离探针记录](../records/2026-12-11-lock-03-group-probe.md)
+1. 起草并评审 LOCK-03 三人群首片实施合同。明确群准入设备清单与 SDK 信任各自的作用，约定信封筛选、服务端原子提交、SDK 确认和重载后原样重试的顺序。比较逐条换钥与按清单版本换钥的信封数、队列压力及会话复用条件，决定首片策略。合同评审后再拆分群内 SAS、正式设备撤权、快照隔离与群密钥备份排除，逐项列出产品验收条件。[首片评审草案](../planning/lock-03-first-slice.md) · [隔离探针记录](../records/2026-12-11-lock-03-group-probe.md)
 2. 实际邀请成员或对外部署时，按届时的 HTTPS 入口、浏览器及辅助技术安排 P2 内测和 LOCK-01/02 放行复核。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [外部部署复核](../../deploy/README.md#lock-01-target-acceptance)
 3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
 
