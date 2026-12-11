@@ -134,7 +134,7 @@
   <main class="page">
     <div class="intro">
       <div><h1>架构与进度图</h1><p>展开树枝查看模块归属，选择节点追踪上下游、实现与验收依据。</p></div>
-      <div class="date">最近复核 · <time datetime="2026-12-07">2026-12-07</time></div>
+      <div class="date">最近复核 · <time datetime="2026-12-11">2026-12-11</time></div>
     </div>
     <div class="tools">
       <input type="search" id="search" aria-label="搜索节点" placeholder="搜索模块、编号、阶段或源码">
@@ -170,7 +170,7 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 加密私聊首片通过单台 Mac 的 HTTPS 验收，下一项是限时消息首片设计。",
+    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 加密私聊首片通过单台 Mac 的 HTTPS 验收，限时消息首片草案待评审。",
     "upstream": [],
     "sources": [
       ["当前状态", "../status/current.md"],
@@ -1081,7 +1081,7 @@
     "title": "端到端加密与消失消息",
     "stage": "P1、P3 / 后续",
     "status": "进行中",
-    "note": "普通聊天已交代服务端及备份的正文可见范围。加密私聊、限时消息与加密群按各自合同规划。",
+    "note": "普通聊天已交代服务端及备份的正文可见范围。加密私聊首片已在本机验收，限时消息首片草案待评审，加密群待启动。",
     "upstream": [],
     "sources": [
       ["端到端加密与消失消息", "../topics/privacy.md"]
@@ -1118,12 +1118,13 @@
     "parent": "privacy",
     "title": "限时消息与阅后消失",
     "stage": "P3",
-    "status": "待开始",
-    "note": "下一项起草限时消息合同。待评审建议从独立加密私聊的首次成功提交起算，覆盖重试、离线跨过到期点和旧快照恢复。",
-    "upstream": ["msg-02", "lock-01"],
+    "status": "进行中",
+    "note": "首片合同草案待评审，实现待开始。建议从独立加密私聊首次成功提交起算，评审后验证会话密钥隔离、到期补拉和备份恢复。",
+    "upstream": ["msg-02", "lock-01", "ops-01"],
     "sources": [
       ["实施依据 · LOCK-02", "../topics/privacy.md#lock-02"],
-      ["接下来的事项", "../status/current.md#接下来的事项"]
+      ["首片合同草案", "../planning/lock-02-first-slice.md"],
+      ["本机验收表", "../planning/lock-02-first-slice.md#acceptance"]
     ]
   },
   {
@@ -1484,11 +1485,12 @@
     "title": "加密私聊与限时消息",
     "stage": "P3",
     "status": "进行中",
-    "note": "加密私聊与恢复首片已在单台 Mac 验收。当前继续定义限时消息首片。",
+    "note": "加密私聊与恢复首片已在单台 Mac 验收。限时消息首片草案待评审，后续用隔离探针验证密钥与到期行为。",
     "upstream": ["auth-04", "lock-01", "lock-02"],
     "sources": [
       ["RadishChat 项目整体规划", "../planning/project-plan.md"],
       ["LOCK-01 加密私聊首片草案", "../planning/lock-01-first-slice.md"],
+      ["LOCK-02 限时消息首片草案", "../planning/lock-02-first-slice.md"],
       ["LOCK-01 投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"],
       ["LOCK-01 浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"],
       ["LOCK-01 设备与实例恢复", "../records/2026-12-07-lock-01-recovery.md"],

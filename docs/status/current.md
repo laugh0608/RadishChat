@@ -1,6 +1,6 @@
 # 当前状态
 
-规划更新日期 2026-12-07。[当日提交与架构复核](../records/2026-12-07-development-review.md)
+规划更新日期 2026-12-11。[LOCK-02 首片合同草案](../planning/lock-02-first-slice.md) · [12 月 7 日提交与架构复核](../records/2026-12-07-development-review.md)
 
 **P2 候选 `fd6232d` 已通过本机联合验收。** 同一 Linux ARM64 镜像完成 HTTPS 双实例验证，覆盖独立 Bot 接入与撤权、账号恢复、举报停用、受控导出、到期清理、快照恢复及固定样本迁移至 SQLite v11。[P2 候选联合验收](../records/2026-11-17-p2-local-joint-acceptance.md)
 
@@ -18,7 +18,7 @@ LOCK-01 第三批已通过本机验收。SQLite v14 记录保管于服务器的�
 
 ## 接下来的事项
 
-1. 起草 LOCK-02 限时消息首片合同。建议先在独立加密私聊试验「发送后起算」，由服务端首次成功提交确定到期时间，原请求重试沿用原回执和到期时间。评审到期后服务端历史、待投递信封及已打开界面的行为，单独说明已取得的设备副本、共享会话密钥和旧快照的可读边界。用单台 Mac 的临时 CA 和两个隔离浏览器设计验收，覆盖确认丢失后重试、接收方离线跨过到期点和快照恢复。[限时消息专题](../topics/privacy.md#lock-02)
+1. 评审 LOCK-02 限时消息首片草案。草案选择独立加密私聊「发送后起算」，由服务端首次成功提交确定到期时间。确认固定时长、历史恢复和元数据留存边界后，先用隔离探针验证每条限时消息独占加密会话、批次到期交错和混合密钥备份，再按验收表实施。[首片合同草案](../planning/lock-02-first-slice.md) · [本机验收表](../planning/lock-02-first-slice.md#acceptance)
 2. 实际邀请成员或对外部署时，按届时的 HTTPS 入口、浏览器及辅助技术安排 P2 内测和 LOCK-01 放行复核。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [外部部署复核](../../deploy/README.md#lock-01-target-acceptance)
 3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
 
