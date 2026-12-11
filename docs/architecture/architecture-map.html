@@ -170,7 +170,7 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 两个首片已复核本机出口及放行边界。加密群首片已形成评审草案，下一步验证精确的密钥收件人和成员边界。",
+    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 两个首片已复核本机出口及放行边界。加密群已完成收件人与三账号隔离探针，下一步形成首片实施合同。",
     "upstream": [],
     "sources": [
       ["当前状态", "../status/current.md"],
@@ -1139,12 +1139,13 @@
     "title": "加密群与高级恢复",
     "stage": "后续",
     "status": "进行中",
-    "note": "独立三人加密群已形成评审草案。产品实现待开始，先验证群准入设备、撤销换钥、历史下界和快照隔离。",
+    "note": "三账号回环探针已验证准入设备、换钥、历史下界和快照隔离。SDK 同批生成群外受信任设备的信封，夹具筛选后不确认整批。实施合同待形成，产品实现待开始。",
     "upstream": ["lock-01", "lock-02", "msg-01", "msg-02", "auth-04", "ops-01"],
     "sources": [
       ["实施依据 · LOCK-03", "../topics/privacy.md#lock-03"],
       ["最小加密群聊评审草案", "../planning/lock-03-first-slice.md"],
-      ["隔离探针与通过判据", "../planning/lock-03-first-slice.md#probe"]
+      ["隔离探针与通过判据", "../planning/lock-03-first-slice.md#probe"],
+      ["SDK 与三账号回环验证", "../records/2026-12-11-lock-03-group-probe.md"]
     ]
   },
   {

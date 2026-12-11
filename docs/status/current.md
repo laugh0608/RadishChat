@@ -18,9 +18,11 @@ LOCK-01 第三批已通过本机验收。SQLite v14 记录保管于服务器的�
 
 LOCK-02 首片已完成生产 Web、回环 HTTPS 与 SQLite v15 快照联合验收。逐条发送后 24 小时到期，覆盖准确回执重试、离线补拉、页面到期移除、迟到响应和混合密钥备份。恢复只返回获准的非限时历史。新建限时消息的候选开关默认关闭。[首片联合验收](../records/2026-12-11-lock-02-web.md)
 
+LOCK-03 已完成锁定 SDK 的收件人试验和三账号回环 Chrome 探针。SDK 同批生成了群外受信任设备的信封。夹具筛选到准入设备，混合请求整批未确认，换钥后可继续收发。成员变更、换机、重试与旧快照隔离已在夹具验证，产品实现待开始。[隔离探针记录](../records/2026-12-11-lock-03-group-probe.md)
+
 ## 接下来的事项
 
-1. 按 LOCK-03 草案准备最小加密群隔离探针。先用锁定 SDK 核对群内准入设备与实际信封收件人，再验证三账号加入、移除、换机、历史下界和快照隔离。通过后形成实施合同。[首片评审草案](../planning/lock-03-first-slice.md) · [探针判据](../planning/lock-03-first-slice.md#probe)
+1. 根据 LOCK-03 探针形成首片实施合同。先确定混合密钥请求的确认规则、重启后的待发恢复和换钥成本，再拆分群 SAS、正式设备撤权、群备份排除与产品验收。[首片评审草案](../planning/lock-03-first-slice.md) · [隔离探针记录](../records/2026-12-11-lock-03-group-probe.md)
 2. 实际邀请成员或对外部署时，按届时的 HTTPS 入口、浏览器及辅助技术安排 P2 内测和 LOCK-01/02 放行复核。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [外部部署复核](../../deploy/README.md#lock-01-target-acceptance)
 3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
 
