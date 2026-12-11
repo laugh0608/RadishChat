@@ -8,6 +8,10 @@ async driver => {
   const call = (client, method, input) => client.page.evaluate(
     ({ method, input }) => window.lock01Crypto[method](input), { method, input });
   const session = page => ({ page });
+  const api = (client, { path, method = 'GET', body }) => client.page.evaluate(async ({ path, method, body }) => {
+    const response = await fetch(path, { method, headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body });
+    return { status: response.status, data: response.status === 204 ? null : await response.json() };
+  }, { path, method, body });
 
   async function load(page) {
     await page.getByRole('button', { name: '加载加密私聊试验' }).click();
@@ -80,16 +84,133 @@ async driver => {
     })).status, { room, peer: { deviceId: peer.deviceId, fingerprint: peer.fingerprint }, flowId });
   }
 
+  async function expiryProbe(a, b) {
+    const roomPath = `/rooms/${encodeURIComponent(room)}`;
+    const messagesURL = `${origin}/api/v1/encryption${roomPath}/messages`;
+    const epoch = new URLSearchParams({ epoch: b.epoch });
+    const sessions = new Set();
+    const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+    const fixture = async (path, data) => {
+      const result = await api(a, { path: '/lock02-probe' + path, method: 'POST', body: JSON.stringify(data) });
+      check(result.status === 204, `fixture ${path} failed with ${result.status}`);
+    };
+    const prepare = async text => {
+      const result = await call(a, 'prepare', { room, text, rotate: true });
+      check(result.envelopeCount === 1 && !sessions.has(result.session), 'rotated send reused a session or missed its envelope');
+      sessions.add(result.session);
+      return result.session;
+    };
+    async function send(text, expiresAt) {
+      const session = await prepare(text);
+      const { status, data } = await call(a, 'send', { room });
+      check(status === 201, 'could not send the fixture message');
+      if (expiresAt !== undefined) await fixture('/deadlines', { id: data.id, expiresAt });
+      return { id: data.id, session, text };
+    }
+    async function batch() {
+      const { status, data } = await api(b, { path: `/api/v1/encryption${roomPath}/envelopes?${epoch}` });
+      check(status === 200, 'could not read receiver batch');
+      return data;
+    }
+    const receive = () => call(b, 'inbox', { room });
+
+    stage = 'LOCK-02 frozen retry';
+    await finishSas(a, b, await startSas(a, b));
+    await b.page.context().setOffline(true);
+    await prepare('LOCK02_RETRY');
+    const frozen = await call(a, 'pending', room);
+    let committed;
+    await a.page.route(messagesURL, async route => {
+      const response = await route.fetch();
+      if (response.status() === 201) committed = await response.json();
+      await route.abort();
+    });
+    check((await call(a, 'send', { room })).lost && committed, 'could not simulate a lost receipt after commit');
+    await a.page.unroute(messagesURL);
+    await fixture('/deadlines', { id: committed.id, expiresAt: 10 });
+    await fixture('/clock', { now: 10 });
+    await reload(a);
+    check(await call(a, 'pending', room) === frozen, 'reload changed the original request');
+    const retried = await call(a, 'send', { room });
+    check(retried.status === 200 && same(retried.data, committed), 'retry after fixture expiry did not return the original receipt');
+
+    stage = 'LOCK-02 partial batch expiry';
+    const early = await send('LOCK02_EARLY', 20);
+    const regular = await send('LOCK02_REGULAR');
+    const late = await send('LOCK02_LATE', 40);
+    await b.page.context().setOffline(false);
+    const beforeExpiry = await batch();
+    check(beforeExpiry.batchToken && same(beforeExpiry.events.map(event => event.messageId), [early.id, regular.id, late.id]),
+      'retry requeued an expired envelope or the initial batch was incomplete');
+    await fixture('/clock', { now: 20 });
+    const expiredRead = await api(b, { path: `/lock02-probe${roomPath}/messages/${encodeURIComponent(early.id)}?${epoch}` });
+    check(expiredRead.status === 410 && expiredRead.data.error === 'probe-message-expired', 'single read did not distinguish fixture expiry');
+    const afterExpiry = await batch();
+    check(afterExpiry.batchToken === beforeExpiry.batchToken &&
+      same(afterExpiry.events.map(event => event.messageId), [regular.id, late.id]), 'partial expiry changed the token or blocked surviving envelopes');
+    const partial = await receive();
+    check(partial.batchToken === beforeExpiry.batchToken && partial.count === 2, 'surviving envelopes did not decrypt and confirm');
+    const history = (await call(b, 'history', { room })).messages;
+    check(await call(b, 'missingKey', { room, message: history.find(item => item.id === early.id) }),
+      'receiving later session keys made the expired ciphertext readable');
+    for (const message of [regular, late]) {
+      check(await call(b, 'decrypt', { room, message: history.find(item => item.id === message.id) }) === message.text,
+        'independent session could not decrypt a surviving message');
+    }
+
+    stage = 'LOCK-02 empty batch expiry';
+    const inserted = await send('LOCK02_IMPORTED_BEFORE_EXPIRY', 30);
+    const opened = await call(b, 'inbox', { room, interrupt: true });
+    check(opened.count === 1 && opened.batchToken, 'could not import the last envelope before expiry');
+    const next = await send('LOCK02_NEXT');
+    await fixture('/clock', { now: 30 });
+    const empty = await batch();
+    check(empty.batchToken === opened.batchToken && empty.events.length === 0, 'expired batch lost its token or crossed its upper bound');
+    for (let retry = 0; retry < 2; retry++) {
+      await call(b, 'ackInbox', { room, batchToken: empty.batchToken });
+    }
+    const following = await batch();
+    check(following.batchToken !== empty.batchToken && same(following.events.map(event => event.messageId), [next.id]),
+      'acknowledging an empty batch skipped the following message');
+    check((await receive()).count === 1 && (await batch()).events.length === 0, 'the following batch did not settle');
+
+    stage = 'LOCK-02 mixed key backup';
+    const timed = new Set([late.session, inserted.session]);
+    let mixedUploads = 0;
+    const backupUpload = /\/api\/v1\/encryption\/backups\/[^/]+\/keys\?epoch=/;
+    // Stand in for the proposed server filter without changing the SDK's original request or acknowledgement.
+    await b.page.route(backupUpload, async route => {
+      const body = route.request().postDataJSON();
+      const keys = body.rooms[room].sessions;
+      if (Object.keys(keys).length === 4 && [...timed, regular.session, next.session].every(id => Object.hasOwn(keys, id))) {
+        mixedUploads++;
+      }
+      for (const id of timed) delete keys[id];
+      if (!Object.keys(keys).length) delete body.rooms[room];
+      await route.continue({ postData: JSON.stringify(body) });
+    });
+    const backup = await call(b, 'createBackup');
+    await b.page.unroute(backupUpload);
+    check(mixedUploads === 2 && backup.count === 2, 'mixed backup upload and retry did not settle with only the two non-expiring keys');
+    const recovered = await call(b, 'restoreHistory', { ...backup, room });
+    check(recovered.imported === 2 && same(recovered.messages, [regular, next].map(({ id, text }) => ({ id, body: text }))),
+      'restored keys returned timed history or lost non-expiring history');
+    return { result: 'LOCK02_EXPIRY_PROBE_PASSED', browser: browser.version(), actualSas: true, sessions: sessions.size,
+      envelopesPerNewSession: 1, exactRetry: true, partialBatch: partial.count, emptyBatchAckRetried: true,
+      mixedUploads, recoveredMessages: recovered.messages.length };
+  }
+
   try {
     const a = await open('alice');
     const b = await open('bob');
-    const replacement = await open('bob', false, false);
     const created = await call(a, 'create', 'bob');
     room = created.id;
     check(created.kind === 'encrypted-direct' && (await call(b, 'create', 'alice')).id === room, 'encrypted room was duplicated');
     check((await call(b, 'rooms'))[0].id === room, 'peer did not list the encrypted room');
     check((await a.page.evaluate(async () => (await (await fetch('/api/v1/rooms')).json()).length)) === 0, 'encrypted room leaked into ordinary chat');
+    if (new URL(driver.url()).hash === '#lock02-probe') return await expiryProbe(a, b);
 
+    const replacement = await open('bob', false, false);
     stage = 'mismatched SAS';
     const wrong = await startSas(a, b);
     check(await attemptEarlyConfirm(a, b, wrong.id) === 409, 'server accepted confirmation before SAS');
@@ -159,10 +280,6 @@ async driver => {
     const backupBase = '/api/v1/encryption/backups';
     const backupPath = `${backupBase}/${backup.version}`;
     const deletePath = `${backupBase}/${deleted.version}`;
-    const api = (client, { path, method = 'GET', body }) => client.page.evaluate(async ({ path, method, body }) => {
-      const response = await fetch(path, { method, headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body });
-      return { status: response.status, data: response.status === 204 ? null : await response.json() };
-    }, { path, method, body });
     check((await api(a, { path: `${backupPath}/rooms` })).status === 404, 'peer could read another account backup');
 
     stage = 'revocation and replacement SAS';

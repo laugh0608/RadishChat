@@ -170,7 +170,7 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 加密私聊首片通过单台 Mac 的 HTTPS 验收，限时消息首片草案待评审。",
+    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 加密私聊首片通过单台 Mac 的 HTTPS 验收，限时消息隔离探针已通过，首片草案待评审。",
     "upstream": [],
     "sources": [
       ["当前状态", "../status/current.md"],
@@ -1119,11 +1119,12 @@
     "title": "限时消息与阅后消失",
     "stage": "P3",
     "status": "进行中",
-    "note": "首片合同草案待评审，实现待开始。建议从独立加密私聊首次成功提交起算，评审后验证会话密钥隔离、到期补拉和备份恢复。",
+    "note": "会话密钥隔离、到期批次和混合备份已通过本机隔离探针。首片合同草案待评审，定稿后从首次提交计时、回执和到期读取开始实施。",
     "upstream": ["msg-02", "lock-01", "ops-01"],
     "sources": [
       ["实施依据 · LOCK-02", "../topics/privacy.md#lock-02"],
       ["首片合同草案", "../planning/lock-02-first-slice.md"],
+      ["隔离探针结果", "../records/2026-12-11-lock-02-expiry-probe.md"],
       ["本机验收表", "../planning/lock-02-first-slice.md#acceptance"]
     ]
   },
@@ -1485,12 +1486,13 @@
     "title": "加密私聊与限时消息",
     "stage": "P3",
     "status": "进行中",
-    "note": "加密私聊与恢复首片已在单台 Mac 验收。限时消息首片草案待评审，后续用隔离探针验证密钥与到期行为。",
+    "note": "加密私聊与恢复首片已在单台 Mac 验收。限时消息的隔离探针已通过，首片合同待定稿。",
     "upstream": ["auth-04", "lock-01", "lock-02"],
     "sources": [
       ["RadishChat 项目整体规划", "../planning/project-plan.md"],
       ["LOCK-01 加密私聊首片草案", "../planning/lock-01-first-slice.md"],
       ["LOCK-02 限时消息首片草案", "../planning/lock-02-first-slice.md"],
+      ["LOCK-02 到期边界隔离探针", "../records/2026-12-11-lock-02-expiry-probe.md"],
       ["LOCK-01 投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"],
       ["LOCK-01 浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"],
       ["LOCK-01 设备与实例恢复", "../records/2026-12-07-lock-01-recovery.md"],

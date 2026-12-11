@@ -179,7 +179,7 @@ export async function startup() {
       { deviceId: peerDevice, fingerprint: target.ed25519Key.toBase64() });
   }
 
-  async function prepare({ room, text }) {
+  async function prepare({ room, text, rotate = false }) {
     check(!read(room, 'pending'), 'waiting for confirmation of a previous send');
     const path = roomPath(room);
     const { device: current, peers: [peer] } = await ok(`${path}/devices`);
@@ -187,7 +187,7 @@ export async function startup() {
     const target = await machine.getDevice(new UserId(peer.userId), new DeviceId(peer.deviceId), 0);
     check(target?.isVerified() && target.ed25519Key.toBase64() === peer.deviceKeys.keys[`ed25519:${peer.deviceId}`], 'peer trust missing or changed');
     const roster = [current.epoch, current.version, peer.version, peer.deviceId];
-    if (!same(read(room, 'roster'), roster)) {
+    if (rotate || !same(read(room, 'roster'), roster)) {
       await machine.invalidateGroupSession(new RoomId(room));
       save(room, 'roster', roster);
     }
