@@ -25,7 +25,7 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$candidate_im
 
 设备开关负责加密 API，Web 开关额外启用 `/encrypted` 并设置 `encryptedChatPreview`。Web 开关要求同时启用设备接口，并提供生产 Web 目录。正式能力位 `endToEndEncryption` 当前为 `false`。[候选 API](../docs/api/v1.md#encryption-device-keys)
 
-`RADISHCHAT_LOCK02_TIMED_MESSAGES` 默认关闭。当前仅在独立 HTTPS 后端验收实例上开启 `on`，并同时开启设备接口。限时发送及到期批次消费需支持相应契约的客户端，生产 Web 接续验收按首片合同安排。关闭开关后，已提交的限时消息仍按原期限失效。[限时消息首片合同](../docs/planning/lock-02-first-slice.md)
+`RADISHCHAT_LOCK02_TIMED_MESSAGES` 默认关闭。需要在独立 HTTPS 验收实例复跑限时发送时，开启 `on`，并同时启用 LOCK-01 的设备和 Web 开关。加密私聊中的「24 小时后到期」为单条消息选项。关闭限时开关后，选项在重新进入页面时隐藏，已提交的限时消息仍按原期限失效。[限时消息首片合同](../docs/planning/lock-02-first-slice.md)
 
 用受控成员实际使用的浏览器验证两台设备登记、独立渠道核对三组数字、加密收发和断线重试。记录同一版本的冷加载与再次加载结果。通过反代验证 `application/wasm`、压缩、缓存和 CSP。用合成消息核对普通历史、通知、日志、Bot 和维护入口的可见范围。验收通过前，`/api/v1/info` 的正式能力通告保持关闭。[Web 放行合同](../docs/planning/lock-01-implementation-contract.md#web-delivery)
 

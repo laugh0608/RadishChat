@@ -3,7 +3,10 @@ export type Room = {id: number; kind: 'direct' | 'group'; name: string; peerUser
 type BotAuthor = {kind: 'bot'; id: string; displayName: string};
 export type Message = {id: number; author: Account | BotAuthor; markdown: string; sentAt: number};
 export type Page = {messages: Message[]; more: boolean};
-export type Info = {registration: boolean; registrationInviteRequired?: boolean; radishLogin: boolean; encryptedChatPreview?: boolean};
+export type Info = {
+  registration: boolean; registrationInviteRequired?: boolean; radishLogin: boolean;
+  encryptedChatPreview?: boolean; timedEncryptedChatPreview?: boolean;
+};
 
 export class RequestError extends Error {
   constructor(readonly status: number, message: string) { super(message); }

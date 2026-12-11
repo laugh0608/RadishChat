@@ -252,14 +252,14 @@ export class EncryptionClient {
   get oldDeliveryCount() { return this.oldDeliveries().length; }
   discardOldDeliveries() { for (const key of this.oldDeliveries()) localStorage.removeItem(key); }
 
-  async prepare(room: string, body: string) {
+  async prepare(room: string, body: string, timed: boolean) {
     if (this.pending(room)) throw new EncryptionError('请先确认上一条消息的发送结果。');
     await this.refreshDevice();
     await this.peers(room);
     const peer = await this.pairedPeer(room);
     if (!peer) throw new EncryptionError('两台设备完成核对后才能收发。');
-    const roster = JSON.stringify([this.device.epoch, this.device.version, peer.version, peer.deviceId]);
-    if (this.rosters.get(room) !== roster) {
+    const roster = JSON.stringify([this.device.epoch, this.device.version, peer.version, peer.deviceId, timed]);
+    if (timed || this.rosters.get(room) !== roster) {
       await this.machine.invalidateGroupSession(new RoomId(room));
       this.rosters.set(room, roster);
     }
@@ -287,7 +287,8 @@ export class EncryptionClient {
       }
       const ciphertext: unknown = JSON.parse(await this.machine.encryptRoomEvent(new RoomId(room), 'm.room.message',
         JSON.stringify({msgtype: 'm.text', body})));
-      const wire = JSON.stringify({...versions, requestId: crypto.randomUUID(), ciphertext, envelopes});
+      if (timed && envelopes.length !== 1) throw new EncryptionError('无法为限时消息分发独立的会话密钥。');
+      const wire = JSON.stringify({...versions, requestId: crypto.randomUUID(), ciphertext, envelopes, timed: timed || undefined});
       if (new TextEncoder().encode(wire).length > 64 * 1024) throw new EncryptionError('加密后的消息太长，请缩短后再发送。');
       const record: Delivery = {wire, grants, run: this.run};
       localStorage.setItem(this.deliveryKey(room), JSON.stringify(record));
@@ -319,11 +320,19 @@ export class EncryptionClient {
     const path = roomPath(room);
     const query = search({epoch: this.device.epoch});
     const batch = await this.api.get<{batchToken: string; events: (DeviceEvent & {messageId: string})[]}>(path + '/envelopes' + query);
-    if (!batch.events.length) return [];
-    await this.importEvents(batch.events.map(({type, sender, content}) => ({type, sender, content})));
+    if (!batch.batchToken) return [];
+    const available: {event: DeviceEvent; message: CipherMessage}[] = [];
+    for (const {messageId, type, sender, content} of batch.events) {
+      try {
+        const message = await this.api.get<CipherMessage>(path + '/messages/' + encodeURIComponent(messageId) + query);
+        available.push({event: {type, sender, content}, message});
+      } catch (error) {
+        if (!(error instanceof RequestError && error.status === 410 && error.message === 'encryption-message-expired')) throw error;
+      }
+    }
+    if (available.length) await this.importEvents(available.map(item => item.event));
     const received: TextMessage[] = [];
-    for (const {messageId} of batch.events) {
-      const message = await this.api.get<CipherMessage>(path + '/messages/' + encodeURIComponent(messageId) + query);
+    for (const {message} of available) {
       const item = await this.readMessage(room, message);
       if (item.body === undefined) {
         throw new EncryptionError('有待投递密钥尚无法验证，已保留在队列中以便重试。');
@@ -342,7 +351,7 @@ export class EncryptionClient {
     const own = message.sender === this.device.userId;
     if (!own || message.deviceId !== this.device.deviceId) {
       const sender = await this.machine.getDevice(new UserId(message.sender), new DeviceId(message.deviceId), 0);
-      if (!sender?.isVerified()) return {id: message.id, own, sentAt: message.sentAt};
+      if (!sender?.isVerified()) return {id: message.id, own, sentAt: message.sentAt, expiresAt: message.expiresAt};
     }
     return readText(this.machine, room, message, this.device.userId);
   }
@@ -378,7 +387,7 @@ export class EncryptionClient {
 }
 
 async function readText(machine: OlmMachine, room: string, message: CipherMessage, ownId: string): Promise<TextMessage> {
-  const text: TextMessage = {id: message.id, own: message.sender === ownId, sentAt: message.sentAt};
+  const text: TextMessage = {id: message.id, own: message.sender === ownId, sentAt: message.sentAt, expiresAt: message.expiresAt};
   const event = JSON.stringify({event_id: message.id, sender: message.sender, origin_server_ts: message.sentAt,
     type: 'm.room.encrypted', content: message.ciphertext});
   try {

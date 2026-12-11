@@ -23,4 +23,6 @@
 .encrypted-messages .encrypted-own{background:var(--pale)}
 .encrypted-messages p{white-space:pre-wrap}
 .encrypted-section textarea{resize:vertical}
+.encrypted-section .encrypted-timed-option{display:flex;align-items:center;gap:8px;justify-self:start}
+.encrypted-timed-option input[type=checkbox]{width:auto;margin:0}
 @media(max-width:720px){.encrypted-layout{grid-template-columns:minmax(0,1fr)}}

@@ -7,9 +7,9 @@ export type Device = OwnedDevice & {
 };
 export type Peer = {userId: string; deviceId: string; version: number; deviceKeys: {keys: Record<string, string>}};
 export type Room = {id: string; peerUsername: string; kind: 'encrypted-direct'};
-export type CipherMessage = {id: string; sender: string; deviceId: string; sentAt: number; ciphertext: unknown};
-export type TextMessage = {id: string; own: boolean; sentAt: number; body?: string};
-export type History = {messages: CipherMessage[]; more: boolean};
+export type CipherMessage = {id: string; sender: string; deviceId: string; sentAt: number; expiresAt?: number; ciphertext: unknown};
+export type TextMessage = {id: string; own: boolean; sentAt: number; expiresAt?: number; body?: string};
+export type History = {messages: CipherMessage[]; more: boolean; serverTime?: number};
 export type DeviceEvent = {type: string; sender: string; content: {transaction_id?: string; from_device?: string}};
 export type Backup = {
   version: string; epoch: string; userId: string; algorithm: string;
@@ -49,6 +49,7 @@ const messages: Record<string, string> = {
   'encryption-epoch-changed': '实例已经恢复，请重新打开加密私聊，核对历史后再决定是否重发。',
   'device-list-changed': '设备已有变化。请核对当前设备后再发送。',
   'encryption-session-changed': '会话密钥已有变化。请刷新设备状态后重试。',
+  'timed-messages-disabled': '此实例已暂停发送限时消息。',
   'encryption-recovery-required': '实例恢复后，维护者需要先复核此账号。',
   'verification-incomplete-or-stale': '本次核对已过期或尚未完成，可以重新发起。',
   'backup-version-unavailable': '此备份版本目前无法读取。',

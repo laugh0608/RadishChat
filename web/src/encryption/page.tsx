@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api as siteAPI, RequestError, type Account } from '../api';
+import { flushSync } from 'react-dom';
+import { api as siteAPI, RequestError, type Account, type Info } from '../api';
 import { clearDrafts } from '../drafts';
 import { DeviceChangedError, EncryptionAPI, EncryptionError, encryptionError, type Device, type OwnedDevice, type Peer, type Room, type TextMessage } from './api';
 import { BackupPanel, MessageList } from './backup';
@@ -14,7 +15,17 @@ type Session = {
 type RoomView = {
   id: string; messages: TextMessage[]; after: string; peers: Peer[];
   paired: boolean; comparison?: Comparison; pending: boolean; rejected?: boolean;
+  clock?: {serverTime: number; startedAt: number; wallStartedAt: number};
 };
+
+function estimatedServerTime({serverTime, startedAt, wallStartedAt}: NonNullable<RoomView['clock']>) {
+  // The request start gives a conservative deadline. Wall time also covers platforms whose monotonic clock pauses during sleep.
+  return serverTime + Math.max(performance.now() - startedAt, Date.now() - wallStartedAt, 0);
+}
+
+function keepMessage(item: TextMessage, now: number) {
+  return item.expiresAt === undefined || item.expiresAt > now;
+}
 
 function emptyRoom(id: string): RoomView {
   return {id, messages: [], after: '', peers: [], paired: false, pending: false};
@@ -41,6 +52,7 @@ function serial(session: Session, operation: () => Promise<void>) {
 export default function EncryptedPage() {
   const [account, setAccount] = useState<Account>();
   const [problem, setProblem] = useState('');
+  const [timedPreview, setTimedPreview] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     siteAPI<Account>('/me', 'GET', undefined, controller.signal)
@@ -49,6 +61,9 @@ export default function EncryptedPage() {
         if (!controller.signal.aborted) setProblem(error instanceof RequestError && error.status === 401
           ? '请先登录此实例的本地账号。' : encryptionError(error));
       });
+    siteAPI<Info>('/info', 'GET', undefined, controller.signal).then(info => {
+      if (!controller.signal.aborted) setTimedPreview(info.timedEncryptedChatPreview === true);
+    }).catch(() => { /* An unavailable capability response leaves the timed option hidden. */ });
     const hide = () => { const root = document.getElementById('root'); if (root) root.hidden = true; };
     window.addEventListener('pagehide', hide);
     return () => { controller.abort(); window.removeEventListener('pagehide', hide); };
@@ -60,13 +75,13 @@ export default function EncryptedPage() {
     </header>
     <p className="encrypted-boundary">消息正文在设备上加密和解密。服务器保存密文，能看到参与账号、设备、公钥、投递时间、密文长度和备份版本。请信任提供此页面的实例与当前浏览器。普通会话另有隐私边界。<br />
       <a href="/assets/matrix-sdk-crypto-wasm-LICENSE.txt">Matrix 加密组件许可</a></p>
-    {account ? <EncryptedWorkspace account={account} /> : <p role={problem ? 'alert' : 'status'} className="encrypted-section">
+    {account ? <EncryptedWorkspace account={account} timedPreview={timedPreview} /> : <p role={problem ? 'alert' : 'status'} className="encrypted-section">
       {problem || '正在验证账号…'}
     </p>}
   </main>;
 }
 
-function EncryptedWorkspace({account}: {account: Account}) {
+function EncryptedWorkspace({account, timedPreview}: {account: Account; timedPreview: boolean}) {
   const [session, setSession] = useState<Session>();
   const activeSession = useRef<Session | undefined>(undefined);
   const [device, setDevice] = useState<Device | null>();
@@ -76,6 +91,7 @@ function EncryptedWorkspace({account}: {account: Account}) {
   const roomRef = useRef<RoomView | undefined>(undefined);
   const [showBackups, setShowBackups] = useState(false);
   const [input, setInput] = useState('');
+  const [timed, setTimed] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -84,8 +100,13 @@ function EncryptedWorkspace({account}: {account: Account}) {
   const userAction = useRef(false);
   const background = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const clockGeneration = useRef(0);
 
   function showRoom(view?: RoomView) {
+    if (view?.clock) {
+      const now = estimatedServerTime(view.clock);
+      view = {...view, messages: view.messages.filter(item => keepMessage(item, now))};
+    }
     roomRef.current = view;
     setRoom(view);
   }
@@ -165,13 +186,19 @@ function EncryptedWorkspace({account}: {account: Account}) {
       return;
     }
     const received = await client.syncInbox(view.id);
+    const generation = clockGeneration.current;
+    const startedAt = performance.now(), wallStartedAt = Date.now();
     const page = await client.history(view.id, view.after);
     const messages = await Promise.all(page.messages.map(item => client.readMessage(view.id, item)));
-    if (roomRef.current?.id !== view.id || current.controller.signal.aborted) return;
+    const latest = roomRef.current;
+    if (latest?.id !== view.id || latest.after !== view.after || current.controller.signal.aborted) return;
+    const clock = typeof page.serverTime === 'number' && Number.isFinite(page.serverTime)
+      && generation === clockGeneration.current && !document.hidden
+      ? {serverTime: page.serverTime, startedAt, wallStartedAt} : undefined;
     const backfill = new Map(received.map(item => [item.id, item]));
-    showRoom({id: view.id, peers, comparison, paired: true, pending: client.pending(view.id), rejected: view.rejected,
+    showRoom({id: view.id, peers, comparison, paired: true, pending: client.pending(view.id), rejected: latest.rejected, clock,
       after: page.messages.at(-1)?.id ?? view.after,
-      messages: [...view.messages.map(item => backfill.get(item.id) ?? item), ...messages]});
+      messages: [...latest.messages.map(item => backfill.get(item.id) ?? item), ...messages]});
   }
 
   async function requireAccount(current: Session) {
@@ -198,13 +225,36 @@ function EncryptedWorkspace({account}: {account: Account}) {
     const events = new EventSource('/api/v1/events');
     events.addEventListener('sync', poll);
     const timer = window.setInterval(() => { if (navigator.onLine) poll(); }, 3000);
-    window.addEventListener('online', poll);
-    window.addEventListener('focus', poll);
+    const recheckTime = () => {
+      clockGeneration.current++;
+      const view = roomRef.current;
+      if (view?.clock) {
+        const now = estimatedServerTime(view.clock);
+        flushSync(() => showRoom({...view, clock: undefined, messages: view.messages.filter(item => keepMessage(item, now))}));
+      }
+      if (!document.hidden) poll();
+    };
+    document.addEventListener('visibilitychange', recheckTime);
+    window.addEventListener('online', recheckTime);
+    window.addEventListener('focus', recheckTime);
     return () => {
       events.close(); window.clearInterval(timer);
-      window.removeEventListener('online', poll); window.removeEventListener('focus', poll);
+      document.removeEventListener('visibilitychange', recheckTime);
+      window.removeEventListener('online', recheckTime);
+      window.removeEventListener('focus', recheckTime);
     };
   }, [session]);
+
+  useEffect(() => {
+    if (!room?.clock) return;
+    let deadline = Infinity;
+    for (const item of room.messages) {
+      if (item.expiresAt !== undefined) deadline = Math.min(deadline, item.expiresAt);
+    }
+    if (!Number.isFinite(deadline)) return;
+    const timer = window.setTimeout(() => showRoom(roomRef.current), Math.max(0, Math.ceil(deadline - estimatedServerTime(room.clock))));
+    return () => window.clearTimeout(timer);
+  }, [room]);
 
   useEffect(() => { if (room?.id) heading.current?.focus(); }, [room?.id]);
 
@@ -242,24 +292,31 @@ function EncryptedWorkspace({account}: {account: Account}) {
     }
     showRoom(emptyRoom(id));
     setInput('');
+    setTimed(false);
     poll();
   }
 
-  async function send(current: Session, currentRoom: RoomView, body?: string) {
+  function deliveryState(id: string, pending: boolean, rejected = false) {
+    const view = roomRef.current;
+    if (view?.id === id) showRoom({...view, pending, rejected, paired: view.paired && !rejected});
+  }
+
+  async function send(current: Session, roomId: string, body?: string, timed = false) {
     const client = current.client!;
     if (body !== undefined) {
-      await client.prepare(currentRoom.id, body);
+      await client.prepare(roomId, body, timed);
       setInput('');
+      setTimed(false);
     }
-    showRoom({...currentRoom, pending: true, rejected: false});
-    try { await client.sendPending(currentRoom.id); }
+    deliveryState(roomId, true);
+    try { await client.sendPending(roomId); }
     catch (err) {
       if (err instanceof RequestError && (err.status === 409 || err.status === 403)) {
-        showRoom({...currentRoom, pending: true, rejected: true, paired: false});
+        deliveryState(roomId, true, true);
       }
       throw err;
     }
-    showRoom({...currentRoom, pending: false, rejected: false});
+    deliveryState(roomId, false);
     await refresh(current);
   }
 
@@ -283,6 +340,7 @@ function EncryptedWorkspace({account}: {account: Account}) {
   const chosen = rooms.find(item => item.id === room?.id);
   const local = device?.deviceId;
   const tooLong = Array.from(input).length > 8000;
+  const visibleTime = room?.clock ? estimatedServerTime(room.clock) : Infinity;
   return <div className="encrypted-layout">
     <aside className="encrypted-section stack">
       <div className="encrypted-account"><strong>{account.displayName}</strong><button className="text-button" onClick={() => void logout()}>退出</button></div>
@@ -372,15 +430,15 @@ function EncryptedWorkspace({account}: {account: Account}) {
             await client.startSas(room.id, peer); await refresh(current);
           })}>开始设备核对 <small>{peer.deviceId}</small></button>)}
         </div>}
-        <MessageList messages={room.messages} label="实时加密消息" />
+        <MessageList messages={room.messages.filter(item => keepMessage(item, visibleTime))} label="实时加密消息" />
         {room.pending && <div className="stack">
           <p role="status">{room.rejected ? '服务端拒绝了这次发送。请核对当前设备后再决定如何处理。' : '这条消息仍在等待发送确认。'}</p>
           <div className="row">
-            <button className="secondary" type="button" disabled={busy} onClick={() => run(current => send(current, room))}>原样重试待发消息</button>
+            <button className="secondary" type="button" disabled={busy} onClick={() => run(current => send(current, room.id))}>原样重试待发消息</button>
             <button className="text-button" type="button" disabled={busy} onClick={() => {
               if (window.confirm('确认清除本地待发记录？服务端已经提交的消息仍保留。')) run(async current => {
                 client.discardPending(room.id);
-                showRoom({...room, pending: false, rejected: false});
+                deliveryState(room.id, false);
                 await refresh(current);
               });
             }}>清除待发记录</button>
@@ -388,12 +446,20 @@ function EncryptedWorkspace({account}: {account: Account}) {
         </div>}
         <form className="stack" onSubmit={e => {
           e.preventDefault();
-          if (room.paired && input.trim() && !tooLong) run(current => send(current, room, input));
+          if (room.paired && !room.pending && input.trim() && !tooLong) run(current => send(current, room.id, input, timedPreview && timed));
         }}>
           <label>加密消息<textarea placeholder="输入消息" rows={3} value={input} disabled={busy || !room.paired || room.pending}
             maxLength={16000} aria-invalid={tooLong || undefined} onChange={e => setInput(e.currentTarget.value)} /></label>
           {tooLong && <p className="error" role="status">单条消息最多 8000 个字符。</p>}
-          <button className="primary" disabled={!room.paired || busy || room.pending || tooLong || !input.trim()}>加密发送</button>
+          {timedPreview && <label className="encrypted-timed-option">
+            <input type="checkbox" checked={timed} disabled={busy || !room.paired || room.pending}
+              aria-describedby={timed ? 'encrypted-timed-description' : undefined} onChange={e => setTimed(e.currentTarget.checked)} />
+            24 小时后到期
+          </label>}
+          {timedPreview && timed && <p className="subtle" id="encrypted-timed-description">发送后 24 小时到期，离线也会计时。到期后应用停止提供和显示正文，双方此前取得的副本仍可能保留。</p>}
+          <button className="primary" disabled={!room.paired || busy || room.pending || tooLong || !input.trim()}>
+            {timedPreview && timed ? '发送限时消息' : '加密发送'}
+          </button>
         </form>
       </section>}
     </div>

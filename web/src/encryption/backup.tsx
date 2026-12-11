@@ -5,7 +5,8 @@ import { newRecoveryKey, restoreHistory, type EncryptionClient } from './crypto'
 export function MessageList({messages, label}: {messages: TextMessage[]; label: string}) {
   return <ol className="encrypted-messages" aria-label={label}>
     {messages.map(item => <li key={item.id} className={item.own ? 'encrypted-own' : ''}>
-      <small>{item.own ? '我' : '对方'} · <time dateTime={new Date(item.sentAt).toISOString()}>{new Date(item.sentAt).toLocaleString('zh-CN')}</time></small>
+      <small>{item.own ? '我' : '对方'} · <time dateTime={new Date(item.sentAt).toISOString()}>{new Date(item.sentAt).toLocaleString('zh-CN')}</time>
+        {item.expiresAt !== undefined && ' · 限时消息'}</small>
       <p>{item.body ?? '此设备无法解密这条消息。'}</p>
     </li>)}
   </ol>;

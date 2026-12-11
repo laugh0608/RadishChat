@@ -170,7 +170,7 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 加密私聊首片通过单台 Mac 的 HTTPS 验收，限时消息首片已实现试验后端，接续生产 Web。",
+    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 加密私聊与限时消息首片均通过单台 Mac 的 HTTPS 验收，后续评审加密群的最小场景。",
     "upstream": [],
     "sources": [
       ["当前状态", "../status/current.md"],
@@ -186,7 +186,7 @@
       ["LOCK-01 设备与实例恢复", "../records/2026-12-07-lock-01-recovery.md"],
       ["LOCK-01 Web 候选", "../records/2026-12-07-lock-01-web.md"]
     ],
-    "focus": ["lock-02", "lock-01"]
+    "focus": ["lock-03", "lock-02"]
   },
   {
     "id": "runtime",
@@ -321,13 +321,14 @@
     "title": "加密私聊 Web 候选",
     "stage": "P3",
     "status": "已完成",
-    "note": "独立页面按需加载 Matrix WASM。已在本机临时 CA、Caddy 与 Chrome 验证生产页面、证书、资源及回滚。",
-    "upstream": ["http", "sse", "lock-01", "ops-01-03"],
+    "note": "独立页面按需加载 Matrix WASM。已完成本机证书、资源、回滚及限时发送、页面到期和快照恢复验收。",
+    "upstream": ["http", "sse", "lock-01", "lock-02", "ops-01-03"],
     "sources": [
       ["正式 Web 入口", "../../web/src/encryption/page.tsx"],
       ["浏览器加密客户端", "../../web/src/encryption/crypto.ts"],
       ["Web 候选验收", "../records/2026-12-07-lock-01-web.md"],
       ["本机 HTTPS 验收", "../records/2026-12-07-lock-01-target-preflight.md"],
+      ["限时消息 Web 与快照联合验收", "../records/2026-12-11-lock-02-web.md"],
       ["本机验收步骤", "../../deploy/README.md#lock-01-local-acceptance"]
     ]
   },
@@ -1082,7 +1083,7 @@
     "title": "端到端加密与消失消息",
     "stage": "P1、P3 / 后续",
     "status": "进行中",
-    "note": "普通聊天已交代服务端及备份的正文可见范围。加密私聊首片已在本机验收，限时消息试验后端已接入，加密群待启动。",
+    "note": "普通聊天已交代服务端及备份的正文可见范围。加密私聊和限时消息首片已在本机验收，加密群待评审。",
     "upstream": [],
     "sources": [
       ["端到端加密与消失消息", "../topics/privacy.md"]
@@ -1119,14 +1120,15 @@
     "parent": "privacy",
     "title": "限时消息与阅后消失",
     "stage": "P3",
-    "status": "进行中",
-    "note": "Go 与 SQLite v15 已实现 24 小时计时、回执、到期过滤与备份边界。默认关闭试验发送，接续生产 Web 与快照联合验收。",
+    "status": "已完成",
+    "note": "首片已完成生产 Web、回环 HTTPS 和 SQLite v15 快照联合验收。新建限时消息默认关闭，目标环境放行另行复核。",
     "upstream": ["msg-02", "lock-01", "ops-01"],
     "sources": [
       ["实施依据 · LOCK-02", "../topics/privacy.md#lock-02"],
       ["首片合同", "../planning/lock-02-first-slice.md"],
       ["隔离探针结果", "../records/2026-12-11-lock-02-expiry-probe.md"],
       ["Go 与 SQLite v15 后端验证", "../records/2026-12-11-lock-02-backend.md"],
+      ["生产 Web 与快照联合验收", "../records/2026-12-11-lock-02-web.md"],
       ["本机验收表", "../planning/lock-02-first-slice.md#acceptance"]
     ]
   },
@@ -1136,7 +1138,7 @@
     "title": "加密群与高级恢复",
     "stage": "后续",
     "status": "待开始",
-    "note": "取得加密私聊与限时语义的实践证据后，评审加密群成员变更、历史共享与密钥备份恢复。",
+    "note": "已有加密私聊与限时语义的本机证据。下一步评审加密群成员变更、历史共享与密钥备份恢复。",
     "upstream": ["lock-01", "lock-02"],
     "sources": [
       ["实施依据 · LOCK-03", "../topics/privacy.md#lock-03"]
@@ -1488,13 +1490,14 @@
     "title": "加密私聊与限时消息",
     "stage": "P3",
     "status": "进行中",
-    "note": "加密私聊与恢复首片已在单台 Mac 验收。限时消息试验后端通过本机 API 验证，接续生产 Web 与限时快照联合验收。",
+    "note": "加密私聊、设备恢复与限时消息首片都已完成本机验收。真实成员、目标反代及辅助技术仍需按放行范围复核。",
     "upstream": ["auth-04", "lock-01", "lock-02"],
     "sources": [
       ["RadishChat 项目整体规划", "../planning/project-plan.md"],
       ["LOCK-01 加密私聊首片草案", "../planning/lock-01-first-slice.md"],
       ["LOCK-02 限时消息首片合同", "../planning/lock-02-first-slice.md"],
       ["LOCK-02 后端验证", "../records/2026-12-11-lock-02-backend.md"],
+      ["LOCK-02 Web 与快照联合验收", "../records/2026-12-11-lock-02-web.md"],
       ["LOCK-01 投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"],
       ["LOCK-01 浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"],
       ["LOCK-01 设备与实例恢复", "../records/2026-12-07-lock-01-recovery.md"],

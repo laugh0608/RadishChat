@@ -131,7 +131,8 @@ func (s *Server) routes() {
 			"name": "RadishChat", "apiVersion": 1, "registration": s.cfg.Registration != RegistrationOff,
 			"registrationInviteRequired": s.cfg.Registration == RegistrationInvite,
 			"radishLogin":                s.oidc != nil, "endToEndEncryption": false,
-			"encryptedChatPreview": s.cfg.EncryptionWeb,
+			"encryptedChatPreview":      s.cfg.EncryptionWeb,
+			"timedEncryptedChatPreview": s.cfg.EncryptionWeb && s.cfg.EncryptionTimedMessages,
 		})
 	})
 	s.mux.HandleFunc("POST /api/v1/register", s.register)

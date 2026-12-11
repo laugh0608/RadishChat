@@ -16,10 +16,12 @@ LOCK-01 第三批已通过本机验收。SQLite v14 记录保管于服务器的�
 
 当前开发验收使用单台 Mac、本机回环 HTTPS、临时 CA 和隔离浏览器。LOCK-01 加密私聊首片已完成本机验收，覆盖证书信任和主机名校验、双端核对、加密收发、回执重试、换机、历史恢复及配置回滚。候选由双开关控制，正式能力通告保持关闭。[本机 HTTPS 验收](../records/2026-12-07-lock-01-target-preflight.md)
 
+LOCK-02 首片已完成生产 Web、回环 HTTPS 与 SQLite v15 快照联合验收。逐条发送后 24 小时到期，覆盖准确回执重试、离线补拉、页面到期移除、迟到响应和混合密钥备份。恢复只返回获准的非限时历史。新建限时消息的候选开关默认关闭。[首片联合验收](../records/2026-12-11-lock-02-web.md)
+
 ## 接下来的事项
 
-1. 接续 LOCK-02 生产 Web。Go 和 SQLite v15 已接入发送后 24 小时到期、原回执重试、历史和信封过滤及备份隔离。Web 下一批实现显式限时发送、会话轮换、到期界面与空批次确认，再完成本机 HTTPS 和快照恢复联合验收。[首片合同](../planning/lock-02-first-slice.md) · [后端验证](../records/2026-12-11-lock-02-backend.md) · [本机验收表](../planning/lock-02-first-slice.md#acceptance)
-2. 实际邀请成员或对外部署时，按届时的 HTTPS 入口、浏览器及辅助技术安排 P2 内测和 LOCK-01 放行复核。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [外部部署复核](../../deploy/README.md#lock-01-target-acceptance)
+1. 汇总 P3 两个首片的本机出口与放行边界。依据已取得的一对一实践证据，评审 LOCK-03 的最小群聊场景、成员撤权、历史共享和恢复边界。[P3 阶段出口](../planning/project-plan.md#里程碑与阶段出口) · [LOCK-03](../topics/privacy.md#lock-03)
+2. 实际邀请成员或对外部署时，按届时的 HTTPS 入口、浏览器及辅助技术安排 P2 内测和 LOCK-01/02 放行复核。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [外部部署复核](../../deploy/README.md#lock-01-target-acceptance)
 3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
 
 ## 已有验收与待安排事项
