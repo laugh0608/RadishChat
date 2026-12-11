@@ -1,6 +1,6 @@
 # 当前状态
 
-规划更新日期 2026-12-11。[LOCK-02 首片合同](../planning/lock-02-first-slice.md) · [12 月 7 日提交与架构复核](../records/2026-12-07-development-review.md)
+规划更新日期 2026-12-11。[P3 本机出口复核](../records/2026-12-11-development-review.md) · [LOCK-03 首片评审草案](../planning/lock-03-first-slice.md)
 
 **P2 候选 `fd6232d` 已通过本机联合验收。** 同一 Linux ARM64 镜像完成 HTTPS 双实例验证，覆盖独立 Bot 接入与撤权、账号恢复、举报停用、受控导出、到期清理、快照恢复及固定样本迁移至 SQLite v11。[P2 候选联合验收](../records/2026-11-17-p2-local-joint-acceptance.md)
 
@@ -20,7 +20,7 @@ LOCK-02 首片已完成生产 Web、回环 HTTPS 与 SQLite v15 快照联合验�
 
 ## 接下来的事项
 
-1. 汇总 P3 两个首片的本机出口与放行边界。依据已取得的一对一实践证据，评审 LOCK-03 的最小群聊场景、成员撤权、历史共享和恢复边界。[P3 阶段出口](../planning/project-plan.md#里程碑与阶段出口) · [LOCK-03](../topics/privacy.md#lock-03)
+1. 按 LOCK-03 草案准备最小加密群隔离探针。先用锁定 SDK 核对群内准入设备与实际信封收件人，再验证三账号加入、移除、换机、历史下界和快照隔离。通过后形成实施合同。[首片评审草案](../planning/lock-03-first-slice.md) · [探针判据](../planning/lock-03-first-slice.md#probe)
 2. 实际邀请成员或对外部署时，按届时的 HTTPS 入口、浏览器及辅助技术安排 P2 内测和 LOCK-01/02 放行复核。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [外部部署复核](../../deploy/README.md#lock-01-target-acceptance)
 3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
 

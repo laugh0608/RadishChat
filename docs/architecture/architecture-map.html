@@ -170,11 +170,12 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 加密私聊与限时消息首片均通过单台 Mac 的 HTTPS 验收，后续评审加密群的最小场景。",
+    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 两个首片已复核本机出口及放行边界。加密群首片已形成评审草案，下一步验证精确的密钥收件人和成员边界。",
     "upstream": [],
     "sources": [
       ["当前状态", "../status/current.md"],
       ["12 月 7 日提交与架构复核", "../records/2026-12-07-development-review.md"],
+      ["12 月 11 日提交复核与 P3 本机出口", "../records/2026-12-11-development-review.md"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"],
       ["WEB-02 本机验收汇总", "../records/2026-12-01-web-02-acceptance.md"],
       ["P2 受邀小群本机演练", "../records/2026-12-01-p2-small-group-rehearsal.md"],
@@ -1137,11 +1138,13 @@
     "parent": "privacy",
     "title": "加密群与高级恢复",
     "stage": "后续",
-    "status": "待开始",
-    "note": "已有加密私聊与限时语义的本机证据。下一步评审加密群成员变更、历史共享与密钥备份恢复。",
-    "upstream": ["lock-01", "lock-02"],
+    "status": "进行中",
+    "note": "独立三人加密群已形成评审草案。产品实现待开始，先验证群准入设备、撤销换钥、历史下界和快照隔离。",
+    "upstream": ["lock-01", "lock-02", "msg-01", "msg-02", "auth-04", "ops-01"],
     "sources": [
-      ["实施依据 · LOCK-03", "../topics/privacy.md#lock-03"]
+      ["实施依据 · LOCK-03", "../topics/privacy.md#lock-03"],
+      ["最小加密群聊评审草案", "../planning/lock-03-first-slice.md"],
+      ["隔离探针与通过判据", "../planning/lock-03-first-slice.md#probe"]
     ]
   },
   {
@@ -1490,11 +1493,12 @@
     "title": "加密私聊与限时消息",
     "stage": "P3",
     "status": "进行中",
-    "note": "加密私聊、设备恢复与限时消息首片都已完成本机验收。真实成员、目标反代及辅助技术仍需按放行范围复核。",
+    "note": "加密私聊、设备恢复与限时消息首片的本机出口已归档。真实成员、目标反代及辅助技术待按放行范围复核。",
     "upstream": ["auth-04", "lock-01", "lock-02"],
     "sources": [
       ["RadishChat 项目整体规划", "../planning/project-plan.md"],
       ["LOCK-01 加密私聊首片草案", "../planning/lock-01-first-slice.md"],
+      ["P3 本机出口和放行边界", "../records/2026-12-11-development-review.md#p3-本机出口"],
       ["LOCK-02 限时消息首片合同", "../planning/lock-02-first-slice.md"],
       ["LOCK-02 后端验证", "../records/2026-12-11-lock-02-backend.md"],
       ["LOCK-02 Web 与快照联合验收", "../records/2026-12-11-lock-02-web.md"],
