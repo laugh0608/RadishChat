@@ -1,8 +1,13 @@
 // Run each phase in Bob's original Chrome tab, across container changes.
-async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}}) => {
-  const browser = bob.context().browser(), peers = [];
+async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reconnectAt}) => {
+  const sameOrigin = reconnectAt !== undefined;
+  const context = bob.context();
+  const [first, late] = context.pages();
+  if (sameOrigin) bob = first;
+  const browser = context.browser(), peers = [];
   const password = 'upgrade-fixture-only';
-  const text = id => phase === 'rollback' && id === 6 ? 'RC_UPGRADE_restored' : 'RC_UPGRADE_' + id;
+  const originalText = id => 'RC_UPGRADE_' + id;
+  const text = id => phase === 'rollback' && id >= 6 ? 'RC_UPGRADE_restored_' + id : originalText(id);
   const check = (ok, why) => { if (!ok) throw new Error(why); };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const range = (first, last) => Array.from({length:last-first+1}, (_,i) => first+i);
@@ -45,8 +50,10 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}}) => 
     check(result.more === more && same(result.messages.map(m => m.id), range(first,last)) &&
       result.messages.every(m => m.markdown === text(m.id)), 'history ' + query + ' differs');
   }
-  async function feed(last) {
-    const bodies = bob.locator('.message-feed article .markdown');
+  const visible = page => page.locator('.message-feed article .markdown');
+  const bundle = page => page.locator('script[type="module"][src]').getAttribute('src');
+  async function feed(last, page = bob) {
+    const bodies = visible(page);
     await bodies.nth(last-4).waitFor();
     check(same(await bodies.allTextContents(), range(4,last).map(text)), 'visible history differs');
   }
@@ -69,8 +76,8 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}}) => 
     await history(bob, '?after=0', 4, 5);
   }
 
-  async function dropReceipt() {
-    const cdp = await bob.context().newCDPSession(bob);
+  async function dropReceipt(page, id) {
+    const cdp = await context.newCDPSession(page);
     await cdp.send('Fetch.enable', {patterns:[{urlPattern:origin + '/api/v1' + messages(), requestStage:'Response'}]});
     const dropped = new Promise((resolve, reject) => {
       cdp.on('Fetch.requestPaused', async ({requestId, request, responseStatusCode}) => {
@@ -78,22 +85,113 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}}) => 
           if (request.method !== 'POST') return await cdp.send('Fetch.continueRequest', {requestId});
           check(responseStatusCode === 201, 'expected committed send');
           const {body, base64Encoded} = await cdp.send('Fetch.getResponseBody', {requestId});
-          const receipt = JSON.parse(base64Encoded ? await bob.evaluate(value => atob(value), body) : body);
-          check(receipt.id === 5 && receipt.markdown === text(5), 'wrong original receipt');
+          const receipt = JSON.parse(base64Encoded ? await page.evaluate(value => atob(value), body) : body);
+          check(receipt.id === id && receipt.markdown === text(id), 'wrong original receipt');
           await cdp.send('Fetch.failRequest', {requestId, errorReason:'Failed'});
           resolve({wire:request.postData, sentAt:receipt.sentAt});
         } catch (error) { reject(error); }
       });
     });
     try {
-      await editor.fill(text(5));
-      await button('发送').click();
-      const [original] = await Promise.all([dropped, button('重试发送').waitFor()]);
-      check(await editor.inputValue() === text(5), 'lost unconfirmed draft');
+      const input = page.locator('#message');
+      await input.fill(text(id));
+      await page.getByRole('button', {name:'发送', exact:true}).click();
+      const [original] = await Promise.all([dropped, page.getByRole('button', {name:'重试发送'}).waitFor()]);
+      check(await input.inputValue() === text(id), 'lost unconfirmed draft');
       return original;
     } finally {
       await cdp.detach();
     }
+  }
+
+  const draft = page => page.evaluate(key => JSON.parse(sessionStorage.getItem(key)),
+    'radishchat.draft.' + state.bob + ':' + state.room + ':' + state.current);
+  async function pending(page, id) {
+    const saved = await draft(page);
+    return saved?.text === originalText(id) && saved.requestId === state.requests[id] &&
+      await page.locator('#message').inputValue() === saved.text &&
+      await page.getByRole('button', {name:'重试发送'}).isVisible();
+  }
+  async function openHistory(page, last) {
+    await page.locator('#room-' + state.room).click();
+    await page.locator('.older').click();
+    await feed(last, page);
+  }
+  async function offline() {
+    await context.setOffline(true);
+    for (const page of context.pages()) await page.getByText('已离线', {exact:true}).waitFor();
+  }
+
+  async function revisit(page) {
+    // Chrome can combine a wire 304 with cached HTML into an apparent 200.
+    const cdp = await context.newCDPSession(page);
+    const dates = new Map(), statuses = new Map();
+    let documentId;
+    try {
+      await cdp.send('Network.enable');
+      cdp.on('Network.requestWillBeSent', event => {
+        if (event.type === 'Document' && event.request.url === origin + '/') documentId = event.requestId;
+      });
+      cdp.on('Network.requestWillBeSentExtraInfo', event => {
+        const header = Object.entries(event.headers).find(([key]) => key.toLowerCase() === 'if-modified-since');
+        if (header) dates.set(event.requestId, header[1]);
+      });
+      cdp.on('Network.responseReceivedExtraInfo', event => {
+        statuses.set(event.requestId, event.statusCode);
+      });
+      await page.reload();
+      const entry = await bundle(page);
+      check(entry === state.entry || entry === state.upgraded, 'unknown Web entry');
+      check(statuses.has(documentId), 'missing document response status');
+      return {since:dates.get(documentId), status:statuses.get(documentId), web:entry === state.entry ? 'P2' : 'P3'};
+    } finally {
+      await cdp.detach();
+    }
+  }
+
+  async function resumeLateTab(alice) {
+    // Restore real network access only after the other tab has installed the new session cookie.
+    await offline();
+    await late.unroute('**/api/v1/**');
+    for (let id = 7; id <= reconnectAt; id++) await send(alice, id);
+    const [list, read] = await Promise.all([
+      late.waitForResponse(r => r.url() === origin + '/api/v1/rooms' && r.status() === 200),
+      late.waitForResponse(r => r.url().startsWith(origin + '/api/v1' + messages()) && r.status() === 200),
+      context.setOffline(false),
+    ]);
+    const [room] = await list.json();
+    check(room.id === state.room && room.membershipId === state.current && room.lastMessageId === reconnectAt,
+      'wrong room on reconnect');
+    await late.getByText('已连接', {exact:true}).waitFor();
+    const after = new URL(read.url()).searchParams.get('after');
+    const received = (await read.json()).messages.length;
+    const initial = await visible(late).allTextContents();
+    const reused = range(6,58);
+    const oldAtReconnect = reused.filter(id => initial.includes(originalText(id))).length;
+    const pendingAtReconnect = await pending(late, 58);
+
+    // End every run just beyond the old cursor. Compare both UIs with authoritative history.
+    for (let id = reconnectAt + 1; id <= 59; id++) await send(alice, id);
+    await feed(59);
+    await late.getByText(text(59), {exact:true}).waitFor();
+    await history(alice, '?after=5', 6, 55, true);
+    await history(alice, '?after=55', 56, 59);
+    const bodies = await visible(late).allTextContents();
+    const old = reused.filter(id => bodies.includes(originalText(id))).length;
+    const missing = reused.filter(id => !bodies.includes(text(id))).length;
+    const mixed = !same(bodies, range(4,59).map(text));
+    const pendingAt59 = await pending(late, 58);
+    const reload = await revisit(late);
+    await openHistory(late, 59);
+    const pendingAfterReload = await pending(late, 58);
+    // Separate stale HTML from sessionStorage by loading a fresh P2 entry in the same tab.
+    await late.goto(origin + '/?rollback-late');
+    check(await bundle(late) === state.entry, 'wrong late Web control');
+    await openHistory(late, 59);
+    const pendingInP2 = await pending(late, 58);
+    await history(alice, '?after=59', 60, 59);
+    return {last:room.lastMessageId, after, received, oldAtReconnect, new6:initial.includes(text(6)), pendingAtReconnect,
+      old, missing, mixed, pendingAt59, reload, reloadHistory:true, pendingAfterReload, pendingInP2};
   }
 
   try {
@@ -101,7 +199,7 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}}) => 
       const alice = await user('alice'), carol = await user('carol');
       await user('bob', bob);
       state.bob = (await api(bob, '/me')).id;
-      state.entry = await bob.locator('script[type="module"][src]').getAttribute('src');
+      state.entry = await bundle(bob);
       state.room = (await api(alice, '/rooms/group', 201, {name:'Upgrade', usernames:['carol']})).id;
       await send(alice, 1);
       await api(alice, room() + '/members', 204, {username:'bob'});
@@ -119,24 +217,61 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}}) => 
       await bob.reload();
       await bob.locator('#room-' + state.room).click();
       await feed(4);
-      state.pending = await dropReceipt();
+      state.pending = await dropReceipt(bob, 5);
       await boundary();
       await history(alice, '', 1, 5);
       return {phase, state, checks:{chrome:browser.version(), lostReceipt:5, rejoined:true}};
     }
 
+    if (phase === 'prepare-tabs') {
+      state.upgraded = await bundle(bob);
+      check(state.upgraded && state.upgraded !== state.entry, 'missing P3 entry');
+      const other = await context.newPage();
+      await other.goto(origin);
+      await openHistory(other, 56);
+      state.requests = {};
+      for (const [page, id] of [[bob,57], [other,58]]) {
+        state.requests[id] = JSON.parse((await dropReceipt(page, id)).wire).requestId;
+        check(state.requests[id] && await pending(page, id), 'missing per-tab request');
+      }
+      await feed(58);
+      await feed(58, other);
+      await offline();
+      return {phase, state, checks:{offlineTabs:2, visibleThrough:58, lostReceipts:[57,58]}};
+    }
+
     if (phase === 'rollback') {
-      // Same host, different port and volume. Prove the old cookie reached the old binary.
-      const old = await bob.goto(origin + '/api/v1/me');
+      let old, firstReload, late401 = 0, latePosts = 0;
+      if (sameOrigin) {
+        check(context.pages().length === 2 && await pending(bob,57) && await pending(late,58), 'lost original tabs');
+        for (const page of [bob, late]) {
+          check(new URL(page.url()).origin === origin && !await page.evaluate(() => navigator.onLine), 'tab changed');
+        }
+        late.setDefaultTimeout(12000);
+        late.on('response', r => { if (r.status() === 401) late401++; });
+        late.on('request', r => { if (r.method() === 'POST' && r.url() === origin + '/api/v1' + messages()) latePosts++; });
+        await late.route('**/api/v1/**', route => route.abort('internetdisconnected'));
+        [old] = await Promise.all([
+          bob.waitForResponse(r => r.url() === origin + '/api/v1/rooms' && r.status() === 401),
+          context.setOffline(false),
+        ]);
+        await bob.getByLabel('用户名', {exact:true}).waitFor();
+        check(!await visible(bob).count() && !await editor.count() && !await draft(bob), '401 retained chat state');
+      } else {
+        old = await bob.goto(origin + '/api/v1/me');
+      }
       const header = await old.request().headerValue('cookie');
       check(header?.includes('__Host-radishchat_session=') && old.status() === 401, 'old session was not rejected');
-      await bob.goto(origin);
-      check(await bob.locator('script[type="module"][src]').getAttribute('src') === state.entry, 'wrong rollback Web');
+      if (sameOrigin) firstReload = await revisit(bob);
+      // Use an uncached URL for the control login. Keep its cookie and origin unchanged.
+      const control = await bob.goto(sameOrigin ? origin + '/?rollback-control' : origin);
+      check(await bundle(bob) === state.entry, 'wrong rollback Web');
       await bob.getByLabel('用户名', {exact:true}).fill('bob');
       await bob.getByLabel('密码', {exact:true}).fill(password);
       await button('登录').click();
       await bob.locator('#room-' + state.room).click();
       await feed(5);
+      check(!await editor.inputValue() && !await draft(bob), 'unexpected draft after login');
       check((await api(bob, '/me')).id === state.bob, 'different account');
       await boundary();
       const alice = await user('alice');
@@ -144,12 +279,22 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}}) => 
       await history(alice, '?after=5', 6, 5);
       await send(alice, 6);
       await feed(6);
+      if (sameOrigin) {
+        const result = await resumeLateTab(alice);
+        check(late401 === 0 && latePosts === 0, 'late tab saw 401 or tried to resend');
+        const p2Modified = await control.headerValue('last-modified');
+        const stale = firstReload.web !== 'P2' || result.reload.web !== 'P2' ||
+          result.oldAtReconnect > 0 || result.mixed || result.pendingAtReconnect ||
+          result.pendingAt59 || result.pendingAfterReload || result.pendingInP2;
+        return {phase, state:stale, checks:{oldSession:401, cleared:true, firstReload, p2Modified,
+          late401, latePosts, ...result}};
+      }
       return {phase, checks:{oldSession:401, originalHistory:5, bobHistory:[4,5], resumed:true}};
     }
 
     check(phase === 'v15', 'unknown phase');
     await bob.reload();
-    const entry = await bob.locator('script[type="module"][src]').getAttribute('src');
+    const entry = await bundle(bob);
     check(entry && entry !== state.entry, 'old Web bundle still loaded');
     const info = await api(bob, '/info');
     check(!info.registration && info.endToEndEncryption === false && info.encryptedChatPreview === false &&

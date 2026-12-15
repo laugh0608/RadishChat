@@ -6,7 +6,7 @@
 | 模块树、运行架构、上下游与进度快照 | [架构与进度图](architecture/architecture-map.html) |
 | 能力与子专题归属 | [专题地图](topics/README.md) |
 | 当前队列、阻塞与接续 | [当前状态](status/current.md) |
-| P3 稳定化 | [PR #5 回流与验收范围](records/2026-12-15-p3-stabilization.md) · [普通群从 P2 升级到 P3 及回退](records/2026-12-15-group-upgrade-rollback.md) |
+| P3 稳定化 | [PR #5 回流与验收范围](records/2026-12-15-p3-stabilization.md) · [普通群升级与跨端口回退](records/2026-12-15-group-upgrade-rollback.md) · [同地址回退混读复现](records/2026-12-15-same-origin-rollback.md) |
 | 后续三人加密群 | [立项评审与重审条件](records/2026-12-15-lock-03-project-review.md) · [实施合同](planning/lock-03-implementation-contract.md#review-decision) · [受限领钥与离线积压](records/2026-12-15-lock-03-restricted-delivery.md) · [邀请、设备核对与撤权](records/2026-12-15-lock-03-membership.md) · [混合备份与快照恢复](records/2026-12-15-lock-03-backup-isolation.md) |
 | 按计划转实施、验证与文档维护 | [协作规范](governance/collaboration.md) |
 | Git、CI、远端启用 | [仓库治理](governance/repository.md) |

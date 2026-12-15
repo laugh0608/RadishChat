@@ -44,6 +44,8 @@ Web 首次打开会话时读取最近一页。如果已确认会话为空，后�
 
 [普通群跨版本验收](../records/2026-12-15-group-upgrade-rollback.md#upgrade)覆盖 MSG-01-02、MSG-02-01 与 MSG-02-02。P2 发送后丢失回执，P3 重载后原样重试取回同一消息。重入成员断网后跨两页补齐 51 条，旧资格和旧游标均未解锁早期消息。回退到旧备份会改变可用历史，原库的游标不能证明恢复库中的同号消息内容一致。[回退实测](../records/2026-12-15-group-upgrade-rollback.md#rollback)
 
+[同地址回退](../records/2026-12-15-same-origin-rollback.md#tabs)中，恢复库最新消息为 6，旧页面查询 `after=58` 得到空页。待服务端写入第 59 条，页面直接把它接到旧历史之后，遗漏恢复库的第 6–58 条。原样重试与增量补拉均依赖历史连续，恢复旧快照时须另行判断这一前提。
+
 Bot 回复提交后与真人消息共用群内消息 ID 顺序、SSE 提示和本次成员历史下限。客户端在同一历史页区分真人作者和带 `kind: "bot"` 的作者。Bot 回复的授权和重试规则见 [回复 API](../api/v1.md#bot-command-replies)。
 
 独立加密私聊复用同一 SSE 更新提示。加密密文、设备信封和历史恢复各有 REST 入口，普通消息游标仍用于普通会话。加密的发送重试绑定恢复代次、房间和原发送设备，信封由接收设备验证后分批确认。[加密投递合同](../planning/lock-01-implementation-contract.md#delivery-and-sync) · [加密私聊 API](../api/v1.md#encrypted-direct-chat)

@@ -170,10 +170,11 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "P3 首片已随 PR #5 合入 master，b5bb988 已回流 dev。普通群跨版本升级与独立卷回退已通过本机验收。受邀小群待内测，本机可继续复核原地址回退时的页面状态。三人加密群建议暂缓立项。",
+    "note": "P3 首片已随 PR #5 合入 master，b5bb988 已回流 dev。普通群升级和跨端口回退通过，原地址回退复现历史混读和旧草稿残留，下一步评审修复方案。受邀小群待内测，三人加密群建议暂缓立项。",
     "upstream": [],
     "sources": [
       ["当前状态与接续事项", "../status/current.md#next-actions"],
+      ["同地址回退与多标签页混读", "../records/2026-12-15-same-origin-rollback.md"],
       ["普通小群从 P2 升级到 P3 及回退", "../records/2026-12-15-group-upgrade-rollback.md"],
       ["P3 稳定化与回流", "../records/2026-12-15-p3-stabilization.md"],
       ["三人加密群立项评审", "../records/2026-12-15-lock-03-project-review.md"],
@@ -194,7 +195,7 @@
       ["LOCK-01 设备与实例恢复", "../records/2026-12-07-lock-01-recovery.md"],
       ["LOCK-01 Web 候选", "../records/2026-12-07-lock-01-web.md"]
     ],
-    "focus": ["beta", "ops-01-04", "p3"]
+    "focus": ["beta", "web-01-02", "ops-01-04", "p3"]
   },
   {
     "id": "runtime",
@@ -671,11 +672,12 @@
     "title": "游标分页与同步",
     "stage": "P1",
     "status": "已完成",
-    "note": "REST 游标按序前翻和补拉。持续写入、断线和重新入群时，客户端只取当前授权数据。",
+    "note": "REST 游标按序前翻和补拉。普通断线和重入已验收。恢复旧库可能复用消息 ID，旧页面按原游标补拉会漏读同号新消息。",
     "upstream": ["msg-01-02", "sse"],
     "sources": [
       ["实施依据 · MSG-02-02", "../topics/messaging.md#msg-02-02"],
       ["升级后离线 51 条跨页补拉", "../records/2026-12-15-group-upgrade-rollback.md#upgrade"],
+      ["恢复库和旧游标的对照", "../records/2026-12-15-same-origin-rollback.md#tabs"],
       ["P1 消息分页与补拉验收", "../records/2026-11-15-message-paging-sync.md"]
     ]
   },
@@ -761,10 +763,11 @@
     "title": "发送恢复、撤权和重新加入",
     "stage": "P1",
     "status": "已完成",
-    "note": "断线或确认丢失时从草稿恢复。撤权清除已打开会话与在途状态，再入群重新加载。",
+    "note": "普通断线、确认丢失与撤权重入已验收。原地址回退时，晚恢复的标签页可能错过 401，混读历史并保留旧请求，待修复。",
     "upstream": ["web-01-01", "msg-02-02"],
     "sources": [
       ["实施依据 · WEB-01-02", "../topics/clients.md#web-01-02"],
+      ["双标签页重连与旧草稿", "../records/2026-12-15-same-origin-rollback.md#tabs"],
       ["P1 Web 发送恢复与群成员撤权验收", "../records/2026-11-15-web-recovery.md"]
     ]
   },
@@ -891,11 +894,12 @@
     "title": "备份恢复与重新登录",
     "stage": "P1–P3",
     "status": "已完成",
-    "note": "备份保留库版本，P2 旧备份无新版标记。普通群原卷升级保留资格，独立卷恢复后须重新登录。恢复加密结构至 v15 时生成新代次，隔离账号和密钥备份，保留到期标记并限制显式恢复范围。",
+    "note": "备份保留库版本，P2 旧备份无新版标记。独立卷恢复后旧会话失效。原地址回退仍需处理入口缓存和旧页面。恢复加密结构至 v15 时生成新代次，隔离账号和密钥备份，保留到期标记并限制显式恢复范围。",
     "upstream": ["ops-01-02", "auth-01-01", "ops-01-03"],
     "sources": [
       ["实施依据 · OPS-01-04", "../topics/deployment.md#ops-01-04"],
       ["P2 备份回退及同号消息差异", "../records/2026-12-15-group-upgrade-rollback.md#rollback"],
+      ["原地址回退时的入口缓存", "../records/2026-12-15-same-origin-rollback.md#entry"],
       ["P1 实例切换与 SQLite 恢复验收", "../records/2026-11-15-instance-switch-and-restore.md"],
       ["稳定主线 SQLite v11 恢复演练", "../records/2026-12-01-p2-small-group-rehearsal.md"],
       ["v14 设备与实例恢复验收", "../records/2026-12-07-lock-01-recovery.md"],

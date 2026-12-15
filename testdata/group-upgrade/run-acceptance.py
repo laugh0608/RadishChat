@@ -55,12 +55,13 @@ def instance(engine, tmp, cleanup, project, subnet, env):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    local = dict(env, RADISHCHAT_ACCEPTANCE_PORT=str(port), RADISHCHAT_ACCEPTANCE_SUBNET=subnet + ".0/24",
+    local = dict(env, RADISHCHAT_ACCEPTANCE_SUBNET=subnet + ".0/24",
                  RADISHCHAT_ACCEPTANCE_PROXY_IP=subnet + ".10")
 
-    def compose(*cmd, image=None, registration="off"):
+    def compose(*cmd, image=None, registration="off", public_port=port):
         return run(*engine, "compose", "-p", project, "-f", "compose.acceptance.yaml", "-f", "override.json",
                    *cmd, cwd=tmp, env=dict(local, RADISHCHAT_IMAGE=image or local["RADISHCHAT_IMAGE"],
+                                          RADISHCHAT_ACCEPTANCE_PORT=str(public_port),
                                           FIXTURE_REGISTRATION=registration))
 
     cleanup.callback(compose, "down", "--volumes", "--timeout", "3")
@@ -98,6 +99,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("p2", help="local image built from 6fc2d1e")
     parser.add_argument("p3", help="local image built from b5bb988")
+    parser.add_argument("--same-origin", type=int, nargs="?", const=6, choices=(6, 58, 59),
+                        help="reconnect the delayed tab at this restored message ID (default 6, exit 2 for stale state)")
     args = parser.parse_args()
     context = run("docker", "context", "show").decode().strip()
     endpoint = run("docker", "context", "inspect", context, "--format", "{{.Endpoints.docker.Host}}")
@@ -173,15 +176,31 @@ def main():
 
         source(*up, image=p3)
         phase("v15", state=state)
+        if args.same_origin:
+            state = phase("prepare-tabs", state=state)
         source("stop", "chat-a", image=p3)
-        after = check_db(tmp / "after.sqlite", maintenance(engine, source, p3, backup), 15, 56, marker=0x5243424B)
+        after = check_db(tmp / "after.sqlite", maintenance(engine, source, p3, backup),
+                         15, 58 if args.same_origin else 56, marker=0x5243424B)
         require(after[0] == before[0] and after[1][:5] == before[1], "upgrade changed original membership or history")
 
-        restored(*up)
-        phase("rollback", state=state, origin=rollback)
         check_logs(source, p3)
+        if args.same_origin:
+            source("stop", "caddy", image=p3)
+            # Keep the restored volume and its pinned certificate, change both proxy and public URL.
+            restored(*up, "caddy", public_port=origin.rsplit(":", 1)[1])
+            stale = phase("rollback", state=state, origin=origin, reconnectAt=args.same_origin)
+            require(isinstance(stale, bool), "missing two-tab diagnosis")
+        else:
+            restored(*up)
+            phase("rollback", state=state, origin=rollback)
         check_logs(restored, p2)
-    print("GROUP_UPGRADE_ROLLBACK_PASSED")
+    if args.same_origin:
+        if stale:
+            print("GROUP_SAME_ORIGIN_STALE_STATE")
+            raise SystemExit(2)
+        print("GROUP_SAME_ORIGIN_CLEAN")
+    else:
+        print("GROUP_UPGRADE_ROLLBACK_PASSED")
 
 
 if __name__ == "__main__":
