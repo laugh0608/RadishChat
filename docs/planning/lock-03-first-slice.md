@@ -1,10 +1,12 @@
 # LOCK-03 最小加密群聊评审草案
 
-2026-12-11 起草，2026-12-12 明确评审范围。评审基线 `7783a44`。方案草案待评审，产品实现待开始。问题是同实例的三人加密群能否在新增、离开或换机后继续收发，并维持每次加入和设备变更的历史边界。[LOCK-03](../topics/privacy.md#lock-03) · [P3 本机出口](../records/2026-12-11-development-review.md#p3-本机出口) · [隔离探针记录](../records/2026-12-11-lock-03-group-probe.md)
+2026-12-11 以 `7783a44` 起草，12 月 12 日明确评审范围。12 月 15 日已完成[实施合同评审](lock-03-implementation-contract.md#review-decision)，建议暂缓编码，是否实施待项目所有者决定。本页保留最初方案、协议比较和探针判据。后续行为与验收以[实施合同](lock-03-implementation-contract.md)为评审依据。[LOCK-03](../topics/privacy.md#lock-03) · [P3 本机出口](../records/2026-12-11-development-review.md#p3-本机出口) · [隔离探针记录](../records/2026-12-11-lock-03-group-probe.md)
 
 <a id="review-decision"></a>
 
 ## 评审范围与出口
+
+本轮结果见[需求与结论](lock-03-implementation-contract.md#review-decision)、[收件人及回执顺序](lock-03-implementation-contract.md#delivery)、[换钥成本](lock-03-implementation-contract.md#rotation)和[分批验收矩阵](lock-03-implementation-contract.md#acceptance)。以下为评审输入。
 
 本轮只起草并评审同一实例、三名成员、每人一台设备的 Web 文本群实施合同。先写明普通小群和加密私聊不能满足的使用需要，区分已有反馈与假设。邀请、逐对核对、换机后重新准入和恢复时重新建群，分别说明成员要做什么、谁负责维护以及可能丢失哪些历史。
 

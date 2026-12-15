@@ -1,10 +1,12 @@
 # 当前状态
 
-规划更新日期 2026-12-12。[12 月 11 日开发复核与 P3 本机出口](../records/2026-12-11-development-review.md) · [LOCK-03 首片评审草案](../planning/lock-03-first-slice.md)
+规划更新日期 2026-12-15。[P3 稳定化与回流](../records/2026-12-15-p3-stabilization.md) · [LOCK-03 实施合同评审](../planning/lock-03-implementation-contract.md#review-decision)
+
+**当前稳定主线为 `b5bb988`。** [PR #5](https://github.com/laugh0608/RadishChat/pull/5) 的四项检查通过，候选 `9a159bc` 已合入 `master` 并快进回流至 `dev`。加密私聊和 24 小时限时消息已通过本机首片验收。候选开关默认关闭，正式能力位 `endToEndEncryption` 保持 `false`。目标环境与真实成员仍待复验。[本机出口与放行条件](../records/2026-12-11-development-review.md#p3-本机出口)
 
 **P2 候选 `fd6232d` 已通过本机联合验收。** 同一 Linux ARM64 镜像完成 HTTPS 双实例验证，覆盖独立 Bot 接入与撤权、账号恢复、举报停用、受控导出、到期清理、快照恢复及固定样本迁移至 SQLite v11。[P2 候选联合验收](../records/2026-11-17-p2-local-joint-acceptance.md)
 
-当前稳定候选 `6fc2d1e` 已合入 `master` 并回流 `dev`。WEB-02 的四项本机证据已汇总，同一候选已完成 HTTPS 小群、备份恢复以及举报停用、账号恢复和受控导出的本机演练。当前按单人本机推进，真实内测等待受邀成员和目标实例。[稳定化 PR #4](https://github.com/laugh0608/RadishChat/pull/4) · [WEB-02 验收汇总](../records/2026-12-01-web-02-acceptance.md) · [本机维护复验](../records/2026-12-01-p2-small-group-rehearsal.md#maintenance-rehearsal)
+P2 稳定候选 `6fc2d1e` 已合入 `master` 并回流 `dev`。WEB-02 的四项本机证据已汇总，同一候选已完成 HTTPS 小群、备份恢复以及举报停用、账号恢复和受控导出的本机演练。当前按单人本机推进，真实内测等待受邀成员和目标实例。[稳定化 PR #4](https://github.com/laugh0608/RadishChat/pull/4) · [WEB-02 验收汇总](../records/2026-12-01-web-02-acceptance.md) · [本机维护复验](../records/2026-12-01-p2-small-group-rehearsal.md#maintenance-rehearsal)
 
 同一候选上的独立 `pingbot` 已验证群主安装、跨账号审批、窄屏命令、轮换后续读及撤权。已发送的 Bot 回复在撤权后仍随群历史保留。[独立 Bot 复验](../records/2026-12-01-p2-small-group-rehearsal.md#bot-rehearsal)
 
@@ -18,15 +20,15 @@ LOCK-01 第三批已通过本机验收。SQLite v14 记录保管于服务器的�
 
 LOCK-02 首片已完成生产 Web、回环 HTTPS 与 SQLite v15 快照联合验收。逐条发送后 24 小时到期，覆盖准确回执重试、离线补拉、页面到期移除、迟到响应和混合密钥备份。恢复只返回获准的非限时历史。新建限时消息的候选开关默认关闭。[首片联合验收](../records/2026-12-11-lock-02-web.md)
 
-LOCK-03 已完成锁定 SDK 的收件人试验和三账号回环 Chrome 探针。SDK 同批生成了群外受信任设备的信封。夹具筛选到准入设备，混合请求整批未确认，换钥后可继续收发。成员变更、换机、重试与旧快照隔离已在夹具验证，产品实现待开始。[隔离探针记录](../records/2026-12-11-lock-03-group-probe.md)
+LOCK-03 三人加密群已完成隔离探针与实施合同评审。SDK 在同一批中生成了群外受信任设备的信封，夹具只投递准入目标，混合请求整批未确认，换钥后可继续收发。正式领钥和撤权、群内 SAS、长离线积压及群密钥备份排除仍待验证。评审建议暂缓编码，方案仍为草案。[隔离探针记录](../records/2026-12-11-lock-03-group-probe.md) · [评审结论](../planning/lock-03-implementation-contract.md#review-decision)
 
 <a id="next-actions"></a>
 
 ## 接下来的事项
 
-1. **LOCK-03 本轮限于三人群实施合同评审。** 写明拟解决的沟通问题，结合已有隔离探针评估收件人边界和维护成本，按[评审范围与出口](../planning/lock-03-first-slice.md#review-decision)记录是否建议实施、缩小范围或暂缓。评审结束后单独决定是否实施。P3 继续按[既定条件](../planning/project-plan.md#里程碑与阶段出口)验收一对一加密私聊和限时消息。
-2. **具备目标实例、受邀成员和授权时优先验证日常小群。** 使用同一候选，让成员完成一次原本就要进行的讨论。记录能否自行入群、离线后接上话题、有无漏读或重试困惑、哪里需要协助以及是否愿意继续用。维护者另验备份恢复和数据治理，Bot 开发者按公开说明复核接入与撤权。依据实际 HTTPS 入口、浏览器和辅助技术独立复核 LOCK-01/02 放行条件。条件未齐时保留本机候选状态，内测不依赖 LOCK-03 实现。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance) · [外部部署复核](../../deploy/README.md#lock-01-target-acceptance)
-3. 发版或项目所有者主动要求合入 `master` 时，按实际候选复核与 `fd6232d` 的产品差异及验收证据。[稳定化与回流](../adr/0002-branch-pr-rulesets.md#稳定化与回流)
+1. **由项目所有者决定是否推进 LOCK-03。** 建议先确认三人共同讨论中哪些场景需要比普通群更强的正文保护，以及成员能否接受逐对核对和换机后历史缺口。若决定继续，第一批限定为受限领钥、混合信封与离线队列验证，记录是否能精确投递、积压后恢复和安全重试，再决定是否接入产品。[重审条件](../planning/lock-03-implementation-contract.md#review-decision) · [分批验收](../planning/lock-03-implementation-contract.md#acceptance)
+2. **具备目标实例、受邀成员和授权时优先验证日常小群。** 让成员完成一次实际讨论，观察自主入群、断线续聊、漏读与重试、需要协助的步骤和回访意愿。只记录脱敏反馈。维护者另验备份恢复和数据治理，Bot 开发者复核接入与撤权。内测可独立于 LOCK-03 推进。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance)
+3. **P3 保留本机候选状态。** 拟对外放行时，用同一待放行产物在目标 HTTPS 入口复核资源、回滚和隐私提示，再按成员实际设备、浏览器与辅助技术验证 LOCK-01/02。当前各项本机证据沿用其原版本。[版本与证据](../records/2026-12-15-p3-stabilization.md) · [外部部署复核](../../deploy/README.md#lock-01-target-acceptance)
 
 ## 已有验收与待安排事项
 

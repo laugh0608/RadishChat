@@ -43,7 +43,7 @@ P2 普通群举报保存消息引用，具有部署维护权限的人员可在�
 
 ## LOCK-03 加密群与高级恢复
 
-- 阶段与状态：后续。SDK 收件人和三账号隔离探针已完成，下一步形成实施合同，产品实现待开始。[首片评审草案](../planning/lock-03-first-slice.md) · [隔离探针记录](../records/2026-12-11-lock-03-group-probe.md)
-- 范围：先评审同实例独立的三人最小加密群，从本次成员和设备准入后开始收发。首片恢复方案建议重新建群并核对设备，历史共享和群密钥备份另行评审。
+- 阶段与状态：后续。SDK 收件人、三账号隔离探针及实施合同评审已完成。方案仍为草案，产品实现待开始。评审建议暂缓编码，由项目所有者决定是否推进。[评审结论与重审条件](../planning/lock-03-implementation-contract.md#review-decision) · [原始草案](../planning/lock-03-first-slice.md) · [隔离探针记录](../records/2026-12-11-lock-03-group-probe.md)
+- 范围：同实例邀请制 Web 文本群，三名本地成员各用一台设备，逐对核对。从本次成员与设备资格中较晚的准入点之后开始收发。换机重新核对，实例恢复后重建群，群历史与群密钥不进入私聊恢复路径。
 - 依赖与基础：已取得 LOCK-01/02 本机实践证据。参考 MSG-01 的本次加入边界，复用 AUTH-04 的设备资格和 OPS-01 的快照流程。[P3 本机出口](../records/2026-12-11-development-review.md#p3-本机出口)
-- 验收：用隔离探针核对收件人限定、加入、退出、失窃、离线重试和数据恢复，分别评估群授权及旧密钥的实际可读范围。[探针判据](../planning/lock-03-first-slice.md#probe)
+- 验收：若决定推进，先验证受限领钥、SDK 混合请求与长离线积压，再验证群内 SAS、正式撤权、回执重试、备份排除、旧快照隔离及现有会话兼容。逐条换钥作为优先验证方案。[换钥成本](../planning/lock-03-implementation-contract.md#rotation) · [实施顺序与验收矩阵](../planning/lock-03-implementation-contract.md#acceptance)
