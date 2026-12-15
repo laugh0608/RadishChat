@@ -14,9 +14,8 @@ import (
 )
 
 // Fixed identifiers let the SDK share its directory with the original probe.
-// Only the admitted pairs have direct rooms. Upload, activation and one-time
-// key claims use the unmodified HTTPS handlers, without a product group API.
-func lock03ClaimFixture(t *testing.T, i instance) {
+// Both probes upload and activate via the unmodified HTTPS handlers.
+func lock03DeviceFixture(t *testing.T, i instance) {
 	t.Helper()
 	exec := func(query string, args ...any) {
 		t.Helper()
@@ -33,12 +32,6 @@ func lock03ClaimFixture(t *testing.T, i instance) {
 			SELECT id,account,epoch,'pending',?,unixepoch()+900,unixepoch()+3600
 			FROM lock03_devices CROSS JOIN encryption_instance WHERE id=?`, digest(tokens[id]), id)
 	}
-	for _, pair := range [][2]string{{"A1", "B1"}, {"A1", "C1"}, {"B1", "C1"}} {
-		a, b := pair[0], pair[1]
-		exec(`INSERT INTO encryption_rooms SELECT ?,min(a.account,b.account),max(a.account,b.account)
-			FROM lock03_devices a CROSS JOIN lock03_devices b WHERE a.id=? AND b.id=?`, a+b, a, b)
-		exec(`INSERT INTO encryption_device_pairs SELECT ?,?,?,epoch FROM encryption_instance`, a+b, a, b)
-	}
 	i.s.mux.HandleFunc("POST /lock03-credentials", i.s.withUser(func(w http.ResponseWriter, r *http.Request, u user) {
 		var id string
 		if err := i.s.db.QueryRowContext(r.Context(), `SELECT id FROM lock03_devices WHERE account=? AND session_hash=?`,
@@ -50,6 +43,20 @@ func lock03ClaimFixture(t *testing.T, i instance) {
 		i.s.setCookie(w, encryptionDeviceCookie, tokens[id], "/", 3600)
 		w.WriteHeader(http.StatusNoContent)
 	}))
+}
+
+// Only the first batch uses private rooms to restrict one-time key claims.
+func lock03ClaimFixture(t *testing.T, i instance) {
+	t.Helper()
+	lock03DeviceFixture(t, i)
+	for _, pair := range [][2]string{{"A1", "B1"}, {"A1", "C1"}, {"B1", "C1"}} {
+		a, b := pair[0], pair[1]
+		if _, err := i.s.db.Exec(`INSERT INTO encryption_rooms SELECT ?,min(a.account,b.account),max(a.account,b.account)
+			FROM lock03_devices a CROSS JOIN lock03_devices b WHERE a.id=? AND b.id=?;
+			INSERT INTO encryption_device_pairs SELECT ?,?,?,epoch FROM encryption_instance`, a+b, a, b, a+b, a, b); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func checkLock03Envelopes(r *http.Request, tx *sql.Tx, m lock03Access, envelopes []encryptionEnvelope) error {

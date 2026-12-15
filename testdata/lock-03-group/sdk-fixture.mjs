@@ -79,8 +79,8 @@ export function createSDK(sdk, directory, takeKey) {
       return {requested: requested.sort(), claimed: claimed.sort()};
     }
 
-    async function prepare(room, devices, body) {
-      const claims = await establish(devices);
+    async function prepare(room, devices, body, take) {
+      const claims = await establish(devices, take);
       const users = userIds(devices);
       const settings = new EncryptionSettings();
       settings.algorithm = EncryptionAlgorithm.MegolmV1AesSha2;
@@ -122,7 +122,7 @@ export function createSDK(sdk, directory, takeKey) {
       return (await machine.outgoingRequests()).filter(request => request.event_type === 'm.room.encrypted').length;
     }
 
-    return {upload, verify, establish, prepare, receive, read, ack, outgoingShares,
+    return {upload, verify, establish, prepare, receive, read, ack, outgoingShares, track, machine, sync,
       rotate: room => machine.invalidateGroupSession(new RoomId(room)), close: () => machine.close()};
   };
 }

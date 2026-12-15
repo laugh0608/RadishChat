@@ -33,6 +33,7 @@ CREATE TABLE lock03_members (
 CREATE TABLE lock03_messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT NOT NULL REFERENCES lock03_rooms, sender TEXT NOT NULL,
   admission INTEGER NOT NULL, request_id TEXT NOT NULL, fingerprint BLOB NOT NULL, session_id TEXT NOT NULL, ciphertext TEXT NOT NULL,
+  sent_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec')*1000 AS INTEGER)),
   UNIQUE(room,sender,request_id), UNIQUE(room,sender,session_id)
 );
 CREATE TABLE lock03_envelopes (
@@ -51,11 +52,12 @@ BEGIN SELECT RAISE(ABORT,'injected fixture envelope failure'); END;
 type lock03Probe struct {
 	*Server
 	restricted bool
+	membership bool
 }
 
 type lock03Access struct {
-	room, device, epoch               string
-	owner, revision, admission, floor int64
+	room, device, epoch                            string
+	owner, revision, admission, floor, joinedAfter int64
 }
 
 func (p lock03Probe) room(w http.ResponseWriter, r *http.Request, u user, run func(*sql.Tx, lock03Access) error) bool {
@@ -84,6 +86,24 @@ func (p lock03Probe) room(w http.ResponseWriter, r *http.Request, u user, run fu
 		if err != nil {
 			return err
 		}
+		if p.membership {
+			d, err := lookupEncryptionDevice(ctx, tx, u.ID, encryptionDeviceToken(r))
+			if err != nil {
+				return err
+			}
+			if d.ID != view.device || d.State != "active" {
+				return errEncryptionDevice
+			}
+			err = tx.QueryRowContext(ctx, "SELECT joined_after FROM lock03_accounts WHERE room=? AND account=?",
+				view.room, u.ID).Scan(&view.joinedAfter)
+			if errors.Is(err, sql.ErrNoRows) {
+				return errMissing
+			}
+			if err != nil {
+				return err
+			}
+			view.floor = max(view.floor, view.joinedAfter)
+		}
 		return run(tx, view)
 	})
 	if err != nil {
@@ -101,7 +121,8 @@ func (p lock03Probe) roster(w http.ResponseWriter, r *http.Request, u user) {
 		targets, err = lock03Targets(r, tx, m)
 		return err
 	}) {
-		reply(w, 200, map[string]any{"targets": targets, "epoch": view.epoch, "revision": view.revision})
+		reply(w, 200, map[string]any{"targets": targets, "epoch": view.epoch, "revision": view.revision,
+			"admission": view.admission, "floor": view.floor, "joinedAfter": view.joinedAfter})
 	}
 }
 
@@ -174,6 +195,7 @@ func (p lock03Probe) send(w http.ResponseWriter, r *http.Request, u user) {
 	var input struct {
 		Epoch      string               `json:"epoch"`
 		Revision   int64                `json:"revision"`
+		Admission  int64                `json:"admission"`
 		RequestID  string               `json:"requestId"`
 		Ciphertext json.RawMessage      `json:"ciphertext"`
 		Envelopes  []encryptionEnvelope `json:"envelopes"`
@@ -192,17 +214,20 @@ func (p lock03Probe) send(w http.ResponseWriter, r *http.Request, u user) {
 		return
 	}
 	fingerprint := sha256.Sum256(canonical)
-	var id int64
+	var id, sentAt int64
 	status := http.StatusOK
 	ctx := r.Context()
 	if p.room(w, r, u, func(tx *sql.Tx, m lock03Access) error {
 		if input.Epoch != m.epoch {
 			return errEncryptionEpoch
 		}
+		if input.Admission != m.admission {
+			return errRequestConflict
+		}
 		var admission int64
 		var previous []byte
-		err := tx.QueryRowContext(ctx, `SELECT id,admission,fingerprint FROM lock03_messages
-			WHERE room=? AND sender=? AND request_id=?`, m.room, m.device, input.RequestID).Scan(&id, &admission, &previous)
+		err := tx.QueryRowContext(ctx, `SELECT id,sent_at,admission,fingerprint FROM lock03_messages
+			WHERE room=? AND sender=? AND request_id=?`, m.room, m.device, input.RequestID).Scan(&id, &sentAt, &admission, &previous)
 		if err == nil {
 			if admission == m.admission && slices.Equal(previous, fingerprint[:]) {
 				return nil
@@ -241,8 +266,8 @@ func (p lock03Probe) send(w http.ResponseWriter, r *http.Request, u user) {
 			return errEncryptionSession
 		}
 		if err := tx.QueryRowContext(ctx, `INSERT INTO lock03_messages(room,sender,admission,request_id,fingerprint,session_id,ciphertext)
-			VALUES(?,?,?,?,?,?,?) RETURNING id`, m.room, m.device, m.admission, input.RequestID, fingerprint[:],
-			content.SessionID, string(input.Ciphertext)).Scan(&id); err != nil {
+			VALUES(?,?,?,?,?,?,?) RETURNING id,sent_at`, m.room, m.device, m.admission, input.RequestID, fingerprint[:],
+			content.SessionID, string(input.Ciphertext)).Scan(&id, &sentAt); err != nil {
 			return err
 		}
 		for _, e := range input.Envelopes {
@@ -253,7 +278,7 @@ func (p lock03Probe) send(w http.ResponseWriter, r *http.Request, u user) {
 		status = http.StatusCreated
 		return nil
 	}) {
-		reply(w, status, map[string]int64{"id": id})
+		reply(w, status, map[string]int64{"id": id, "sentAt": sentAt})
 	}
 }
 
@@ -350,7 +375,12 @@ func (p lock03Probe) ack(w http.ResponseWriter, r *http.Request, u user) {
 
 func (p lock03Probe) installRoutes() {
 	p.mux.HandleFunc("GET "+lock03Path+"/roster", p.withUser(p.roster))
-	p.mux.HandleFunc("POST "+lock03Path+"/roster", p.withUser(p.changeRoster))
+	if p.membership {
+		p.mux.HandleFunc("POST "+lock03Path+"/members", p.withUser(p.members))
+		p.mux.HandleFunc("POST "+lock03Path+"/claim", p.withUser(p.claim))
+	} else {
+		p.mux.HandleFunc("POST "+lock03Path+"/roster", p.withUser(p.changeRoster))
+	}
 	p.mux.HandleFunc("POST "+lock03Path+"/send", p.withUser(p.send))
 	p.mux.HandleFunc("GET "+lock03Path+"/pull", p.withUser(p.pull))
 	p.mux.HandleFunc("POST "+lock03Path+"/ack", p.withUser(p.ack))
@@ -363,6 +393,7 @@ func lock03BrowserAssets(t *testing.T, s *Server) {
 	sdk := filepath.Join(repo, "web", "node_modules", "@matrix-org", "matrix-sdk-crypto-wasm")
 	for name, file := range map[string]string{
 		"browser.mjs": filepath.Join(fixture, "browser.mjs"), "sdk-fixture.mjs": filepath.Join(fixture, "sdk-fixture.mjs"),
+		"sas-fixture.mjs":                        filepath.Join(fixture, "sas-fixture.mjs"),
 		"sdk/index.mjs":                          filepath.Join(sdk, "index.mjs"),
 		"sdk/pkg/matrix_sdk_crypto_wasm_bg.js":   filepath.Join(sdk, "pkg", "matrix_sdk_crypto_wasm_bg.js"),
 		"sdk/pkg/matrix_sdk_crypto_wasm_bg.wasm": filepath.Join(sdk, "pkg", "matrix_sdk_crypto_wasm_bg.wasm"),
