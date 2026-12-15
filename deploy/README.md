@@ -142,7 +142,9 @@ radishchat ops data prune
 
 ## SQLite 备份、恢复与升级回退
 
-`radishchat backup <备份文件>` 从 `RADISHCHAT_DATABASE` 生成保留原库版本的备份文件，服务拒绝直接从备份启动。`radishchat restore <备份文件>` 向该变量指定的新路径恢复。当前开发版本支持 v1 至 v15，检查 SQLite 完整性和外键，拒绝覆盖数据库及其辅助文件。副本使用 `0600`，清除登录会话、未完成的 OIDC 流程、恢复码、Bot 凭据及授权。账号状态、普通聊天、Bot 作者、举报和维护审计按快照保留。[本机维护审计](#maintenance-audit) · [账号恢复设计](../docs/topics/identity.md#auth-03-local-design)
+`radishchat backup <备份文件>` 从 `RADISHCHAT_DATABASE` 生成保留原库版本的备份文件。`radishchat restore <备份文件>` 向该变量指定的新路径恢复。当前开发版本支持 v1 至 v15，检查 SQLite 完整性和外键，拒绝覆盖数据库及其辅助文件。副本使用 `0600`，清除登录会话、未完成的 OIDC 流程、恢复码、Bot 凭据及授权。账号状态、普通聊天、Bot 作者、举报和维护审计按快照保留。[本机维护审计](#maintenance-audit) · [账号恢复设计](../docs/topics/identity.md#auth-03-local-design)
+
+**始终用 `restore` 恢复到新路径，保留原备份。** 当前版本的 `backup` 写入 SQLite 应用标记 `RCBK`，服务拒绝直接从带此标记的文件启动。P2 版本 `6fc2d1e` 生成的备份没有该标记，不能依赖启动检查识别旧备份。记录备份时所用的镜像和时间，回退前核对备份后的写入及账号处置。旧库可能再次分配升级后用过的消息 ID。[P2 至 P3 普通群回退实测](../docs/records/2026-12-15-group-upgrade-rollback.md#rollback)
 
 备份含 v12 起的加密结构时，`restore` 将恢复库升级至 v15，生成新加密代次，清除旧设备凭据、配对、一次性公钥、SAS 事件、待投递信封和游标。已提交密文保留原代次和到期标记，快照中的账号及密钥备份版本进入隔离。限时消息处于显式历史恢复范围之外。v1 至 v11 的恢复副本保留原版本。正常重启沿用活动库的有效账号、设备和 Bot 授权、加密代次、待投递信封、游标和原到期时间。[加密实例恢复合同](../docs/planning/lock-01-implementation-contract.md#snapshot-and-key-backup) · [限时消息首片合同](../docs/planning/lock-02-first-slice.md)
 

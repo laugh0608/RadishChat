@@ -1,8 +1,10 @@
 # 当前状态
 
-规划更新日期 2026-12-15。[接下来的事项](#next-actions) · [P3 稳定化与回流](../records/2026-12-15-p3-stabilization.md) · [LOCK-03 立项评审](../records/2026-12-15-lock-03-project-review.md)
+规划更新日期 2026-12-15。[接下来的事项](#next-actions) · [普通小群升级与回退](../records/2026-12-15-group-upgrade-rollback.md) · [P3 稳定化与回流](../records/2026-12-15-p3-stabilization.md) · [LOCK-03 立项评审](../records/2026-12-15-lock-03-project-review.md)
 
 **当前稳定主线为 `b5bb988`。** [PR #5](https://github.com/laugh0608/RadishChat/pull/5) 的四项检查通过，候选 `9a159bc` 已合入 `master` 并快进回流至 `dev`。加密私聊和 24 小时限时消息已通过本机首片验收。候选开关默认关闭，正式能力位 `endToEndEncryption` 保持 `false`。目标环境与真实成员仍待复验。[本机出口与放行条件](../records/2026-12-11-development-review.md#p3-本机出口)
+
+**普通小群从 P2 升级到 P3 及回退已通过本机验收。** `6fc2d1e` 的 v11 原卷由 `b5bb988` 升至 v15，重入边界不变，丢失回执的原请求只产生一条消息，离线 51 条跨两页补齐。用 P2 将升级前备份恢复到独立卷，旧会话失效，重新登录后只能读到备份时的获准历史。两个库都发出了 ID 6，正文不同。本次使用两个回环端口，加密候选开关关闭。[实测与复跑](../records/2026-12-15-group-upgrade-rollback.md)
 
 **P2 候选 `fd6232d` 已通过本机联合验收。** 同一 Linux ARM64 镜像完成 HTTPS 双实例验证，覆盖独立 Bot 接入与撤权、账号恢复、举报停用、受控导出、到期清理、快照恢复及固定样本迁移至 SQLite v11。[P2 候选联合验收](../records/2026-11-17-p2-local-joint-acceptance.md)
 
@@ -20,7 +22,7 @@ LOCK-01 第三批已通过本机验收。SQLite v14 记录保管于服务器的�
 
 LOCK-02 首片已完成生产 Web、回环 HTTPS 与 SQLite v15 快照联合验收。逐条发送后 24 小时到期，覆盖准确回执重试、离线补拉、页面到期移除、迟到响应和混合密钥备份。恢复只返回获准的非限时历史。新建限时消息的候选开关默认关闭。[首片联合验收](../records/2026-12-11-lock-02-web.md)
 
-**LOCK-03 三人加密群已完成立项评审，建议暂缓。** 项目所有者确认暂无优先场景。三批隔离验证已结束，保留每人一台设备的草案，未进入产品编码。[立项评审与重审条件](../records/2026-12-15-lock-03-project-review.md) · [实施合同](../planning/lock-03-implementation-contract.md#review-decision)
+**LOCK-03 三人加密群已完成立项评审，建议暂缓。** `9e577a4` 记录了评审结论。项目所有者确认暂无优先场景。三批隔离验证已结束，保留每人一台设备的草案，未进入产品编码。[立项评审与重审条件](../records/2026-12-15-lock-03-project-review.md) · [实施合同](../planning/lock-03-implementation-contract.md#review-decision)
 
 第一批 `22bab5d` 验证了受限领钥、缺失目标时停止发送及重载补领。C1 离线积压至试验上限 1,000 份后，20 页解密确认再重试仅新增一条。[早期探针](../records/2026-12-11-lock-03-group-probe.md) · [第一批证据与限制](../records/2026-12-15-lock-03-restricted-delivery.md)
 
@@ -33,7 +35,7 @@ LOCK-02 首片已完成生产 Web、回环 HTTPS 与 SQLite v15 快照联合验�
 ## 接下来的事项
 
 1. **具备目标实例、受邀成员和授权时优先验证日常小群。** 让成员完成一次实际讨论，观察自主入群、断线续聊、漏读与重试、需要协助的步骤和回访意愿。维护者另验备份恢复和数据治理，Bot 开发者复核接入与撤权。若成员因正文可见范围转述或放弃讨论，按[重审条件](../records/2026-12-15-lock-03-project-review.md#revisit)记录脱敏反馈。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance)
-2. **等待内测条件时，建议在本机演练普通小群从 P2 升级到 P3 及回退。** 用 `6fc2d1e` 的合成 v11 小群留存升级前备份，关闭加密候选开关，以 `b5bb988` 升级到 v15。核对成员重入后的历史边界、断线补拉和原请求重试。另将升级前备份恢复至新路径，用原版核对旧会话失效、重新登录和备份时的历史范围。记录两个产物身份。这项建议补充[已有私聊迁移测试](../../internal/chat/encryption_devices_test.go)和[分版本验收](../records/2026-12-15-p3-stabilization.md)，按[升级与回退说明](../../deploy/README.md#sqlite-backup-restore)隔离演练。
+2. **本机下一项建议复验原 HTTPS 地址切回旧库时的页面状态。** 按[跨版本演练](../records/2026-12-15-group-upgrade-rollback.md#rollback)新建隔离卷，保留一个已读到升级后消息的标签页，再让另一页离线并保留未确认草稿。同一来源切回恢复库，分别观察旧会话失效和另一页先重新登录的情况。核对原页面能否清除旧历史、游标和待发状态，是否遗漏或混入同 ID 不同正文的消息。仅使用合成数据，先记录复现条件。
 3. **P3 保留本机候选状态。** 拟对外放行时，用同一待放行产物在目标 HTTPS 入口复核资源、回滚和隐私提示，再按成员实际设备、浏览器与辅助技术验证 LOCK-01/02。当前各项本机证据沿用其原版本。[版本与证据](../records/2026-12-15-p3-stabilization.md) · [外部部署复核](../../deploy/README.md#lock-01-target-acceptance)
 
 ## 已有验收与待安排事项

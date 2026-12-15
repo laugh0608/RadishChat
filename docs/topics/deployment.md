@@ -15,6 +15,8 @@
 - 迁移基线：用固定预览版本生成 `user_version=1` 的合成数据样本，在隔离副本上验证迁移与失败回退。验收记录标明生成样本所用源码或产物版本、数据库版本与目标版本。涉及旧成员历史时，用合成样本验证正式的加入边界，缺少历史加入记录的场景以保守授权处理，不额外开放旧正文。[MSG-01](messaging.md#msg-01)
 - 验收：完整构建候选产物，从干净目录安装并经目标 HTTPS 入口验证收发与断线恢复。分别验证合成预览库迁移、迁移失败后的备份恢复，以及干净安装产生的数据从备份恢复到新目录。核对账号、成员和消息，确认旧会话失效、重新登录后可用，并检查数据卷、备份和日志的访问边界。[P1 放行条件](../planning/first-web-slice.md#p1-local-beta-gate) · [P1 隐私边界](privacy.md#p1-privacy-boundary)
 
+普通小群通过了[本机跨版本升级回退](../records/2026-12-15-group-upgrade-rollback.md)。P2 的 `6fc2d1e` 建立 v11 活动库，P3 的 `b5bb988` 在加密候选关闭时升级至 v15，原会话、成员资格和历史下界保留。P2 维护命令生成的旧备份没有新版副本标记。回退使用 P2 在独立卷恢复升级前备份，旧会话失效，历史截止于备份时点。[复跑方式](../records/2026-12-15-group-upgrade-rollback.md#rerun)
+
 P3 含加密结构的快照经 `restore` 生成新代次并隔离账号和备份版本。旧凭据、密钥队列和游标清除，历史密文保留。放行账号与指定版本需分别核对快照外记录。[恢复验收](../records/2026-12-07-lock-01-recovery.md) · [当前恢复操作](../../deploy/README.md#sqlite-backup-restore)
 
 LOCK-01 Web 候选通过独立开关启用。单台 Mac 的 HTTPS 验收覆盖临时 CA 信任、主机名、入口 CSP、资源摘要、MIME、压缩、缓存和配置回滚。[本机验收步骤](../../deploy/README.md#lock-01-local-acceptance) · [本机 HTTPS 验收](../records/2026-12-07-lock-01-target-preflight.md)

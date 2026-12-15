@@ -170,10 +170,11 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "P3 首片已随 PR #5 合入 master，b5bb988 已回流 dev。优先验证受邀小群的日常使用，等待期间可在本机演练普通群跨版本升级与回退。三人加密群经评审建议暂缓立项。",
+    "note": "P3 首片已随 PR #5 合入 master，b5bb988 已回流 dev。普通群跨版本升级与独立卷回退已通过本机验收。受邀小群待内测，本机可继续复核原地址回退时的页面状态。三人加密群建议暂缓立项。",
     "upstream": [],
     "sources": [
       ["当前状态与接续事项", "../status/current.md#next-actions"],
+      ["普通小群从 P2 升级到 P3 及回退", "../records/2026-12-15-group-upgrade-rollback.md"],
       ["P3 稳定化与回流", "../records/2026-12-15-p3-stabilization.md"],
       ["三人加密群立项评审", "../records/2026-12-15-lock-03-project-review.md"],
       ["三人加密群实施合同评审", "../planning/lock-03-implementation-contract.md#review-decision"],
@@ -193,7 +194,7 @@
       ["LOCK-01 设备与实例恢复", "../records/2026-12-07-lock-01-recovery.md"],
       ["LOCK-01 Web 候选", "../records/2026-12-07-lock-01-web.md"]
     ],
-    "focus": ["beta", "p3"]
+    "focus": ["beta", "ops-01-04", "p3"]
   },
   {
     "id": "runtime",
@@ -259,6 +260,7 @@
     "sources": [
       ["store.go", "../../internal/chat/store.go"],
       ["SQLite 升级与回退", "../topics/deployment.md#sqlite-v2-migration"],
+      ["v11 至 v15 普通群实测", "../records/2026-12-15-group-upgrade-rollback.md#upgrade"],
       ["v12 迁移与设备登记验收", "../records/2026-12-07-lock-01-device-keys.md"],
       ["v13 加密私聊验收", "../records/2026-12-07-lock-01-confirmed-chat.md"],
       ["v14 设备与实例恢复验收", "../records/2026-12-07-lock-01-recovery.md"],
@@ -632,6 +634,7 @@
     "upstream": ["msg-01-01", "ops-01-02"],
     "sources": [
       ["实施依据 · MSG-01-02", "../topics/messaging.md#msg-01-02"],
+      ["升级与回退前后的重入边界", "../records/2026-12-15-group-upgrade-rollback.md#rollback"],
       ["P1 群成员加入边界与 SQLite v2 联合验收", "../records/2026-11-15-membership-sqlite-v2.md"]
     ]
   },
@@ -658,6 +661,7 @@
     "upstream": ["msg-01-01"],
     "sources": [
       ["实施依据 · MSG-02-01", "../topics/messaging.md#msg-02-01"],
+      ["P2 丢失回执与 P3 原样重试", "../records/2026-12-15-group-upgrade-rollback.md#upgrade"],
       ["P1 消息确认与 Markdown 验收", "../records/2026-11-15-message-confirmation-markdown.md"]
     ]
   },
@@ -671,6 +675,7 @@
     "upstream": ["msg-01-02", "sse"],
     "sources": [
       ["实施依据 · MSG-02-02", "../topics/messaging.md#msg-02-02"],
+      ["升级后离线 51 条跨页补拉", "../records/2026-12-15-group-upgrade-rollback.md#upgrade"],
       ["P1 消息分页与补拉验收", "../records/2026-11-15-message-paging-sync.md"]
     ]
   },
@@ -863,6 +868,7 @@
     "upstream": ["ops-01-01", "db"],
     "sources": [
       ["实施依据 · OPS-01-02", "../topics/deployment.md#ops-01-02"],
+      ["v11 活动库原卷升级至 v15", "../records/2026-12-15-group-upgrade-rollback.md#upgrade"],
       ["P1 群成员加入边界与 SQLite v2 联合验收", "../records/2026-11-15-membership-sqlite-v2.md"]
     ]
   },
@@ -885,10 +891,11 @@
     "title": "备份恢复与重新登录",
     "stage": "P1–P3",
     "status": "已完成",
-    "note": "备份保留原库版本和副本标记。恢复加密结构至 v15 时生成新代次，隔离账号和密钥备份，保留到期标记并限制显式恢复范围。",
+    "note": "备份保留库版本，P2 旧备份无新版标记。普通群原卷升级保留资格，独立卷恢复后须重新登录。恢复加密结构至 v15 时生成新代次，隔离账号和密钥备份，保留到期标记并限制显式恢复范围。",
     "upstream": ["ops-01-02", "auth-01-01", "ops-01-03"],
     "sources": [
       ["实施依据 · OPS-01-04", "../topics/deployment.md#ops-01-04"],
+      ["P2 备份回退及同号消息差异", "../records/2026-12-15-group-upgrade-rollback.md#rollback"],
       ["P1 实例切换与 SQLite 恢复验收", "../records/2026-11-15-instance-switch-and-restore.md"],
       ["稳定主线 SQLite v11 恢复演练", "../records/2026-12-01-p2-small-group-rehearsal.md"],
       ["v14 设备与实例恢复验收", "../records/2026-12-07-lock-01-recovery.md"],
@@ -1487,6 +1494,7 @@
     "upstream": ["p2-joint"],
     "sources": [
       ["P2 受邀小群本机演练与目标实例步骤", "../records/2026-12-01-p2-small-group-rehearsal.md#target-instance"],
+      ["普通小群升级与回退演练", "../records/2026-12-15-group-upgrade-rollback.md"],
       ["共同加密讨论的脱敏反馈项", "../records/2026-12-15-lock-03-project-review.md#revisit"],
       ["当前状态", "../status/current.md"],
       ["RadishChat 项目整体规划", "../planning/project-plan.md"]
