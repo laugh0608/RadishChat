@@ -394,6 +394,7 @@ func lock03BrowserAssets(t *testing.T, s *Server) {
 	for name, file := range map[string]string{
 		"browser.mjs": filepath.Join(fixture, "browser.mjs"), "sdk-fixture.mjs": filepath.Join(fixture, "sdk-fixture.mjs"),
 		"sas-fixture.mjs":                        filepath.Join(fixture, "sas-fixture.mjs"),
+		"backup-fixture.mjs":                     filepath.Join(fixture, "backup-fixture.mjs"),
 		"sdk/index.mjs":                          filepath.Join(sdk, "index.mjs"),
 		"sdk/pkg/matrix_sdk_crypto_wasm_bg.js":   filepath.Join(sdk, "pkg", "matrix_sdk_crypto_wasm_bg.js"),
 		"sdk/pkg/matrix_sdk_crypto_wasm_bg.wasm": filepath.Join(sdk, "pkg", "matrix_sdk_crypto_wasm_bg.wasm"),

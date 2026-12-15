@@ -43,9 +43,10 @@ P2 普通群举报保存消息引用，具有部署维护权限的人员可在�
 
 ## LOCK-03 加密群与高级恢复
 
-- 阶段与状态：后续。实施合同评审和前两批隔离验证已完成。方案仍为草案，产品实现待开始。项目所有者另行决定后续投入。[评审结论与重审条件](../planning/lock-03-implementation-contract.md#review-decision) · [原始草案](../planning/lock-03-first-slice.md) · [早期探针](../records/2026-12-11-lock-03-group-probe.md)
+- 阶段与状态：后续。实施合同评审和三批隔离验证已完成。方案仍为草案，产品实现待开始。项目所有者另行决定后续投入。[评审结论与重审条件](../planning/lock-03-implementation-contract.md#review-decision) · [原始草案](../planning/lock-03-first-slice.md) · [早期探针](../records/2026-12-11-lock-03-group-probe.md)
 - 范围：同实例邀请制 Web 文本群，三名本地成员各用一台设备，逐对核对。从本次成员与设备资格中较晚的准入点之后开始收发。换机重新核对，实例恢复后重建群，群历史与群密钥不进入私聊恢复路径。
 - 依赖与基础：已取得 LOCK-01/02 本机实践证据。参考 MSG-01 的本次加入边界，复用 AUTH-04 的设备资格和 OPS-01 的快照流程。[P3 本机出口](../records/2026-12-11-development-review.md#p3-本机出口)
 - 第一批在夹具中通过私聊配对限制领钥，拦截缺失目标并验证重载补领。逐条换钥时，一台设备积压至试验上限会阻止全群发送，补拉后原请求可安全重试。[受限领钥与离线积压](../records/2026-12-15-lock-03-restricted-delivery.md) · [换钥成本](../planning/lock-03-implementation-contract.md#rotation)
 - 第二批以独立群资格和实际 SDK 完成三对 SAS 核对，覆盖邀请失效、重入、换机、回执重试及撤权回滚。群清理由临时库触发器接入现有设备撤销与账号停用事务。[成员核对与撤权记录](../records/2026-12-15-lock-03-membership.md)
-- 验收：群配额未定。下一批可先验证混合备份与快照隔离。正式群授权、后台投递、真人核对和现有会话兼容仍待验收。[实施顺序与验收矩阵](../planning/lock-03-implementation-contract.md#acceptance)
+- 第三批验证同一设备上的群与私聊混合备份。原始混合批次被拒，夹具仅恢复两条非限时私聊。旧群保持隔离，新群重新核对后可收发。[混合备份与恢复记录](../records/2026-12-15-lock-03-backup-isolation.md)
+- 验收：群配额和正式备份方案未定。须评估内存中的密钥处理和多页筛选，再决定产品方案。正式群授权、后台投递、真人核对和现有会话兼容仍待验收。[实施顺序与验收矩阵](../planning/lock-03-implementation-contract.md#acceptance)

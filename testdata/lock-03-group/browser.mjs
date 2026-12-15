@@ -1,6 +1,7 @@
 import * as sdk from './sdk/index.mjs';
 import {createSDK, ids} from './sdk-fixture.mjs';
 import {groupSas} from './sas-fixture.mjs';
+import {backupFixture} from './backup-fixture.mjs';
 
 const run = crypto.randomUUID(), deviceIDs = Object.keys(ids);
 let local, client, uploads, restricted, sas;
@@ -24,9 +25,8 @@ async function checked(path, method, body, status = 200) {
 
 // The pair-specific rooms use the real private-chat claim handler. The test
 // grants no pair for B2, even if the SDK has an older Olm session with it.
-async function claim(device, denied = false) {
-  const room = [local, device === 'B2' ? 'B1' : device].sort().join('');
-  const path = api + '/rooms/' + room;
+async function claim(device, denied = false, room = [local, device === 'B2' ? 'B1' : device].sort().join('')) {
+  const path = api + '/rooms/' + encodeURIComponent(room);
   const {device: self, peers} = await checked(path + '/devices');
   if (peers.length !== 1 || peers[0].userId !== ids[device] || (!denied && peers[0].deviceId !== device))
     throw new Error('unexpected paired directory');
@@ -57,14 +57,15 @@ const open = createSDK(sdk, users => Object.fromEntries(users.map(user => [user,
 });
 
 window.groupProbe = {
-  async open({id, resume = false, limited = false, reserve = false}) {
+  async open({id, resume = false, limited = false, reserve = false, enrolledUser}) {
     restricted = limited;
     local = id;
+    if (enrolledUser) ids[id] = enrolledUser;
     await sdk.initAsync();
     client = await open(id, 'lock03-fixture-' + id);
     if (resume) return;
     if (!restricted) return client.upload();
-    await checked('/lock03-credentials', 'POST', undefined, 204);
+    if (!enrolledUser) await checked('/lock03-credentials', 'POST', undefined, 204);
     let external;
     const upload = await client.upload(keys => {
       // One synthetic key for the pre-existing, out-of-group session only.
@@ -91,14 +92,16 @@ window.groupProbe = {
   },
   async configure(keys, room) {
     uploads = keys;
-    const peers = deviceIDs.filter(id => id !== local);
+    const peers = Object.keys(keys).filter(id => id !== local);
     if (room) {
+      for (const id of peers) ids[id] = keys[id].device_keys.user_id;
       sas = groupSas(sdk, client, ids, input => checked(route(room, '/members'), 'POST', input));
       return client.track(peers);
     }
     await client.verify(peers);
   },
   sas: input => sas(input),
+  ...backupFixture(sdk, ids, () => client, checked, claim),
   request, route,
   async prepare({room, requestId, text}) {
     if (localStorage.getItem(pendingKey(room))) throw new Error('fixture send is still pending');
