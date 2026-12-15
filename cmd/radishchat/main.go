@@ -41,16 +41,19 @@ func run() error {
 		secret = strings.TrimRight(string(data), "\r\n")
 	}
 	s, err := chat.New(chat.Config{
-		PublicURL:      env("RADISHCHAT_PUBLIC_URL", "http://127.0.0.1:8080"),
-		Database:       env("RADISHCHAT_DATABASE", defaultDatabase),
-		WebDir:         env("RADISHCHAT_WEB_DIR", "web/dist"),
-		OIDCIssuer:     os.Getenv("RADISHCHAT_OIDC_ISSUER"),
-		OIDCClientID:   os.Getenv("RADISHCHAT_OIDC_CLIENT_ID"),
-		OIDCClientAuth: os.Getenv("RADISHCHAT_OIDC_CLIENT_AUTH"),
-		OIDCSecret:     secret,
-		Registration:   chat.RegistrationMode(env("RADISHCHAT_REGISTRATION", "off")),
-		InviteCode:     os.Getenv("RADISHCHAT_INVITE_CODE"),
-		TrustedProxyIP: os.Getenv("RADISHCHAT_TRUSTED_PROXY_IP"),
+		PublicURL:               env("RADISHCHAT_PUBLIC_URL", "http://127.0.0.1:8080"),
+		Database:                env("RADISHCHAT_DATABASE", defaultDatabase),
+		WebDir:                  env("RADISHCHAT_WEB_DIR", "web/dist"),
+		OIDCIssuer:              os.Getenv("RADISHCHAT_OIDC_ISSUER"),
+		OIDCClientID:            os.Getenv("RADISHCHAT_OIDC_CLIENT_ID"),
+		OIDCClientAuth:          os.Getenv("RADISHCHAT_OIDC_CLIENT_AUTH"),
+		OIDCSecret:              secret,
+		Registration:            chat.RegistrationMode(env("RADISHCHAT_REGISTRATION", "off")),
+		InviteCode:              os.Getenv("RADISHCHAT_INVITE_CODE"),
+		TrustedProxyIP:          os.Getenv("RADISHCHAT_TRUSTED_PROXY_IP"),
+		EncryptionDeviceKeys:    os.Getenv("RADISHCHAT_LOCK01_DEVICE_KEYS") == "on",
+		EncryptionTimedMessages: os.Getenv("RADISHCHAT_LOCK02_TIMED_MESSAGES") == "on",
+		EncryptionWeb:           os.Getenv("RADISHCHAT_LOCK01_WEB") == "on",
 	})
 	if err != nil {
 		return err
@@ -91,7 +94,7 @@ func execute(args []string) error {
 	database := env("RADISHCHAT_DATABASE", defaultDatabase)
 	switch {
 	case len(args) == 2 && args[0] == "backup" && args[1] != "":
-		if err := chat.CopyDatabase(ctx, database, args[1]); err != nil {
+		if err := chat.BackupDatabase(ctx, database, args[1]); err != nil {
 			return fmt.Errorf("backup: %w", err)
 		}
 	case len(args) == 2 && args[0] == "restore" && args[1] != "":
@@ -106,10 +109,22 @@ func execute(args []string) error {
 		return executeReports(ctx, database, args[2:])
 	case len(args) >= 2 && args[0] == "ops" && args[1] == "data":
 		return executeGovernanceData(ctx, database, args[2:])
+	case len(args) == 5 && args[0] == "ops" && args[1] == "encryption" && args[2] == "allow-account":
+		return chat.AllowRestoredEncryptionAccount(ctx, database, intUserID(args[3]), args[4])
+	case len(args) == 6 && args[0] == "ops" && args[1] == "encryption" && args[2] == "allow-backup":
+		return chat.AllowRestoredEncryptionBackup(ctx, database, intUserID(args[3]), args[4], args[5])
 	default:
-		return errors.New("用法: radishchat [backup <备份文件> | restore <备份文件> | account <操作> <用户 ID> | ops audit | ops reports | ops data]")
+		return errors.New("用法: radishchat [backup <备份文件> | restore <备份文件> | account <操作> <用户 ID> | ops audit | ops reports | ops data | ops encryption allow-account <用户 ID> <独立记录编号> | ops encryption allow-backup <用户 ID> <版本> <独立记录编号>]")
 	}
 	return nil
+}
+
+func intUserID(value string) int64 {
+	id, err := strconv.ParseInt(value, 10, 64)
+	if err != nil {
+		return 0
+	}
+	return id
 }
 
 func executeAccount(ctx context.Context, database, action, userID string) error {

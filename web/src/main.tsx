@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Ref } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Ref } from 'react';
 import { createRoot } from 'react-dom/client';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -450,7 +450,7 @@ function Conversation({me, room, version, headingRef, onChange, onBack, onAccess
 
 type RoomSelection = {id: number; membershipId: string | null};
 
-function Workspace({me, onLogout}: {me: Account; onLogout: () => void}) {
+function Workspace({me, onLogout, encryptedPreview}: {me: Account; onLogout: () => void; encryptedPreview?: boolean}) {
   const [{rooms, selected, roomNotice}, setRoomsView] = useState<{
     rooms: Room[]; selected?: RoomSelection; roomNotice?: string;
   }>({rooms: []});
@@ -578,7 +578,14 @@ function Workspace({me, onLogout}: {me: Account; onLogout: () => void}) {
         </button>)}
       </nav>
       <footer className="rail-foot"><div className="account-line"><div className="avatar" aria-hidden="true">{first(me.displayName)}</div><div className="grow"><strong>{me.displayName}</strong><small>@{me.username}</small></div>
-        <button type="button" className="text-button" onClick={async () => {try {await api('/logout', 'POST');onLogout();} catch (err) {setError(errorText(err));}}}>退出</button></div>
+        <button type="button" className="text-button" onClick={async () => {
+          try {
+            await api('/logout', 'POST');
+            try { localStorage.setItem('radishchat-session-ended', crypto.randomUUID()); } catch { /* Other tabs recheck their session. */ }
+            onLogout();
+          } catch (err) {setError(errorText(err));}
+        }}>退出</button></div>
+        {encryptedPreview && <a className="text-button" href="/encrypted">加密私聊 · 候选</a>}
         <button type="button" className="text-button" aria-expanded={manageBots} onClick={() => {setCreate(undefined);setManageBots(value => !value);}}>管理 Bot</button>
         <ServerPicker />
       </footer>
@@ -617,11 +624,21 @@ function App() {
     setAccessVersion(version => version + 1);
   }
   if (!info) return <main className="initial"><Brand /><p role={error ? 'alert' : 'status'}>{error || '正在连接服务器…'}</p>{error && <button className="secondary" onClick={() => window.location.reload()}>重试</button>}</main>;
-  return account ? <Workspace key={account.id} me={account} onLogout={returnToAccess} /> : <Access info={info} onLogin={setAccount} onInfo={setInfo} />;
+  return account ? <Workspace key={account.id} me={account} onLogout={returnToAccess} encryptedPreview={info.encryptedChatPreview} /> : <Access info={info} onLogin={setAccount} onInfo={setInfo} />;
 }
 
 window.addEventListener('pageshow', event => {
   if (event.persisted) window.location.reload();
 });
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+const root = createRoot(document.getElementById('root')!);
+if (location.pathname === '/encrypted') {
+  const EncryptedPage = lazy(() => import('./encryption/page').catch(() => ({
+    default: () => <main className="initial"><p role="alert">无法加载加密私聊。</p><a href="/">返回普通会话</a></main>,
+  })));
+  root.render(<Suspense fallback={<main className="initial"><p role="status">正在加载加密私聊…</p><a href="/">返回普通会话</a></main>}>
+    <EncryptedPage />
+  </Suspense>);
+} else {
+  root.render(<StrictMode><App /></StrictMode>);
+}

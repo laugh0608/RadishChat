@@ -13,6 +13,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -27,6 +28,65 @@ type instance struct {
 	s    *Server
 	cfg  Config
 	host *httptest.Server
+}
+
+func TestEncryptionWebPreviewPolicyAndRollback(t *testing.T) {
+	webDir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(webDir, "assets"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{"index.html": "<!doctype html>", "assets/sdk-Fixture1.wasm": "synthetic asset"} {
+		if err := os.WriteFile(filepath.Join(webDir, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := Config{PublicURL: "https://chat.example.test", Database: filepath.Join(t.TempDir(), "chat.sqlite"), WebDir: webDir}
+	for _, enabled := range []bool{true, false} {
+		cfg.EncryptionDeviceKeys, cfg.EncryptionWeb = enabled, enabled
+		s, err := New(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.Close()
+		get := func(path string) *httptest.ResponseRecorder {
+			w := httptest.NewRecorder()
+			s.ServeHTTP(w, httptest.NewRequest(http.MethodGet, cfg.PublicURL+path, nil))
+			return w
+		}
+		if root := get("/"); root.Code != http.StatusOK || root.Header().Get("Content-Security-Policy") != webPolicy {
+			t.Fatalf("unexpected ordinary response: %d %v", root.Code, root.Header())
+		}
+		candidate := get("/encrypted")
+		if enabled {
+			want := strings.Replace(webPolicy, "script-src 'self';", "script-src 'self' 'wasm-unsafe-eval';", 1)
+			if candidate.Code != http.StatusOK || candidate.Header().Get("Content-Security-Policy") != want ||
+				candidate.Header().Get("Cache-Control") != "no-cache" {
+				t.Fatalf("unexpected encrypted response: %d %v", candidate.Code, candidate.Header())
+			}
+		} else if candidate.Code != http.StatusNotFound {
+			t.Fatalf("disabled preview returned %d", candidate.Code)
+		}
+		var info struct {
+			EndToEndEncryption   bool `json:"endToEndEncryption"`
+			EncryptedChatPreview bool `json:"encryptedChatPreview"`
+		}
+		if err := json.Unmarshal(get("/api/v1/info").Body.Bytes(), &info); err != nil {
+			t.Fatal(err)
+		}
+		if info.EndToEndEncryption || info.EncryptedChatPreview != enabled {
+			t.Fatalf("unexpected capability announcement: %+v", info)
+		}
+		asset := get("/assets/sdk-Fixture1.wasm")
+		if asset.Code != http.StatusOK || asset.Header().Get("Content-Type") != "application/wasm" ||
+			!strings.Contains(asset.Header().Get("Cache-Control"), "immutable") {
+			t.Fatalf("unexpected hashed asset response: %d %v", asset.Code, asset.Header())
+		}
+	}
+	cfg.EncryptionWeb = true
+	if s, err := New(cfg); err == nil {
+		s.Close()
+		t.Fatal("could enable the Web entry without the encryption API")
+	}
 }
 
 func newInstance(t *testing.T, cfg Config) instance {

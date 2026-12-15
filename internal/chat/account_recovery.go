@@ -80,7 +80,7 @@ func (s *Server) recoverLocalAccount(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id=?", target); err != nil {
 			return fmt.Errorf("撤销账号会话: %w", err)
 		}
-		return nil
+		return revokeEncryptionDevices(ctx, tx, target, "")
 	})
 	if err != nil {
 		recoveryError(w, err)

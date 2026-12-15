@@ -1,6 +1,6 @@
 # 候选镜像和 HTTPS 验收
 
-在仓库根目录用 Docker 构建候选镜像，再用 Docker Compose V2 验收。为本次候选选择一个本机镜像标签，记录源码提交、工作区差异、镜像 ID 和平台。发布与跨机器验收时应记录分发镜像的摘要。[P2 候选验收示例](../docs/records/2026-11-17-p2-local-joint-acceptance.md)
+在仓库根目录用 Docker 构建候选镜像，再用 Docker Compose V2 验收。为本次候选选择一个本机镜像标签，记录源码提交、工作区差异、镜像 ID 和平台。发布与跨机器验收时应记录分发镜像的摘要。`fd6232d` 的双实例联合验收和 `6fc2d1e` 的本机小群、维护与 Bot 演练分别保留各自的镜像身份和结果。[P2 候选联合验收](../docs/records/2026-11-17-p2-local-joint-acceptance.md) · [稳定主线本机演练](../docs/records/2026-12-01-p2-small-group-rehearsal.md)
 
 ```sh
 candidate_image=radishchat:candidate
@@ -16,6 +16,49 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$candidate_im
 - 默认关闭本地注册。内测启用 `RADISHCHAT_REGISTRATION=invite`，在环境文件中设置由 `openssl rand -hex 24` 生成的 `RADISHCHAT_INVITE_CODE`。内测结束或停止新增账号时将准入设回 `off` 并重建应用容器，已有账号仍可登录。[准入配置](../docs/topics/identity.md#local-admission-config)
 - 只在确认应用实际收到的 TCP 对端 IP 是直接反向代理、且代理只传递一个可信客户端地址时，设置 `RADISHCHAT_TRUSTED_PROXY_IP`。宿主机反代经过 Docker 端口转发时，对端可能是 Docker 网关。未设置时，速率限制按应用看到的对端 IP 计数，该代理后的客户端可能共享限额。
 - 镜像以 UID `10001` 运行，健康检查访问容器内 `/healthz`。新命名卷的 `/data` 为 `0700`，SQLite 文件为 `0600`。已有卷升级时保留原权限，部署者应检查卷的属主和模式。Docker 管理员可访问命名卷和容器环境变量，应限制 Docker 管理权限。收集诊断资料时保护环境文件、Cookie、邀请码和 SQLite 数据。
+
+<a id="lock-01-web-preview"></a>
+
+## 加密私聊 Web 候选
+
+在独立 HTTPS 验收实例的环境文件中同时设置 `RADISHCHAT_LOCK01_DEVICE_KEYS=on` 和 `RADISHCHAT_LOCK01_WEB=on`，再重建应用容器。当前候选面向本地账号。已登录用户从会话页进入「加密私聊 · 候选」。`/encrypted` 单独下发允许 WebAssembly 编译的 CSP。脚本、WASM 与许可文件由同源 Go 服务提供，带内容哈希的资源可长期缓存，入口 HTML 每次重验。
+
+设备开关负责加密 API，Web 开关额外启用 `/encrypted` 并设置 `encryptedChatPreview`。Web 开关要求同时启用设备接口，并提供生产 Web 目录。正式能力位 `endToEndEncryption` 当前为 `false`。[候选 API](../docs/api/v1.md#encryption-device-keys)
+
+`RADISHCHAT_LOCK02_TIMED_MESSAGES` 默认关闭。启用限时发送 API 时须同时开启 `RADISHCHAT_LOCK01_DEVICE_KEYS`。在独立 HTTPS 验收实例通过浏览器复跑时，再开启 `RADISHCHAT_LOCK01_WEB`。加密私聊中的「24 小时后到期」为单条消息选项。关闭限时开关后，选项在重新进入页面时隐藏，已提交的限时消息仍按原期限失效。[限时消息首片合同](../docs/planning/lock-02-first-slice.md)
+
+用受控成员实际使用的浏览器验证两台设备登记、独立渠道核对三组数字、加密收发和断线重试。记录同一版本的冷加载与再次加载结果。通过反代验证 `application/wasm`、压缩、缓存和 CSP。用合成消息核对普通历史、通知、日志、Bot 和维护入口的可见范围。验收通过前，`/api/v1/info` 的正式能力通告保持关闭。[Web 放行合同](../docs/planning/lock-01-implementation-contract.md#web-delivery)
+
+撤回候选时将两个开关都设回 `off`，用同一镜像重建应用容器并核对普通聊天、`/encrypted` 与加密 API 的响应。数据库可随同一镜像保留。需要回退数据库版本时，按下文的升级前备份流程在新卷恢复。[SQLite 备份与恢复](#sqlite-backup-restore)
+
+<a id="lock-01-local-acceptance"></a>
+
+### 单台 Mac 的 HTTPS 验收
+
+从仓库根目录用本机已有的候选镜像运行 `bash testdata/lock-01-delivery/run-candidate-acceptance.sh "$candidate_image"`。脚本需要本机 Docker Compose、`caddy:2.11.4-alpine` 镜像、Chrome、Node.js、Python 3、curl 和 OpenSSL。它在回环端口创建临时 Caddy 和合成账号，验证证书信任、主机名、生产页面与配置回滚。隔离 Chrome 仅使用该次验证通过的证书公钥，Mac 系统信任设置保持原样。退出后清理本次资源。[验收脚本](../testdata/lock-01-delivery/run-candidate-acceptance.sh)
+
+<a id="lock-01-target-acceptance"></a>
+
+### 对外部署时的复核
+
+实际对外部署或邀请成员时，使用受控准入，在已授权的环境复核交付。将 `authorized_origin` 设为届时准许验证的 HTTPS 来源。预检逐个比对候选镜像内页面、脚本、样式和 WASM 的 SHA-256，并检查 CSP、类型、缓存和能力通告。脚本只发起无凭据的 HTTPS GET 请求，验证 TLS 并拒绝重定向。
+
+```sh
+candidate_id=$(docker image inspect --format '{{.Id}}' "$candidate_image")
+docker run --rm --network none --entrypoint sh "$candidate_id" \
+  -ec 'cd /app/web && sha256sum index.html assets/*' > candidate-assets.sha256
+python3 testdata/lock-01-delivery/check-web-delivery.py "$authorized_origin" candidate-assets.sha256
+```
+
+反代提供 gzip 时可加 `--require-gzip` 校验压缩后的 WASM 仍与镜像一致。使用其他编码时记录真实浏览器取得的编码和缓存情况。内部证书可用 `--ca-file` 提供信任根。预检报告 CSP 差异时，核对反代是否改写了候选策略后再签收。[预检实现](../testdata/lock-01-delivery/check-web-delivery.py)
+
+| 验收项 | 记录与判据 |
+| --- | --- |
+| 交付身份和资源 | 记录源码提交、镜像摘要、反代版本及预检结果。记录每种实际浏览器的版本、冷加载和再次加载结果，核对普通入口不加载 WASM，加密入口失败后仍可返回普通会话。 |
+| 设备、收发和恢复 | 用隔离的合成账号，在受控成员实际使用的浏览器上完成登记和 SAS 独立核对，复验重试、离线补拉、旧设备撤销、换机和显式历史恢复。使用辅助技术时复核焦点、对话标题、核对数字与失败提示。 |
+| 正文与回滚 | 以合成标记检查日志、SSE、Bot 和运维读取路径。获准演练回滚时关闭候选开关，用同一清单运行 `--disabled`，再确认普通账号仍可登录并读到原有普通历史。 |
+
+将通过、失败和未覆盖项分别写入验收记录。真实签收后再决定候选放行范围及能力通告。[LOCK-01 放行合同](../docs/planning/lock-01-implementation-contract.md#web-delivery)
 
 <a id="local-account-disable"></a>
 
@@ -99,7 +142,11 @@ radishchat ops data prune
 
 ## SQLite 备份、恢复与升级回退
 
-候选镜像中的 `radishchat backup <备份文件>` 从 `RADISHCHAT_DATABASE` 生成快照，`radishchat restore <备份文件>` 向该变量指定的新路径恢复。命令可读取 v1 至 v11 并保留原库版本，检查 SQLite 完整性和外键，清除副本内的登录会话与未完成的 OIDC 流程。v4 起副本保留 Bot 定义及所有者，清除 Bot 凭据摘要。v5 起也清除待审批和生效的安装，v6 起的待交付命令事件与去重摘要随安装清除。v7 起已发送的 Bot 回复和作者身份随群历史保留。v8 起副本保留快照中的账号状态和密码散列，清除恢复码。v9 起维护审计随快照保留操作时间，v10 起保留举报和结案状态，v11 起也保留导出、清理审计。目标使用受保护的本地目录和 `0600` 的文件。命令拒绝覆盖现有数据库及其 SQLite 辅助文件。正常重启沿用原卷内的账号状态、有效会话、Bot 凭据、安装及有效事件。[本机维护审计](#maintenance-audit) · [普通群举报审阅与结案](#message-reports) · [账号恢复设计](../docs/topics/identity.md#auth-03-local-design)
+`radishchat backup <备份文件>` 从 `RADISHCHAT_DATABASE` 生成保留原库版本的备份文件，服务拒绝直接从备份启动。`radishchat restore <备份文件>` 向该变量指定的新路径恢复。当前开发版本支持 v1 至 v15，检查 SQLite 完整性和外键，拒绝覆盖数据库及其辅助文件。副本使用 `0600`，清除登录会话、未完成的 OIDC 流程、恢复码、Bot 凭据及授权。账号状态、普通聊天、Bot 作者、举报和维护审计按快照保留。[本机维护审计](#maintenance-audit) · [账号恢复设计](../docs/topics/identity.md#auth-03-local-design)
+
+备份含 v12 起的加密结构时，`restore` 将恢复库升级至 v15，生成新加密代次，清除旧设备凭据、配对、一次性公钥、SAS 事件、待投递信封和游标。已提交密文保留原代次和到期标记，快照中的账号及密钥备份版本进入隔离。限时消息处于显式历史恢复范围之外。v1 至 v11 的恢复副本保留原版本。正常重启沿用活动库的有效账号、设备和 Bot 授权、加密代次、待投递信封、游标和原到期时间。[加密实例恢复合同](../docs/planning/lock-01-implementation-contract.md#snapshot-and-key-backup) · [限时消息首片合同](../docs/planning/lock-02-first-slice.md)
+
+到期时加密读取接口即过滤密文和待投递信封。服务运行期间，后台任务每分钟检查活动库，分批清空到期密文并删除相应信封，保留定位游标和重试所需的元数据。复制时尚未清理的密文可能留在备份文件中，备份副本按独立的留存规则管理。[到期清理验证](../docs/records/2026-12-11-lock-02-backend.md)
 
 在源实例的安装目录停止应用，将数据卷以只读方式交给带维护命令的候选镜像。备份仍含账号、密码散列、成员和消息正文。单独保存备份记录和原版本镜像标识，限制备份目录和副本的访问权限。将示例中的镜像标签替换为当前使用的候选产物。
 
@@ -110,7 +157,7 @@ source_container=$(docker compose --env-file instance.env ps -aq chat)
 
 umask 077
 backup_dir=$(mktemp -d)
-if docker run --rm --network none --volumes-from "$source_container:ro" \
+if docker run --rm --network none --volumes-from "${source_container}:ro" \
   --entrypoint sh "$maintenance_image" \
   -ec 'radishchat backup /tmp/chat.sqlite && cat /tmp/chat.sqlite' > "$backup_dir/chat.sqlite.part"; then
   mv "$backup_dir/chat.sqlite.part" "$backup_dir/chat.sqlite"
@@ -144,6 +191,15 @@ recovery_compose up -d --no-build --wait
 对照快照之后单独保管的维护记录，补做仍然有效的停用，为需要废止快照密码的账号发起恢复。对恢复为待处理的已结案件，核对举报编号、原消息和处理结果后，从维护记录取出原结案时间，并用 `radishchat ops reports close "$report_id" "$decision" --replay-closed-at "$original_closed_at"` 补做。原结案时间使用 Unix 毫秒，决定举报的到期时间。补做操作的审计记录实际执行时间。原案件已不在快照中时，仍须核对并补做有效的账号停用。完成后在恢复库执行 `radishchat ops data prune` 并核对清理结果，已存在的审计和结案记录沿用快照中的时间。
 
 待恢复账号由维护者核实后签发新码。使用 Bot 的实例还应核对历史回复仍显示原作者，确认旧凭据访问 `/api/v1/bot/me` 返回 401。重新签发并安装后，Bot 使用新安装的游标读取后续命令。将确认通过的实例接回反代入口。备份保存在长期受保护的存储中，按实例的数据留存要求管理。[本地账号停用与恢复](#local-account-disable) · [Bot Web 操作](../docs/topics/bots.md#bot-01-web)
+
+启用了 LOCK-01 试验入口的实例，在恢复库用下列命令分别放行本地账号与指定备份版本。先依据快照之外的受保护记录核对账号的撤权、密码轮换及恢复状态，按需完成账号恢复。账号恢复正常后，填写独立记录编号执行第一条命令。只有独立记录确认指定版本仍可用且所有者明确选择该版本时，才执行第二条命令。保留无法核对的版本的隔离状态。记录编号使用字母、数字、点、下划线、冒号和连字符，避免在命令或维护记录中保存恢复密钥。
+
+```sh
+radishchat ops encryption allow-account "$user_id" "$account_evidence_id"
+radishchat ops encryption allow-backup "$user_id" "$backup_version" "$backup_evidence_id"
+```
+
+放行的旧版本只提供读取。客户端仍需持有对应的恢复材料，实时收发仍需新设备完成双端确认。获得放行的账号可在新代次创建新的备份。设备全部遗失时，可先用 AUTH-03 撤销旧设备并恢复站点登录，再登记新设备。[历史恢复试验接口](../docs/api/v1.md#encrypted-recovery)
 
 ## 双实例验收
 

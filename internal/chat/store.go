@@ -13,10 +13,14 @@ import (
 )
 
 const (
-	botSchemaVersion             = 4
-	botInstallationSchemaVersion = 5
-	accountStateSchemaVersion    = 8
-	currentSchemaVersion         = 11
+	botSchemaVersion                = 4
+	botInstallationSchemaVersion    = 5
+	accountStateSchemaVersion       = 8
+	encryptionDeviceSchemaVersion   = 12
+	encryptionChatSchemaVersion     = 13
+	encryptionRecoverySchemaVersion = 14
+	encryptionExpirySchemaVersion   = 15
+	currentSchemaVersion            = encryptionExpirySchemaVersion
 )
 
 const schemaV1 = `
@@ -270,6 +274,9 @@ func openDB(path string) (*sql.DB, error) {
 	}
 	ctx := context.Background()
 	err = transaction(ctx, db, func(tx *sql.Tx) error {
+		if err := rejectBackupFile(ctx, tx); err != nil {
+			return err
+		}
 		var version int
 		if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 			return err
@@ -328,6 +335,26 @@ func openDB(path string) (*sql.DB, error) {
 		case 10:
 			if _, err := tx.ExecContext(ctx, migrateV10ToV11); err != nil {
 				return fmt.Errorf("SQLite 从 v10 迁移到 v11 失败: %w", err)
+			}
+			fallthrough
+		case 11:
+			if _, err := tx.ExecContext(ctx, migrateV11ToV12); err != nil {
+				return fmt.Errorf("SQLite 从 v11 迁移到 v12 失败: %w", err)
+			}
+			fallthrough
+		case 12:
+			if _, err := tx.ExecContext(ctx, migrateV12ToV13); err != nil {
+				return fmt.Errorf("SQLite 从 v12 迁移到 v13 失败: %w", err)
+			}
+			fallthrough
+		case 13:
+			if _, err := tx.ExecContext(ctx, migrateV13ToV14); err != nil {
+				return fmt.Errorf("SQLite 从 v13 迁移到 v14 失败: %w", err)
+			}
+			fallthrough
+		case 14:
+			if _, err := tx.ExecContext(ctx, migrateV14ToV15); err != nil {
+				return fmt.Errorf("SQLite 从 v14 迁移到 v15 失败: %w", err)
 			}
 			return nil
 		case currentSchemaVersion:

@@ -134,7 +134,7 @@
   <main class="page">
     <div class="intro">
       <div><h1>架构与进度图</h1><p>展开树枝查看模块归属，选择节点追踪上下游、实现与验收依据。</p></div>
-      <div class="date">最近复核 · <time datetime="2026-11-30">2026-11-30</time></div>
+      <div class="date">最近复核 · <time datetime="2026-12-11">2026-12-11</time></div>
     </div>
     <div class="tools">
       <input type="search" id="search" aria-label="搜索节点" placeholder="搜索模块、编号、阶段或源码">
@@ -168,24 +168,34 @@
     "id": "radishchat",
     "parent": null,
     "title": "RadishChat",
-    "stage": "P2",
+    "stage": "P2–P3",
     "status": "进行中",
-    "note": "P1 已合入稳定主线。P2 候选 fd6232d 已通过本机 HTTPS 双实例联合验收，dev 正在补齐 Web 登录纠错的读屏证据。受邀成员和目标实例就绪后安排小群内测。",
+    "note": "P2 稳定主线 6fc2d1e 已回流 dev。P3 加密私聊和限时消息首片已完成本机验收。加密群完成隔离探针，下一步评审收件人、回执和换钥策略。",
     "upstream": [],
     "sources": [
-      ["当前状态", "../status/current.md"],
+      ["当前状态与接续事项", "../status/current.md#next-actions"],
+      ["12 月 7 日提交与架构复核", "../records/2026-12-07-development-review.md"],
+      ["12 月 11 日收尾复核与 P3 本机出口", "../records/2026-12-11-development-review.md"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"],
-      ["2026-11-25 Web 开发回顾", "../records/2026-11-25-web-02-review.md"]
+      ["WEB-02 本机验收汇总", "../records/2026-12-01-web-02-acceptance.md"],
+      ["P2 受邀小群本机演练", "../records/2026-12-01-p2-small-group-rehearsal.md"],
+      ["LOCK-01 投递集成验证与架构复核", "../records/2026-12-07-lock-01-delivery-integration.md"],
+      ["LOCK-01 浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"],
+      ["LOCK-01 首片实施合同", "../planning/lock-01-implementation-contract.md"],
+      ["LOCK-01 设备登记与领钥", "../records/2026-12-07-lock-01-device-keys.md"],
+      ["LOCK-01 双端确认与加密私聊", "../records/2026-12-07-lock-01-confirmed-chat.md"],
+      ["LOCK-01 设备与实例恢复", "../records/2026-12-07-lock-01-recovery.md"],
+      ["LOCK-01 Web 候选", "../records/2026-12-07-lock-01-web.md"]
     ],
-    "focus": ["login-speech", "beta"]
+    "focus": ["lock-03", "lock-02"]
   },
   {
     "id": "runtime",
     "parent": "radishchat",
     "title": "运行架构",
-    "stage": "P1–P2",
+    "stage": "P1–P3",
     "status": "进行中",
-    "note": "一个实例运行一个 Go 服务，提供同源 React Web、REST 与 SSE，使用独立的 SQLite 数据库。Bot 进程从实例外拉取事件，部署者在本机执行维护命令。",
+    "note": "一个实例运行一个 Go 服务，提供同源 React Web、REST 与 SSE，使用独立的 SQLite 数据库。服务后台处理活动库留存，Bot 进程从实例外拉取事件，部署者在本机执行维护命令。",
     "upstream": [],
     "sources": [
       ["RadishChat 项目整体规划", "../planning/project-plan.md"],
@@ -222,9 +232,9 @@
     "id": "host",
     "parent": "runtime",
     "title": "实例与存储",
-    "stage": "P1–P2",
+    "stage": "P1–P3",
     "status": "已完成",
-    "note": "Go 单进程打开实例数据库并注册路由。候选镜像内的进程同时提供 Web 产物与版本化接口。",
+    "note": "Go 单进程打开实例数据库、注册路由并启动后台留存任务。候选镜像内的进程同时提供 Web 产物与版本化接口。",
     "upstream": [],
     "sources": [
       ["main.go", "../../cmd/radishchat/main.go"],
@@ -236,13 +246,17 @@
     "id": "db",
     "parent": "host",
     "title": "SQLite · 实例数据库",
-    "stage": "P1–P2",
+    "stage": "P1–P3",
     "status": "已完成",
-    "note": "SQLite 保存账号、成员资格、消息、Bot 安装与事件，以及恢复、举报和审计数据。v1 至 v10 按版本在事务内迁移到 v11。",
+    "note": "SQLite 保存账号、成员资格、消息、Bot 及治理数据。当前开发版本迁移到 v15，增加限时消息到期字段和清理索引。",
     "upstream": [],
     "sources": [
       ["store.go", "../../internal/chat/store.go"],
       ["SQLite 升级与回退", "../topics/deployment.md#sqlite-v2-migration"],
+      ["v12 迁移与设备登记验收", "../records/2026-12-07-lock-01-device-keys.md"],
+      ["v13 加密私聊验收", "../records/2026-12-07-lock-01-confirmed-chat.md"],
+      ["v14 设备与实例恢复验收", "../records/2026-12-07-lock-01-recovery.md"],
+      ["v15 限时消息后端验证", "../records/2026-12-11-lock-02-backend.md"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
     ]
   },
@@ -250,13 +264,14 @@
     "id": "http",
     "parent": "host",
     "title": "Go · REST API v1",
-    "stage": "P1–P2",
+    "stage": "P1–P3",
     "status": "已完成",
-    "note": "/api/v1/info 通告实例能力。服务端分别校验真人 Cookie 与 Bot Bearer，真人写请求校验 Origin，/healthz 检查数据库连接。",
+    "note": "REST API 校验真人 Cookie、Bot Bearer 和写入 Origin。加密收发另验设备凭据、双方配对和代次。实例信息分别通告加密 Web 与限时 Web 候选，正式加密能力仍为 false。",
     "upstream": ["db"],
     "sources": [
       ["server.go", "../../internal/chat/server.go"],
       ["RadishChat Web API v1", "../api/v1.md"],
+      ["加密私聊候选 API", "../api/v1.md#encrypted-direct-chat"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
     ]
   },
@@ -266,38 +281,58 @@
     "title": "SSE · 实时同步提示",
     "stage": "P1",
     "status": "已完成",
-    "note": "服务端向已登录账号发送 sync 信号，浏览器随后按成员资格和游标从 REST 接口补拉。事件流中不传正文。",
+    "note": "已登录账号收到通用 sync 信号。普通消息补拉与加密密文、设备信封读取分别通过授权 REST 接口。",
     "upstream": ["http"],
     "sources": [
       ["events.go", "../../internal/chat/events.go"],
-      ["P1 消息分页与补拉验收", "../records/2026-11-15-message-paging-sync.md"]
+      ["P1 消息分页与补拉验收", "../records/2026-11-15-message-paging-sync.md"],
+      ["加密投递与补拉合同", "../planning/lock-01-implementation-contract.md#delivery-and-sync"]
     ]
   },
   {
     "id": "retention",
     "parent": "host",
-    "title": "Bot 事件清理",
-    "stage": "P2",
+    "title": "Bot 事件与限时密文清理",
+    "stage": "P2–P3",
     "status": "已完成",
-    "note": "服务启动时开启清理任务，每分钟清理到期命令事件并更新安装的可用游标边界。进程关闭时停止。",
+    "note": "Go 服务每分钟清理 Bot 到期事件并推进安装游标，也分批清空到期密文并删除信封。实时接口在到期点即时过滤。任务随进程停止。",
     "upstream": ["db"],
     "sources": [
-      ["bot_event_cleanup.go", "../../internal/chat/bot_event_cleanup.go"],
-      ["BOT-02-01 命令事件入队与拉取本机验收", "../records/2026-11-15-bot-command-delivery.md"]
+      ["后台留存任务", "../../internal/chat/bot_event_cleanup.go"],
+      ["加密消息到期清理", "../../internal/chat/encryption_expiry.go"],
+      ["BOT-02-01 命令事件入队与拉取本机验收", "../records/2026-11-15-bot-command-delivery.md"],
+      ["LOCK-02 后端验证", "../records/2026-12-11-lock-02-backend.md"]
     ]
   },
   {
     "id": "browser",
     "parent": "runtime",
     "title": "React · Web 客户端",
-    "stage": "P1–P2",
+    "stage": "P1–P3",
     "status": "进行中",
-    "note": "同源 Web 展示账号、会话与群管理。P1 聊天工作区完成联合验收，P2 按用户场景补验键盘和读屏。",
+    "note": "同源 Web 展示账号、会话与群管理，并在显式启用时提供独立加密私聊候选。当前候选已在单台 Mac 验收。",
     "upstream": ["http", "sse"],
     "sources": [
       ["main.tsx", "../../web/src/main.tsx"],
       ["api.ts", "../../web/src/api.ts"],
-      ["2026-11-25 Web 开发回顾", "../records/2026-11-25-web-02-review.md"]
+      ["WEB-02 本机验收汇总", "../records/2026-12-01-web-02-acceptance.md"]
+    ]
+  },
+  {
+    "id": "web-encrypted-chat",
+    "parent": "browser",
+    "title": "加密私聊 Web 候选",
+    "stage": "P3",
+    "status": "已完成",
+    "note": "独立页面按需加载 Matrix WASM。已完成本机证书、资源、回滚及限时发送、页面到期和快照恢复验收。",
+    "upstream": ["http", "sse", "lock-01", "lock-02", "ops-01-03"],
+    "sources": [
+      ["正式 Web 入口", "../../web/src/encryption/page.tsx"],
+      ["浏览器加密客户端", "../../web/src/encryption/crypto.ts"],
+      ["Web 候选验收", "../records/2026-12-07-lock-01-web.md"],
+      ["本机 HTTPS 验收", "../records/2026-12-07-lock-01-target-preflight.md"],
+      ["限时消息 Web 与快照联合验收", "../records/2026-12-11-lock-02-web.md"],
+      ["本机验收步骤", "../../deploy/README.md#lock-01-local-acceptance"]
     ]
   },
   {
@@ -374,9 +409,9 @@
     "id": "https",
     "parent": "operations",
     "title": "Docker Compose 与 Caddy",
-    "stage": "P1–P2",
+    "stage": "P1–P3",
     "status": "已完成",
-    "note": "镜像通过独立数据卷保存状态。两套 Caddy HTTPS 主机名和隔离数据卷用于验证同版本实例之间的身份及历史隔离。",
+    "note": "隔离 Caddy 主机名及数据卷用于实例隔离。P3 验收在单台 Mac 检查临时 CA、主机名、候选资源摘要和配置回滚后的普通历史。",
     "upstream": ["host"],
     "sources": [
       ["Dockerfile", "../../Dockerfile"],
@@ -384,6 +419,7 @@
       ["Caddyfile.example", "../../deploy/Caddyfile.example"],
       ["compose.acceptance.yaml", "../../deploy/compose.acceptance.yaml"],
       ["Caddyfile.acceptance", "../../deploy/Caddyfile.acceptance"],
+      ["P3 单台 Mac HTTPS 验收", "../records/2026-12-07-lock-01-target-preflight.md"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
     ]
   },
@@ -525,11 +561,21 @@
     "parent": "identity",
     "title": "设备与会话管理",
     "stage": "P3",
-    "status": "待开始",
-    "note": "拟定义站点会话和设备的列出、识别与撤销，并与加密私聊共同确认设备信任与密钥边界。",
-    "upstream": ["auth-01"],
+    "status": "进行中",
+    "note": "Go HTTPS 与隔离 Chrome 已验证设备凭据、真实双端 SAS、设备撤销与独立历史恢复。快照放行与账号恢复流程联动。",
+    "upstream": ["auth-01", "auth-03"],
     "sources": [
-      ["实施依据 · AUTH-04", "../topics/identity.md#auth-04"]
+      ["实施依据 · AUTH-04", "../topics/identity.md#auth-04"],
+      ["首片设备信任草案", "../planning/lock-01-first-slice.md#候选设备信任与恢复约束"],
+      ["密文投递与撤销探针", "../records/2026-12-01-lock-01-encrypted-delivery-probe.md"],
+      ["SQLite 事务探针", "../records/2026-12-01-lock-01-sqlite-transaction-probe.md"],
+      ["交互式设备确认探针", "../records/2026-12-01-lock-01-interactive-device-verification.md"],
+      ["设备遗失与恢复实测", "../records/2026-12-01-lock-01-device-recovery-probe.md"],
+      ["投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"],
+      ["设备授权合同", "../planning/lock-01-implementation-contract.md#device-authorization"],
+      ["设备登记与领钥验收", "../records/2026-12-07-lock-01-device-keys.md"],
+      ["双端设备确认验收", "../records/2026-12-07-lock-01-confirmed-chat.md"],
+      ["设备与实例恢复验收", "../records/2026-12-07-lock-01-recovery.md"]
     ]
   },
   {
@@ -730,11 +776,12 @@
     "title": "可访问性与隐私提示",
     "stage": "P2",
     "status": "进行中",
-    "note": "键盘聊天、草稿恢复、连接与权限提示已有分项验收。桌面与窄屏本地登录失败后的实际读屏仍待复验。",
+    "note": "登录、导航、消息与错误恢复已有本机验收汇总。稳定候选 6fc2d1e 已串跑 HTTPS 小群。下一步在目标实例按受邀成员的浏览器和辅助技术复核。",
     "upstream": ["web-01", "bot-01"],
     "sources": [
       ["实施依据 · WEB-02", "../topics/clients.md#web-02"],
-      ["2026-11-25 Web 开发回顾", "../records/2026-11-25-web-02-review.md"]
+      ["登录失败与键盘纠错读屏验收", "../records/2026-12-01-web-login-recovery-speech.md"],
+      ["WEB-02 本机验收汇总", "../records/2026-12-01-web-02-acceptance.md"]
     ]
   },
   {
@@ -830,13 +877,16 @@
     "id": "ops-01-04",
     "parent": "ops-01",
     "title": "备份恢复与重新登录",
-    "stage": "P1",
+    "stage": "P1–P3",
     "status": "已完成",
-    "note": "停服备份，恢复至新卷后旧登录会话失效。已验证迁移失败后用升级前备份恢复。",
+    "note": "备份保留原库版本和副本标记。恢复加密结构至 v15 时生成新代次，隔离账号和密钥备份，保留到期标记并限制显式恢复范围。",
     "upstream": ["ops-01-02", "auth-01-01", "ops-01-03"],
     "sources": [
       ["实施依据 · OPS-01-04", "../topics/deployment.md#ops-01-04"],
       ["P1 实例切换与 SQLite 恢复验收", "../records/2026-11-15-instance-switch-and-restore.md"],
+      ["稳定主线 SQLite v11 恢复演练", "../records/2026-12-01-p2-small-group-rehearsal.md"],
+      ["v14 设备与实例恢复验收", "../records/2026-12-07-lock-01-recovery.md"],
+      ["v15 限时消息快照验收", "../records/2026-12-11-lock-02-web.md"],
       ["backup.go", "../../internal/chat/backup.go"]
     ]
   },
@@ -846,10 +896,11 @@
     "title": "实例治理、诊断与隐私",
     "stage": "P2 首批",
     "status": "已完成",
-    "note": "受控内测首批覆盖维护审计、普通群举报、结案、本人资料导出和到期清理。旧快照恢复后按原处置记录补做维护。",
+    "note": "受控内测首批覆盖审计、举报、结案、本人资料导出与清理。6fc2d1e 已复验窄屏举报、停用、账号恢复和受控导出。",
     "upstream": ["auth-01", "auth-03-01", "msg-01"],
     "sources": [
       ["实施依据 · OPS-02", "../topics/deployment.md#ops-02"],
+      ["稳定候选本机维护复验", "../records/2026-12-01-p2-small-group-rehearsal.md#maintenance-rehearsal"],
       ["OPS-02-03 受控导出、到期清理与恢复验收", "../records/2026-11-17-governance-data.md"]
     ]
   },
@@ -930,7 +981,8 @@
     "upstream": ["auth-01", "msg-01"],
     "sources": [
       ["实施依据 · BOT-01", "../topics/bots.md#bot-01"],
-      ["BOT-01-03 Web 管理与双实例恢复验收", "../records/2026-11-15-bot-web-management.md"]
+      ["BOT-01-03 Web 管理与双实例恢复验收", "../records/2026-11-15-bot-web-management.md"],
+      ["稳定候选跨账号安装与撤权复验", "../records/2026-12-01-p2-small-group-rehearsal.md#bot-rehearsal"]
     ]
   },
   {
@@ -980,11 +1032,12 @@
     "title": "事件、命令和示例 Bot",
     "stage": "P2",
     "status": "已完成",
-    "note": "成员显式发起命令，Bot 按安装拉取并幂等回复。已在两个实例验证第三方按文档独立接入。",
+    "note": "成员显式发起命令，Bot 按安装拉取并幂等回复。已有本机双实例接入验收，6fc2d1e 已复验独立 pingbot、轮换后续读及撤权。",
     "upstream": ["bot-01", "msg-02"],
     "sources": [
       ["实施依据 · BOT-02", "../topics/bots.md#bot-02"],
-      ["BOT-02-03 示例 Bot 与独立接入验收", "../records/2026-11-17-bot-independent-acceptance.md"]
+      ["BOT-02-03 示例 Bot 与独立接入验收", "../records/2026-11-17-bot-independent-acceptance.md"],
+      ["稳定候选独立 Bot 复验", "../records/2026-12-01-p2-small-group-rehearsal.md#bot-rehearsal"]
     ]
   },
   {
@@ -1034,7 +1087,7 @@
     "title": "端到端加密与消失消息",
     "stage": "P1、P3 / 后续",
     "status": "进行中",
-    "note": "普通聊天已交代服务端及备份的正文可见范围。加密私聊、限时消息与加密群按各自合同规划。",
+    "note": "普通聊天已交代服务端及备份的正文可见范围。加密私聊和限时消息首片已在本机验收。加密群已完成隔离探针，下一步起草实施合同。",
     "upstream": [],
     "sources": [
       ["端到端加密与消失消息", "../topics/privacy.md"]
@@ -1045,11 +1098,25 @@
     "parent": "privacy",
     "title": "协议选型与加密私聊",
     "stage": "P3",
-    "status": "待开始",
-    "note": "评估成熟协议、多设备确认与撤销、历史恢复及服务端元数据可见面。首个目标是一对一加密私聊。",
-    "upstream": ["auth-04"],
+    "status": "已完成",
+    "note": "首片历史恢复、旧快照隔离和生产 Web 候选已在单台 Mac 验收。对外放行另行复核。",
+    "upstream": ["auth-04", "http", "db", "browser", "ops-01", "ops-02"],
     "sources": [
-      ["实施依据 · LOCK-01", "../topics/privacy.md#lock-01"]
+      ["实施依据 · LOCK-01", "../topics/privacy.md#lock-01"],
+      ["加密私聊首片草案", "../planning/lock-01-first-slice.md"],
+      ["浏览器密钥存储探针", "../records/2026-12-01-lock-01-web-crypto-probe.md"],
+      ["密文投递与撤销探针", "../records/2026-12-01-lock-01-encrypted-delivery-probe.md"],
+      ["SQLite 事务探针", "../records/2026-12-01-lock-01-sqlite-transaction-probe.md"],
+      ["交互式设备确认探针", "../records/2026-12-01-lock-01-interactive-device-verification.md"],
+      ["设备遗失与恢复实测", "../records/2026-12-01-lock-01-device-recovery-probe.md"],
+      ["协议选型评审", "../records/2026-12-01-lock-01-protocol-review.md"],
+      ["投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"],
+      ["浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"],
+      ["首片实施合同", "../planning/lock-01-implementation-contract.md"],
+      ["设备登记与领钥验收", "../records/2026-12-07-lock-01-device-keys.md"],
+      ["双端确认与加密私聊验收", "../records/2026-12-07-lock-01-confirmed-chat.md"],
+      ["设备与实例恢复验收", "../records/2026-12-07-lock-01-recovery.md"],
+      ["Web 本机 HTTPS 验收", "../records/2026-12-07-lock-01-target-preflight.md"]
     ]
   },
   {
@@ -1057,11 +1124,16 @@
     "parent": "privacy",
     "title": "限时消息与阅后消失",
     "stage": "P3",
-    "status": "待开始",
-    "note": "先确定一种会话类型及起算语义，再验证失效、离线补拉、通知、多设备与备份留存。",
-    "upstream": ["msg-02", "lock-01"],
+    "status": "已完成",
+    "note": "首片已完成生产 Web、回环 HTTPS 和 SQLite v15 快照联合验收。新建限时消息默认关闭，目标环境放行另行复核。",
+    "upstream": ["msg-02", "lock-01", "retention", "ops-01-04"],
     "sources": [
-      ["实施依据 · LOCK-02", "../topics/privacy.md#lock-02"]
+      ["实施依据 · LOCK-02", "../topics/privacy.md#lock-02"],
+      ["首片合同", "../planning/lock-02-first-slice.md"],
+      ["隔离探针结果", "../records/2026-12-11-lock-02-expiry-probe.md"],
+      ["Go 与 SQLite v15 后端验证", "../records/2026-12-11-lock-02-backend.md"],
+      ["生产 Web 与快照联合验收", "../records/2026-12-11-lock-02-web.md"],
+      ["本机验收表", "../planning/lock-02-first-slice.md#acceptance"]
     ]
   },
   {
@@ -1069,11 +1141,14 @@
     "parent": "privacy",
     "title": "加密群与高级恢复",
     "stage": "后续",
-    "status": "待开始",
-    "note": "取得加密私聊与限时语义的实践证据后，评审加密群成员变更、历史共享与密钥备份恢复。",
-    "upstream": ["lock-01", "lock-02"],
+    "status": "进行中",
+    "note": "三账号回环探针已验证准入设备、换钥、历史下界和快照隔离。SDK 同批生成群外受信任设备的信封，夹具筛选后不确认整批。实施合同待形成，产品实现待开始。",
+    "upstream": ["lock-01", "lock-02", "msg-01", "msg-02", "auth-04", "ops-01"],
     "sources": [
-      ["实施依据 · LOCK-03", "../topics/privacy.md#lock-03"]
+      ["实施依据 · LOCK-03", "../topics/privacy.md#lock-03"],
+      ["最小加密群聊评审草案", "../planning/lock-03-first-slice.md"],
+      ["隔离探针与通过判据", "../planning/lock-03-first-slice.md#probe"],
+      ["SDK 与三账号回环验证", "../records/2026-12-11-lock-03-group-probe.md"]
     ]
   },
   {
@@ -1314,11 +1389,11 @@
     "parent": "web-02",
     "title": "登录失败后的读屏纠错",
     "stage": "P2",
-    "status": "待验收",
-    "note": "键盘修正密码并登录已验。下一步在桌面和窄屏用 Chrome 与 Orca 确认错误提示的实际播报，并确认登录后焦点落在「会话」标题。",
+    "status": "已完成",
+    "note": "Chrome 与 Orca 在桌面和窄屏均播报一次登录错误。焦点保留在登录按钮，键盘修正密码并提交后，焦点落在「会话」一级标题。",
     "upstream": ["auth-01-01", "web-01-01"],
     "sources": [
-      ["当前状态", "../status/current.md"],
+      ["登录失败与键盘纠错读屏验收", "../records/2026-12-01-web-login-recovery-speech.md"],
       ["Web 键盘导航与发送恢复验收", "../records/2026-11-25-web-keyboard-navigation.md"]
     ]
   },
@@ -1370,7 +1445,7 @@
     "title": "群聊扩展与内测完善",
     "stage": "P2",
     "status": "进行中",
-    "note": "独立 Bot、账号恢复与数据治理已通过本机候选验收。dev 继续 Web 单项验收，受控小群内测等待目标环境。",
+    "note": "独立 Bot、账号恢复与数据治理已有本机联合验收。稳定候选 6fc2d1e 已完成 WEB-02 本机串跑与备份恢复演练，等待受邀成员和目标环境。",
     "upstream": ["p1"],
     "sources": [
       ["RadishChat 项目整体规划", "../planning/project-plan.md"],
@@ -1395,9 +1470,10 @@
     "title": "受邀小群内测",
     "stage": "P2",
     "status": "待开始",
-    "note": "等待受邀成员与目标实例就绪。开放前核对 HTTPS、准入、维护权限和备份恢复，通过真实群聊观察回访及断线续聊。",
+    "note": "本机已演练 HTTPS 小群、备份恢复、举报停用与独立 Bot。等待受邀成员和目标实例，实际内测时核对准入、维护与 Bot 授权，观察回访和续聊。",
     "upstream": ["p2-joint"],
     "sources": [
+      ["P2 受邀小群本机演练与目标实例步骤", "../records/2026-12-01-p2-small-group-rehearsal.md#target-instance"],
       ["当前状态", "../status/current.md"],
       ["RadishChat 项目整体规划", "../planning/project-plan.md"]
     ]
@@ -1407,8 +1483,8 @@
     "parent": "p2",
     "title": "候选稳定化与回流",
     "stage": "P2",
-    "status": "待开始",
-    "note": "发版或所有者要求合入 master 时，按实际候选复核与 fd6232d 的差异和验收证据，再走 PR 与回流。",
+    "status": "已完成",
+    "note": "PR #4 的 Candidate Quality 通过，合并提交 6fc2d1e 已进入 master 并快进回流 dev。",
     "upstream": ["p2-joint", "base-03-02"],
     "sources": [
       ["当前状态", "../status/current.md"],
@@ -1420,11 +1496,21 @@
     "parent": "milestones",
     "title": "加密私聊与限时消息",
     "stage": "P3",
-    "status": "待开始",
-    "note": "阶段出口覆盖设备信任、密钥撤销与恢复、离线与限时语义。具体顺序取决于方案可行性及维护投入。",
+    "status": "进行中",
+    "note": "加密私聊、设备恢复与限时消息首片的本机出口已归档。真实成员、目标反代及辅助技术待按放行范围复核。",
     "upstream": ["auth-04", "lock-01", "lock-02"],
     "sources": [
-      ["RadishChat 项目整体规划", "../planning/project-plan.md"]
+      ["RadishChat 项目整体规划", "../planning/project-plan.md"],
+      ["LOCK-01 加密私聊首片草案", "../planning/lock-01-first-slice.md"],
+      ["P3 本机出口和放行边界", "../records/2026-12-11-development-review.md#p3-本机出口"],
+      ["LOCK-02 限时消息首片合同", "../planning/lock-02-first-slice.md"],
+      ["LOCK-02 后端验证", "../records/2026-12-11-lock-02-backend.md"],
+      ["LOCK-02 Web 与快照联合验收", "../records/2026-12-11-lock-02-web.md"],
+      ["LOCK-01 投递集成验证", "../records/2026-12-07-lock-01-delivery-integration.md"],
+      ["LOCK-01 浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"],
+      ["LOCK-01 设备与实例恢复", "../records/2026-12-07-lock-01-recovery.md"],
+      ["LOCK-01 Web 候选", "../records/2026-12-07-lock-01-web.md"],
+      ["LOCK-01 首片实施顺序与验收", "../planning/lock-01-implementation-contract.md#implementation-order"]
     ]
   },
   {
