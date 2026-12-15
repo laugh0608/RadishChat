@@ -48,7 +48,10 @@ WHEN NEW.target='C1' AND (SELECT request_id FROM lock03_messages WHERE id=NEW.me
 BEGIN SELECT RAISE(ABORT,'injected fixture envelope failure'); END;
 `
 
-type lock03Probe struct{ *Server }
+type lock03Probe struct {
+	*Server
+	restricted bool
+}
 
 type lock03Access struct {
 	room, device, epoch               string
@@ -224,6 +227,11 @@ func (p lock03Probe) send(w http.ResponseWriter, r *http.Request, u user) {
 		if len(targets) == 0 || !slices.Equal(targets, proposed) {
 			return errEncryptionDevice
 		}
+		if p.restricted {
+			if err := checkLock03Envelopes(r, tx, m, input.Envelopes); err != nil {
+				return err
+			}
+		}
 		var used bool
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM lock03_messages WHERE room=? AND sender=? AND session_id=?)`,
 			m.room, m.device, content.SessionID).Scan(&used); err != nil {
@@ -258,6 +266,11 @@ func (p lock03Probe) pull(w http.ResponseWriter, r *http.Request, u user) {
 		Payload    json.RawMessage `json:"payload,omitempty"`
 	}
 	after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
+	limit := -1
+	if p.restricted {
+		// Page the oldest unconfirmed envelopes regardless of the history cursor.
+		after, limit = 0, 50
+	}
 	items := []message{}
 	var token string
 	ctx := r.Context()
@@ -272,8 +285,9 @@ func (p lock03Probe) pull(w http.ResponseWriter, r *http.Request, u user) {
 		}
 		rows, err := tx.QueryContext(ctx, `SELECT m.id,m.sender,m.ciphertext,e.payload FROM lock03_messages m
 			LEFT JOIN lock03_envelopes e ON e.message_id=m.id AND e.target=?
-			WHERE m.room=? AND m.id>? AND (?=0 OR m.id<=?) ORDER BY m.id`,
-			m.device, m.room, max(after, m.floor), through, through)
+			WHERE m.room=? AND m.id>? AND (?=0 OR m.id<=?) AND (NOT ? OR e.target IS NOT NULL)
+			ORDER BY m.id LIMIT ?`,
+			m.device, m.room, max(after, m.floor), through, through, p.restricted, limit)
 		if err != nil {
 			return err
 		}
@@ -327,6 +341,9 @@ func (p lock03Probe) ack(w http.ResponseWriter, r *http.Request, u user) {
 			(SELECT id FROM lock03_messages WHERE room=? AND id<=?)`, m.device, m.room, through)
 		return err
 	}) {
+		if p.restricted && r.URL.Query().Has("dropReply") {
+			panic(http.ErrAbortHandler) // Drop the connection after the confirmation commits.
+		}
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -431,7 +448,7 @@ func TestLOCK03BrowserGroupProbe(t *testing.T) {
 	}
 	lock03Sessions(t, i, true, lock03Room)
 	lock03BrowserAssets(t, i.s)
-	lock03Probe{i.s}.installRoutes()
+	lock03Probe{Server: i.s}.installRoutes()
 	snapshot := filepath.Join(dir, "snapshot.sqlite")
 	restoredPath := filepath.Join(dir, "restored.sqlite")
 	oldWirePath := filepath.Join(dir, "before-snapshot.json")
@@ -473,7 +490,7 @@ func TestLOCK03BrowserGroupProbe(t *testing.T) {
 	restored := encryptionTestInstance(t, restoredPath, "")
 	lock03Sessions(t, restored, false, lock03FreshRoom)
 	lock03BrowserAssets(t, restored.s)
-	lock03Probe{restored.s}.installRoutes()
+	lock03Probe{Server: restored.s}.installRoutes()
 	oldWire, err := os.ReadFile(oldWirePath)
 	if err != nil {
 		t.Fatal(err)

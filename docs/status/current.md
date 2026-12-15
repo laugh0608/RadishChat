@@ -1,6 +1,6 @@
 # 当前状态
 
-规划更新日期 2026-12-15。[P3 稳定化与回流](../records/2026-12-15-p3-stabilization.md) · [LOCK-03 实施合同评审](../planning/lock-03-implementation-contract.md#review-decision)
+规划更新日期 2026-12-15。[P3 稳定化与回流](../records/2026-12-15-p3-stabilization.md) · [LOCK-03 实施合同评审](../planning/lock-03-implementation-contract.md#review-decision) · [第一批隔离验证](../records/2026-12-15-lock-03-restricted-delivery.md)
 
 **当前稳定主线为 `b5bb988`。** [PR #5](https://github.com/laugh0608/RadishChat/pull/5) 的四项检查通过，候选 `9a159bc` 已合入 `master` 并快进回流至 `dev`。加密私聊和 24 小时限时消息已通过本机首片验收。候选开关默认关闭，正式能力位 `endToEndEncryption` 保持 `false`。目标环境与真实成员仍待复验。[本机出口与放行条件](../records/2026-12-11-development-review.md#p3-本机出口)
 
@@ -20,13 +20,13 @@ LOCK-01 第三批已通过本机验收。SQLite v14 记录保管于服务器的�
 
 LOCK-02 首片已完成生产 Web、回环 HTTPS 与 SQLite v15 快照联合验收。逐条发送后 24 小时到期，覆盖准确回执重试、离线补拉、页面到期移除、迟到响应和混合密钥备份。恢复只返回获准的非限时历史。新建限时消息的候选开关默认关闭。[首片联合验收](../records/2026-12-11-lock-02-web.md)
 
-LOCK-03 三人加密群已完成隔离探针与实施合同评审。SDK 在同一批中生成了群外受信任设备的信封，夹具只投递准入目标，混合请求整批未确认，换钥后可继续收发。正式领钥和撤权、群内 SAS、长离线积压及群密钥备份排除仍待验证。评审建议暂缓编码，方案仍为草案。[隔离探针记录](../records/2026-12-11-lock-03-group-probe.md) · [评审结论](../planning/lock-03-implementation-contract.md#review-decision)
+LOCK-03 三人加密群已完成实施合同评审与第一批隔离验证。夹具借用私聊配对限制领钥，群外设备 B2 未获投递。SDK 漏掉准入设备 B1 时发送被拦截，重载后只补领 B1 即可恢复。C1 离线积压 1,000 份信封时，第 1,001 条整笔被拒，20 页解密确认后原请求仅提交一次。产品实现暂缓，方案仍为草案。[早期探针](../records/2026-12-11-lock-03-group-probe.md) · [本次证据与限制](../records/2026-12-15-lock-03-restricted-delivery.md)
 
 <a id="next-actions"></a>
 
 ## 接下来的事项
 
-1. **由项目所有者决定是否推进 LOCK-03。** 建议先确认三人共同讨论中哪些场景需要比普通群更强的正文保护，以及成员能否接受逐对核对和换机后历史缺口。若决定继续，第一批限定为受限领钥、混合信封与离线队列验证，记录是否能精确投递、积压后恢复和安全重试，再决定是否接入产品。[重审条件](../planning/lock-03-implementation-contract.md#review-decision) · [分批验收](../planning/lock-03-implementation-contract.md#acceptance)
+1. **LOCK-03 暂停在第一批隔离验证。** 由项目所有者结合真实讨论场景，评估逐对核对、换机后历史缺口和单台离线设备队列满时全群等待的代价。若决定继续，下一批验证邀请与群内 SAS、正式撤权和换机、回滚与重试。正式群授权、后台投递和备份排除均未放行。[重审条件](../planning/lock-03-implementation-contract.md#review-decision) · [分批验收](../planning/lock-03-implementation-contract.md#acceptance)
 2. **具备目标实例、受邀成员和授权时优先验证日常小群。** 让成员完成一次实际讨论，观察自主入群、断线续聊、漏读与重试、需要协助的步骤和回访意愿。只记录脱敏反馈。维护者另验备份恢复和数据治理，Bot 开发者复核接入与撤权。内测可独立于 LOCK-03 推进。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance)
 3. **P3 保留本机候选状态。** 拟对外放行时，用同一待放行产物在目标 HTTPS 入口复核资源、回滚和隐私提示，再按成员实际设备、浏览器与辅助技术验证 LOCK-01/02。当前各项本机证据沿用其原版本。[版本与证据](../records/2026-12-15-p3-stabilization.md) · [外部部署复核](../../deploy/README.md#lock-01-target-acceptance)
 

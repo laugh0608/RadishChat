@@ -24,12 +24,14 @@ export function createSDK(sdk, directory, takeKey) {
       new DeviceLists(changed.map(user => new UserId(user)), []), new Map([['signed_curve25519', keyCount]]));
     const ack = (request, body = {}) => machine.markRequestAsSent(request.id, request.type, JSON.stringify(body));
 
-    async function upload() {
+    async function upload(publish) {
       const request = (await machine.outgoingRequests()).find(item => item.type === RequestType.KeysUpload);
       if (!request) throw new Error('fixture device has no initial key upload');
       const keys = JSON.parse(request.body);
       keyCount = Object.keys(keys.one_time_keys).length;
-      await ack(request, {one_time_key_counts: {signed_curve25519: keyCount}});
+      const response = publish ? await publish(keys) : {one_time_key_counts: {signed_curve25519: keyCount}};
+      keyCount = response.one_time_key_counts.signed_curve25519;
+      await ack(request, response);
       return keys;
     }
 
@@ -55,20 +57,31 @@ export function createSDK(sdk, directory, takeKey) {
       }
     }
 
-    async function prepare(room, devices, body) {
+    async function establish(devices, take = takeKey) {
+      const requested = [], claimed = [];
       const users = userIds(devices);
       const claim = await machine.getMissingSessions(users.map(user => new UserId(user)));
       if (claim) {
         const oneTimeKeys = {};
         for (const [user, targets] of Object.entries(JSON.parse(claim.body).one_time_keys)) {
-          oneTimeKeys[user] = {};
           for (const device of Object.keys(targets)) {
-            const [key, value] = await takeKey(device);
-            oneTimeKeys[user][device] = {[key]: value};
+            if (user !== ids[device] || targets[device] !== 'signed_curve25519') throw new Error('bad claim target');
+            requested.push(device);
+            const entry = await take(device, devices);
+            if (entry === null) continue; // Deliberately omit a non-member from the response.
+            const [key, value] = entry;
+            (oneTimeKeys[user] ??= {})[device] = {[key]: value};
+            claimed.push(device);
           }
         }
         await ack(claim, {one_time_keys: oneTimeKeys, failures: {}});
       }
+      return {requested: requested.sort(), claimed: claimed.sort()};
+    }
+
+    async function prepare(room, devices, body) {
+      const claims = await establish(devices);
+      const users = userIds(devices);
       const settings = new EncryptionSettings();
       settings.algorithm = EncryptionAlgorithm.MegolmV1AesSha2;
       settings.sharingStrategy = CollectStrategy.onlyTrustedDevices();
@@ -77,12 +90,15 @@ export function createSDK(sdk, directory, takeKey) {
         const {messages} = JSON.parse(request.body);
         return {
           id: request.id, type: request.type,
-          envelopes: Object.values(messages).flatMap(targets => Object.entries(targets).map(([target, payload]) => ({target, payload}))),
+          envelopes: Object.entries(messages).flatMap(([user, targets]) => Object.entries(targets).map(([target, payload]) => {
+            if (ids[target] !== user) throw new Error('SDK recipient account mismatch');
+            return {target, payload};
+          })),
         };
       });
       const ciphertext = JSON.parse(await machine.encryptRoomEvent(new RoomId(room), 'm.room.message',
         JSON.stringify({msgtype: 'm.text', body})));
-      return {ciphertext, grants};
+      return {ciphertext, grants, claims};
     }
 
     async function receive(delivery) {
@@ -102,7 +118,11 @@ export function createSDK(sdk, directory, takeKey) {
       }
     }
 
-    return {upload, verify, prepare, receive, read, ack,
+    async function outgoingShares() {
+      return (await machine.outgoingRequests()).filter(request => request.event_type === 'm.room.encrypted').length;
+    }
+
+    return {upload, verify, establish, prepare, receive, read, ack, outgoingShares,
       rotate: room => machine.invalidateGroupSession(new RoomId(room)), close: () => machine.close()};
   };
 }
