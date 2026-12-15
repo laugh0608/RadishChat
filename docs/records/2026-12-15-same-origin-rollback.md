@@ -75,3 +75,17 @@ Docker 29.8.2、Compose 5.5.0、Caddy 2.11.4、Playwright CLI 0.1.25、Chrome 15
 - **如何确认入口版本。** 验证旧、新镜像的入口文件时间相同或倒退时，普通重载能否获得正确入口，并单独覆盖已部署的旧版本。明确维护者能做的处置与需要客户端升级的部分。
 
 本次仅验证两个指定版本、同账号同资格的普通群和人为控制的标签页恢复顺序。未验证其他账号、其他浏览器、真实成员、加密数据、人工重发后果或修复效果。
+
+<a id="review"></a>
+
+## 后续评审与验证基线
+
+2026-12-15，`153e4e0` 提交了上面的复现、运行脚本和维护提示。[修复评审](../planning/same-origin-rollback.md)建议先验证恢复副本内更新普通成员资格标识，保留成员的历史可见下界。正式代码尚未变更，本节沿用上面的 Chrome 结果。
+
+- 对照 `6fc2d1e` 和 `b5bb988`，[普通房间服务](../../internal/chat/rooms.go)与[草稿存储](../../web/src/drafts.ts)在两版间无差异。两版 Web 均在普通消息读取、前翻和发送时提交成员资格，按房间与资格重建会话。P2 的 `backup` 和 `restore` 同用 `CopyDatabase`，当前[维护入口](../../cmd/radishchat/main.go)已区分备份和恢复。
+- 核对本机 Go 1.26.3 的 `net/http/fs.go`。对仅含 `If-Modified-Since` 的普通 GET，文件时间按秒取整后早于或等于请求时间时可返回 `304`。零修改时间跳过此项检查。现有[入口测试](../../internal/chat/server_test.go)覆盖 CSP、开关与哈希资源，尚缺文件时间倒退及相同的请求对照。
+- 在 macOS ARM64、Go 1.26.3 上运行下列命令，20 项顶层测试全部通过。覆盖当前备份恢复、重入与资格检查、普通消息补拉与重试、Bot 恢复、加密快照隔离及 Web 候选开关。未在此轮修改合成副本或复跑浏览器，资格轮换与入口改动的实际效果待验。
+
+```sh
+go test -mod=readonly -count=1 -race -v -run '^Test(DatabaseBackupAndRestoreInvalidateAuthentication|CopyDatabase.*|MigrateV[12][A-Z].*|EncryptionDeviceMigrationPreservesV11Chat|RoomRequestsRequireMatchingMembershipWhenSpecified|Group.*|MessageConfirmationAndRetryAfterLostResponse|FailedMessageWriteIsNotConfirmed|PagingAcrossReconnectAndRejoin|Pagination|BotEventRestartAndRestore|EncryptionSnapshotQuarantinesOldAccountAndConsumedKey|RestoreLegacyEncryptionSnapshotsUpgradesAndIsolates|EncryptionWebPreviewPolicyAndRollback)$' ./internal/chat
+```

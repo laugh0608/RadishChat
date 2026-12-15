@@ -170,10 +170,11 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "P3 首片已随 PR #5 合入 master，b5bb988 已回流 dev。普通群升级和跨端口回退通过，原地址回退复现历史混读和旧草稿残留，下一步评审修复方案。受邀小群待内测，三人加密群建议暂缓立项。",
+    "note": "P3 首片已随 PR #5 合入 master，b5bb988 已回流 dev。原地址回退修复方案已评审，下一步在合成副本验证旧页面能否识别新资格。受邀小群待内测，三人加密群建议暂缓立项。",
     "upstream": [],
     "sources": [
       ["当前状态与接续事项", "../status/current.md#next-actions"],
+      ["原地址回退修复评审", "../planning/same-origin-rollback.md"],
       ["同地址回退与多标签页混读", "../records/2026-12-15-same-origin-rollback.md"],
       ["普通小群从 P2 升级到 P3 及回退", "../records/2026-12-15-group-upgrade-rollback.md"],
       ["P3 稳定化与回流", "../records/2026-12-15-p3-stabilization.md"],
@@ -195,7 +196,7 @@
       ["LOCK-01 设备与实例恢复", "../records/2026-12-07-lock-01-recovery.md"],
       ["LOCK-01 Web 候选", "../records/2026-12-07-lock-01-web.md"]
     ],
-    "focus": ["beta", "web-01-02", "ops-01-04", "p3"]
+    "focus": ["beta", "ops-01-05", "p3"]
   },
   {
     "id": "runtime",
@@ -676,6 +677,7 @@
     "upstream": ["msg-01-02", "sse"],
     "sources": [
       ["实施依据 · MSG-02-02", "../topics/messaging.md#msg-02-02"],
+      ["恢复副本中的资格与历史下界", "../planning/same-origin-rollback.md#restore"],
       ["升级后离线 51 条跨页补拉", "../records/2026-12-15-group-upgrade-rollback.md#upgrade"],
       ["恢复库和旧游标的对照", "../records/2026-12-15-same-origin-rollback.md#tabs"],
       ["P1 消息分页与补拉验收", "../records/2026-11-15-message-paging-sync.md"]
@@ -767,6 +769,7 @@
     "upstream": ["web-01-01", "msg-02-02"],
     "sources": [
       ["实施依据 · WEB-01-02", "../topics/clients.md#web-01-02"],
+      ["旧页面与迟到响应评审", "../planning/same-origin-rollback.md#client"],
       ["双标签页重连与旧草稿", "../records/2026-12-15-same-origin-rollback.md#tabs"],
       ["P1 Web 发送恢复与群成员撤权验收", "../records/2026-11-15-web-recovery.md"]
     ]
@@ -826,9 +829,9 @@
     "id": "deployment",
     "parent": "capabilities",
     "title": "自部署与交付",
-    "stage": "P1–P2 / 后续",
+    "stage": "P1–P3 / 后续",
     "status": "进行中",
-    "note": "候选镜像、迁移、快照恢复和本机治理已验收。真实目标实例与正式版本分发仍待安排。",
+    "note": "候选镜像、迁移、独立卷恢复和本机治理已验收。同地址回退仍有旧页面混读问题。目标实例与正式版本分发待安排。",
     "upstream": [],
     "sources": [
       ["自部署与交付", "../topics/deployment.md"]
@@ -838,9 +841,9 @@
     "id": "ops-01",
     "parent": "deployment",
     "title": "单实例部署、备份与升级",
-    "stage": "P1",
-    "status": "已完成",
-    "note": "镜像、双实例 HTTPS、v1 样本迁移与失败回退已通过本机联合复验。公网目标入口待安排。",
+    "stage": "P1–P3",
+    "status": "进行中",
+    "note": "P1 双实例 HTTPS、v1 样本迁移与失败回退已通过本机复验。补充的同地址回退已复现混读，旧版本兼容性待验证。",
     "upstream": ["db"],
     "sources": [
       ["实施依据 · OPS-01", "../topics/deployment.md#ops-01"],
@@ -885,6 +888,7 @@
     "upstream": ["ops-01-02", "base-03-01", "https"],
     "sources": [
       ["实施依据 · OPS-01-03", "../topics/deployment.md#ops-01-03"],
+      ["回退入口的条件请求评审", "../planning/same-origin-rollback.md#entry"],
       ["P1 候选镜像与 HTTPS 验收", "../records/2026-11-15-candidate-https.md"]
     ]
   },
@@ -905,6 +909,20 @@
       ["v14 设备与实例恢复验收", "../records/2026-12-07-lock-01-recovery.md"],
       ["v15 限时消息快照验收", "../records/2026-12-11-lock-02-web.md"],
       ["backup.go", "../../internal/chat/backup.go"]
+    ]
+  },
+  {
+    "id": "ops-01-05",
+    "parent": "ops-01",
+    "title": "原地址回退与旧页面",
+    "stage": "P2–P3",
+    "status": "待开始",
+    "note": "修复方案已评审。先在合成恢复副本中更新普通成员资格标识，核对三种重连时机、未确认请求及正常升级，单独验证入口缓存。产品尚未修复。",
+    "upstream": ["ops-01-03", "ops-01-04", "msg-02-02", "web-01-02"],
+    "sources": [
+      ["实施依据 · OPS-01-05", "../topics/deployment.md#ops-01-05"],
+      ["旧版兼容与验收条件", "../planning/same-origin-rollback.md#validation"],
+      ["复现和评审基线", "../records/2026-12-15-same-origin-rollback.md#review"]
     ]
   },
   {
