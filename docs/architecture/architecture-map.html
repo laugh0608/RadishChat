@@ -170,11 +170,12 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "P3 首片已随 PR #5 合入 master，b5bb988 已回流 dev。真实小群内测与目标环境放行待安排。三人加密群已完成合同评审与三批隔离验证，是否立项待决定。",
+    "note": "P3 首片已随 PR #5 合入 master，b5bb988 已回流 dev。优先验证受邀小群的日常使用，等待期间可在本机演练普通群跨版本升级与回退。三人加密群经评审建议暂缓立项。",
     "upstream": [],
     "sources": [
       ["当前状态与接续事项", "../status/current.md#next-actions"],
       ["P3 稳定化与回流", "../records/2026-12-15-p3-stabilization.md"],
+      ["三人加密群立项评审", "../records/2026-12-15-lock-03-project-review.md"],
       ["三人加密群实施合同评审", "../planning/lock-03-implementation-contract.md#review-decision"],
       ["受限领钥与离线积压", "../records/2026-12-15-lock-03-restricted-delivery.md"],
       ["邀请、设备核对与撤权", "../records/2026-12-15-lock-03-membership.md"],
@@ -192,7 +193,7 @@
       ["LOCK-01 设备与实例恢复", "../records/2026-12-07-lock-01-recovery.md"],
       ["LOCK-01 Web 候选", "../records/2026-12-07-lock-01-web.md"]
     ],
-    "focus": ["lock-03", "beta", "p3"]
+    "focus": ["beta", "p3"]
   },
   {
     "id": "runtime",
@@ -1092,7 +1093,7 @@
     "title": "端到端加密与消失消息",
     "stage": "P1、P3 / 后续",
     "status": "进行中",
-    "note": "普通聊天已交代服务端及备份的正文可见范围。加密私聊和限时消息已通过首片本机验收，候选开关默认关闭。加密群已完成三批隔离验证，产品实现待开始。",
+    "note": "普通聊天已交代服务端及备份的正文可见范围。加密私聊和限时消息已通过首片本机验收，候选开关默认关闭。加密群完成三批隔离验证，立项评审建议暂缓。",
     "upstream": [],
     "sources": [
       ["端到端加密与消失消息", "../topics/privacy.md"]
@@ -1146,12 +1147,13 @@
     "parent": "privacy",
     "title": "加密群与高级恢复",
     "stage": "后续",
-    "status": "进行中",
-    "note": "三批夹具验证了受限领钥、满额补拉、三对 SDK 核对、换机、撤权和备份筛选。恢复后只解出两条非限时私聊，旧群隔离，新群重新核对后可收发。群清理依赖测试库触发器。群配额和正式备份方式待定。",
+    "status": "待开始",
+    "note": "三批隔离验证与立项评审已完成，产品实施待开始。暂无优先场景。成员反复需要三人共同保密讨论或项目所有者指定场景时，再评估逐对核对、换机历史缺口、队列满时的等待和私聊备份隔离。",
     "upstream": ["lock-01", "lock-02", "msg-01", "msg-02", "auth-04", "ops-01"],
     "sources": [
       ["实施依据 · LOCK-03", "../topics/privacy.md#lock-03"],
-      ["实施合同与重审条件", "../planning/lock-03-implementation-contract.md#review-decision"],
+      ["立项评审与重审条件", "../records/2026-12-15-lock-03-project-review.md"],
+      ["实施合同", "../planning/lock-03-implementation-contract.md#review-decision"],
       ["第一批受限领钥与离线积压", "../records/2026-12-15-lock-03-restricted-delivery.md"],
       ["第二批邀请、设备核对与撤权", "../records/2026-12-15-lock-03-membership.md"],
       ["第三批混合备份与快照恢复", "../records/2026-12-15-lock-03-backup-isolation.md"],
@@ -1485,6 +1487,7 @@
     "upstream": ["p2-joint"],
     "sources": [
       ["P2 受邀小群本机演练与目标实例步骤", "../records/2026-12-01-p2-small-group-rehearsal.md#target-instance"],
+      ["共同加密讨论的脱敏反馈项", "../records/2026-12-15-lock-03-project-review.md#revisit"],
       ["当前状态", "../status/current.md"],
       ["RadishChat 项目整体规划", "../planning/project-plan.md"]
     ]

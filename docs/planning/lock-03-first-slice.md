@@ -1,6 +1,6 @@
 # LOCK-03 最小加密群聊评审草案
 
-2026-12-11 以 `7783a44` 起草，12 月 12 日明确评审范围。12 月 15 日已完成[实施合同评审](lock-03-implementation-contract.md#review-decision)，建议暂缓编码，是否实施待项目所有者决定。本页保留最初方案、协议比较和探针判据。后续行为与验收以[实施合同](lock-03-implementation-contract.md)为评审依据。[LOCK-03](../topics/privacy.md#lock-03) · [P3 本机出口](../records/2026-12-11-development-review.md#p3-本机出口) · [隔离探针记录](../records/2026-12-11-lock-03-group-probe.md)
+2026-12-11 以 `7783a44` 起草，12 月 12 日明确评审范围。12 月 15 日完成[实施合同评审](lock-03-implementation-contract.md#review-decision)和三批隔离验证，[立项评审](../records/2026-12-15-lock-03-project-review.md)建议暂缓。本页保留最初方案、协议比较和探针判据。后续行为与验收以[实施合同](lock-03-implementation-contract.md)为评审依据。[LOCK-03](../topics/privacy.md#lock-03) · [P3 本机出口](../records/2026-12-11-development-review.md#p3-本机出口) · [隔离探针记录](../records/2026-12-11-lock-03-group-probe.md)
 
 <a id="review-decision"></a>
 
