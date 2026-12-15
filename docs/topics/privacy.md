@@ -12,8 +12,8 @@
 
 - 阶段与状态：P3，首片本机验收已完成。单台 Mac 上的临时 CA、HTTPS 反代和隔离 Chrome 覆盖生产 Web 的设备登记、双端 SAS、加密收发、换机、独立历史恢复与回滚。真实成员内测和对外部署另行安排。[恢复验收](../records/2026-12-07-lock-01-recovery.md) · [本机 HTTPS 验收](../records/2026-12-07-lock-01-target-preflight.md) · [首片实施合同](../planning/lock-01-implementation-contract.md)
 - 范围：比较成熟方案的客户端支持、许可、设备确认、轮换和恢复。明确会话类型、内容与元数据可见面。
-- 依赖与基础：P0 先提供下列设计输入，供首批合同评审。P3 评估 Matrix 等候选的适用性，与 [AUTH-04](identity.md#auth-04) 约定设备信任，并用隔离试验验证。
-- 验收：两设备在明确身份信任下收发。验证服务端、未受信任设备及已撤销设备各自可见的内容，覆盖撤销后的新消息和密钥。换机和恢复按合同验证。Web 发布另须核对客户端代码的交付信任。[下一轮隔离验收](../planning/lock-01-first-slice.md#下一轮隔离验收)
+- 首片采用 Matrix Rust Crypto WASM，按 [AUTH-04](identity.md#auth-04) 独立登记设备并在两端核对 SAS。站点登录不能代替设备核对。[双端确认与加密私聊](../records/2026-12-07-lock-01-confirmed-chat.md)
+- 本机证据覆盖设备撤销后的投递限制、换机和历史恢复。候选开关默认关闭。对外放行前仍需在目标 HTTPS 入口核对客户端代码、WASM 资源和回滚行为。[版本与放行条件](../records/2026-12-15-p3-stabilization.md)
 
 <a id="p1-privacy-boundary"></a>
 
@@ -48,5 +48,5 @@ P2 普通群举报保存消息引用，具有部署维护权限的人员可在�
 - 依赖与基础：已取得 LOCK-01/02 本机实践证据。参考 MSG-01 的本次加入边界，复用 AUTH-04 的设备资格和 OPS-01 的快照流程。[P3 本机出口](../records/2026-12-11-development-review.md#p3-本机出口)
 - 第一批在夹具中通过私聊配对限制领钥，拦截缺失目标并验证重载补领。逐条换钥时，一台设备积压至试验上限会阻止全群发送，补拉后原请求可安全重试。[受限领钥与离线积压](../records/2026-12-15-lock-03-restricted-delivery.md) · [换钥成本](../planning/lock-03-implementation-contract.md#rotation)
 - 第二批以独立群资格和实际 SDK 完成三对 SAS 核对，覆盖邀请失效、重入、换机、回执重试及撤权回滚。群清理由临时库触发器接入现有设备撤销与账号停用事务。[成员核对与撤权记录](../records/2026-12-15-lock-03-membership.md)
-- 第三批验证同一设备上的群与私聊混合备份。原始混合批次被拒，夹具仅恢复两条非限时私聊。旧群保持隔离，新群重新核对后可收发。[混合备份与恢复记录](../records/2026-12-15-lock-03-backup-isolation.md)
+- 第三批验证同一设备上的群与私聊混合备份。原始混合批次被拒，[备份夹具](../../testdata/lock-03-group/backup-fixture.mjs)在页面内存中用 `exportRoomKeys` 筛选，再交给独立 SDK 实例组批。仅验证一个私聊房间、单页完整历史和备份清单，恢复了两条非限时私聊。旧群保持隔离，新群重新核对后可收发。[混合备份与恢复记录](../records/2026-12-15-lock-03-backup-isolation.md)
 - 验收：群配额和正式备份方案未定。若重启验证，先评估[密钥隔离、跨页筛选和中断恢复](../records/2026-12-15-lock-03-project-review.md#backup-review)。正式群授权、后台投递、真人核对和现有会话兼容仍待验收。[实施顺序与验收矩阵](../planning/lock-03-implementation-contract.md#acceptance)

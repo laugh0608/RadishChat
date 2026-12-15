@@ -35,6 +35,8 @@ P2 与 P3 可分别评审，实现顺序由 P1 的使用反馈、密码方案可
 
 P3 的[源码稳定化](../records/2026-12-15-p3-stabilization.md)与目标环境放行分别记录。三人加密群归[后续专题 LOCK-03](../topics/privacy.md#lock-03)，依据实际沟通需求、设备核对负担和投递成本单独决定是否实施。[三批验证后的立项评审](../records/2026-12-15-lock-03-project-review.md)建议暂缓。受邀小群内测与 P3 一对一私聊验收均可独立推进。
 
+普通群的[原卷升级与跨端口回退](../records/2026-12-15-group-upgrade-rollback.md)通过了本机验收。原 HTTPS 地址恢复旧快照时，旧页面会混读历史，入口也可能仍加载升级版脚本。[OPS-01-05](../topics/deployment.md#ops-01-05) 跟进这两项风险。
+
 ## 首个实施批次
 
 P1 首片覆盖用本地账号登录受控实例、创建私聊与小群、用 Markdown 收发消息、离线补拉，以及成员历史边界与撤权。账号、会话、收发和 Web 的功能合同分别归 [AUTH-01](../topics/identity.md#auth-01)、[MSG-01](../topics/messaging.md#msg-01)、[MSG-02](../topics/messaging.md#msg-02)、[MSG-03](../topics/messaging.md#msg-03) 和 [WEB-01](../topics/clients.md#web-01)。部署与恢复归 [OPS-01](../topics/deployment.md#ops-01)，普通会话采用 [P1 隐私边界](../topics/privacy.md#p1-privacy-boundary)，真实 Radish 接入的恢复条件见 [AUTH-02](../topics/identity.md#auth-02)。首批采用清单和联合验收见[首个 Web 批次合同](first-web-slice.md)。

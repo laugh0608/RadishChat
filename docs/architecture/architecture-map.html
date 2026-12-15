@@ -173,6 +173,7 @@
     "note": "P3 首片已随 PR #5 合入 master，b5bb988 已回流 dev。原地址回退修复方案已评审，下一步在合成副本验证旧页面能否识别新资格。受邀小群待内测，三人加密群建议暂缓立项。",
     "upstream": [],
     "sources": [
+      ["12 月 15 日提交与架构复核", "../records/2026-12-15-development-review.md"],
       ["当前状态与接续事项", "../status/current.md#next-actions"],
       ["原地址回退修复评审", "../planning/same-origin-rollback.md"],
       ["同地址回退与多标签页混读", "../records/2026-12-15-same-origin-rollback.md"],
@@ -196,7 +197,7 @@
       ["LOCK-01 设备与实例恢复", "../records/2026-12-07-lock-01-recovery.md"],
       ["LOCK-01 Web 候选", "../records/2026-12-07-lock-01-web.md"]
     ],
-    "focus": ["beta", "ops-01-05", "p3"]
+    "focus": ["ops-01-05", "beta", "p3"]
   },
   {
     "id": "runtime",
@@ -366,9 +367,10 @@
     "title": "标签页草稿与重试",
     "stage": "P1–P2",
     "status": "已完成",
-    "note": "sessionStorage 按实例源、账号、会话、成员资格隔离草稿。确认后清理，响应丢失时保留原发送标识。",
+    "note": "sessionStorage 按源、账号、会话及成员资格隔离草稿。确认后清理，响应丢失时保留原请求。原地址恢复旧快照时这些标识可能相同，普通刷新后仍可见旧重试按钮。",
     "upstream": ["msg-02-01"],
     "sources": [
+      ["回退后的草稿和重试入口", "../records/2026-12-15-same-origin-rollback.md#tabs"],
       ["drafts.ts", "../../web/src/drafts.ts"],
       ["刷新后恢复草稿与重试发送", "../records/2026-11-25-web-keyboard-navigation.md#restored-drafts"]
     ]
@@ -406,11 +408,12 @@
     "id": "operations",
     "parent": "runtime",
     "title": "部署与维护入口",
-    "stage": "P1–P2",
+    "stage": "P1–P3",
     "status": "已完成",
-    "note": "镜像封装 Go 服务及构建后的 Web。HTTPS 反代提供浏览器入口，部署权限持有者通过本地命令管理实例。",
+    "note": "镜像封装 Go 服务和构建后的 Web，Caddy 提供 HTTPS 入口。维护者在本地执行备份和恢复，按独立证据分别放行账号和加密备份版本。",
     "upstream": [],
     "sources": [
+      ["P3 候选与升级范围", "../records/2026-12-15-p3-stabilization.md"],
       ["候选镜像和 HTTPS 验收", "../../deploy/README.md"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
     ]
@@ -421,9 +424,10 @@
     "title": "Docker Compose 与 Caddy",
     "stage": "P1–P3",
     "status": "已完成",
-    "note": "隔离 Caddy 主机名及数据卷用于实例隔离。P3 验收在单台 Mac 检查临时 CA、主机名、候选资源摘要和配置回滚后的普通历史。",
+    "note": "隔离主机名与数据卷用于实例隔离。单台 Mac 已核对临时 CA、候选资源与配置回滚。原地址换回 P2 镜像时，入口返回 304，浏览器沿用了 P3 脚本。",
     "upstream": ["host"],
     "sources": [
+      ["原地址回退的入口与脚本", "../records/2026-12-15-same-origin-rollback.md#entry"],
       ["Dockerfile", "../../Dockerfile"],
       ["compose.yaml", "../../deploy/compose.yaml"],
       ["Caddyfile.example", "../../deploy/Caddyfile.example"],
@@ -437,11 +441,13 @@
     "id": "cli",
     "parent": "operations",
     "title": "部署维护 CLI",
-    "stage": "P1–P2",
+    "stage": "P1–P3",
     "status": "已完成",
-    "note": "维护者通过 radishchat 子命令操作数据库，执行离线备份恢复、账号维护、举报结案、受控导出与留存清理。",
+    "note": "维护命令覆盖离线备份恢复、账号维护、举报结案、受控导出与留存清理。恢复后用 ops encryption allow-account 放行账号，再用 ops encryption allow-backup 放行指定旧备份版本。旧版本只读。",
     "upstream": ["db"],
     "sources": [
+      ["加密恢复放行实现", "../../internal/chat/encryption_recovery.go"],
+      ["恢复与分步放行", "../../deploy/README.md#sqlite-backup-restore"],
       ["main.go", "../../cmd/radishchat/main.go"],
       ["reports.go", "../../cmd/radishchat/reports.go"],
       ["governance_data.go", "../../cmd/radishchat/governance_data.go"],
@@ -455,9 +461,10 @@
     "title": "账号、身份与设备",
     "stage": "P1–P3 / 后续",
     "status": "进行中",
-    "note": "本地准入、停用和恢复已经验收。真实 Radish 登录等待发行方，设备信任在 P3 评审。",
+    "note": "本地准入、停用和恢复已验收。P3 已在本机验证独立设备登记、双端核对、撤销与恢复。真实 Radish 登录等待发行方。",
     "upstream": [],
     "sources": [
+      ["设备信任与恢复", "../topics/identity.md#auth-04"],
       ["账号、身份与设备", "../topics/identity.md"]
     ]
   },
@@ -572,9 +579,12 @@
     "title": "设备与会话管理",
     "stage": "P3",
     "status": "进行中",
-    "note": "Go HTTPS 与隔离 Chrome 已验证设备凭据、真实双端 SAS、设备撤销与独立历史恢复。快照放行与账号恢复流程联动。",
+    "note": "Go HTTPS 与隔离 Chrome 已验证设备凭据、双端 SAS、撤销与独立历史恢复。停用、签发恢复码、解除停用及密码重置成功会撤销加密设备并暂停活动备份写入。",
     "upstream": ["auth-01", "auth-03"],
     "sources": [
+      ["账号状态变更", "../../internal/chat/account.go"],
+      ["密码重置", "../../internal/chat/account_recovery.go"],
+      ["设备撤销与备份暂停", "../../internal/chat/encryption_store.go"],
       ["实施依据 · AUTH-04", "../topics/identity.md#auth-04"],
       ["首片设备信任草案", "../planning/lock-01-first-slice.md#候选设备信任与恢复约束"],
       ["密文投递与撤销探针", "../records/2026-12-01-lock-01-encrypted-delivery-probe.md"],
@@ -659,9 +669,10 @@
     "title": "消息确认与重试",
     "stage": "P1",
     "status": "已完成",
-    "note": "消息提交后才确认。响应丢失可原样重试，重用标识改正文会得到冲突。",
+    "note": "消息提交后才确认。当前库仍有原记录时，原样重试返回同一消息，重用标识改正文会冲突。旧快照可能缺少该记录，重发可能新增消息。",
     "upstream": ["msg-01-01"],
     "sources": [
+      ["普通消息授权与恢复边界", "../api/v1.md#group-history"],
       ["实施依据 · MSG-02-01", "../topics/messaging.md#msg-02-01"],
       ["P2 丢失回执与 P3 原样重试", "../records/2026-12-15-group-upgrade-rollback.md#upgrade"],
       ["P1 消息确认与 Markdown 验收", "../records/2026-11-15-message-confirmation-markdown.md"]
@@ -899,7 +910,7 @@
     "stage": "P1–P3",
     "status": "已完成",
     "note": "备份保留库版本，P2 旧备份无新版标记。独立卷恢复后旧会话失效。原地址回退仍需处理入口缓存和旧页面。恢复加密结构至 v15 时生成新代次，隔离账号和密钥备份，保留到期标记并限制显式恢复范围。",
-    "upstream": ["ops-01-02", "auth-01-01", "ops-01-03"],
+    "upstream": ["ops-01-02", "auth-01-01", "ops-01-03", "cli"],
     "sources": [
       ["实施依据 · OPS-01-04", "../topics/deployment.md#ops-01-04"],
       ["P2 备份回退及同号消息差异", "../records/2026-12-15-group-upgrade-rollback.md#rollback"],
@@ -917,9 +928,11 @@
     "title": "原地址回退与旧页面",
     "stage": "P2–P3",
     "status": "待开始",
-    "note": "修复方案已评审。先在合成恢复副本中更新普通成员资格标识，核对三种重连时机、未确认请求及正常升级，单独验证入口缓存。产品尚未修复。",
-    "upstream": ["ops-01-03", "ops-01-04", "msg-02-02", "web-01-02"],
+    "note": "修复方案已评审，产品尚未修复。下一步只在临时 v11 恢复副本中更换普通成员资格标识，验证旧资格读写、三种重连时机和正常升级。历史、草稿与入口脚本分别判定。",
+    "upstream": ["ops-01-03", "ops-01-04", "msg-02-01", "msg-02-02", "web-01-02", "web-draft"],
     "sources": [
+      ["升级和回退对照脚本", "../../testdata/group-upgrade/run-acceptance.py"],
+      ["旧标签页重连场景", "../../testdata/group-upgrade/browser-scenario.js"],
       ["实施依据 · OPS-01-05", "../topics/deployment.md#ops-01-05"],
       ["旧版兼容与验收条件", "../planning/same-origin-rollback.md#validation"],
       ["复现和评审基线", "../records/2026-12-15-same-origin-rollback.md#review"]
@@ -1180,6 +1193,7 @@
     "note": "三批隔离验证与立项评审已完成，产品实施待开始。暂无优先场景。成员反复需要三人共同保密讨论或项目所有者指定场景时，再评估逐对核对、换机历史缺口、队列满时的等待和私聊备份隔离。",
     "upstream": ["lock-01", "lock-02", "msg-01", "msg-02", "auth-04", "ops-01"],
     "sources": [
+      ["隔离浏览器验证入口", "../../testdata/lock-03-group/run-browser-probe.sh"],
       ["实施依据 · LOCK-03", "../topics/privacy.md#lock-03"],
       ["立项评审与重审条件", "../records/2026-12-15-lock-03-project-review.md"],
       ["实施合同", "../planning/lock-03-implementation-contract.md#review-decision"],
