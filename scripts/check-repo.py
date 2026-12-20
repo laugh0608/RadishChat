@@ -210,8 +210,8 @@ def governance_problems():
     if web_package.get("scripts", {}).get("build") != "tsc --noEmit && vite build":
         yield "The Web build must type-check with TypeScript before running the Vite production build."
 
-    if read_text(ROOT / "AGENTS.md") != read_text(ROOT / "CLAUDE.md"):
-        yield "AGENTS.md and CLAUDE.md must have identical contents."
+    if read_text(ROOT / "CLAUDE.md") != "# Claude Code Entry\n\nSee @AGENTS.md\n":
+        yield "CLAUDE.md must match the standard 3-line pointer to AGENTS.md."
 
     topics = ROOT / "docs/topics"
     index = read_text(topics / "README.md")
