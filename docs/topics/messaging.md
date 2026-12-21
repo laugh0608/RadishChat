@@ -50,7 +50,7 @@ Web 首次打开会话时读取最近一页。如果已确认会话为空，后�
 
 [同地址回退](../records/2026-12-15-same-origin-rollback.md#tabs)中，恢复库最新消息为 6、58 或 59 时，旧页面均从 `after=58` 继续补拉，遗漏恢复库的第 6–58 条。原样重试与增量补拉均依赖历史连续。[OPS-01-05](../planning/same-origin-rollback.md#restore) 已实现只在恢复副本上更新普通成员资格标识，沿用事务内资格检查，保留加入下界和消息去重记录。现行[资格请求头](../api/v1.md#group-history)可省略，未带头的请求无法据此判断是否来自旧页面。
 
-Bot 回复提交后与真人消息共用群内消息 ID 顺序、SSE 提示和本次成员历史下限。客户端在同一历史页区分真人作者和带 `kind: "bot"` 的作者。Bot 回复的授权和重试规则见 [回复 API](../api/v1.md#bot-command-replies)。
+[Bot 安装授权变更](../api/v1.md#bot-installations)复用空的 SSE 提示，清单按当前角色重读，消息游标不变。Bot 回复提交后与真人消息共用群内消息 ID 顺序、SSE 提示和本次成员历史下限。客户端在同一历史页区分真人作者和带 `kind: "bot"` 的作者。Bot 回复的授权和重试规则见 [回复 API](../api/v1.md#bot-command-replies)。
 
 独立加密私聊复用同一 SSE 更新提示。加密密文、设备信封和历史恢复各有 REST 入口，普通消息游标仍用于普通会话。加密的发送重试绑定恢复代次、房间和原发送设备，信封由接收设备验证后分批确认。[加密投递合同](../planning/lock-01-implementation-contract.md#delivery-and-sync) · [加密私聊 API](../api/v1.md#encrypted-direct-chat)
 

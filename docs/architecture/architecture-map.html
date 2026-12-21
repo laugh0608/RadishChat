@@ -279,12 +279,13 @@
     "title": "SSE · 实时同步提示",
     "stage": "P1",
     "status": "已完成",
-    "note": "已登录账号收到通用 sync 信号。普通消息补拉与加密密文、设备信封读取分别通过授权 REST 接口。",
+    "note": "已登录账号收到通用 sync 提示。普通消息、Bot 安装清单、加密密文和设备信封各自通过授权 REST 接口读取。",
     "upstream": ["http"],
     "sources": [
       ["events.go", "../../internal/chat/events.go"],
       ["P1 消息分页与补拉验收", "../records/2026-11-15-message-paging-sync.md"],
-      ["加密投递与补拉合同", "../planning/lock-01-implementation-contract.md#delivery-and-sync"]
+      ["加密投递与补拉合同", "../planning/lock-01-implementation-contract.md#delivery-and-sync"],
+      ["Bot 安装提示范围", "../records/2026-12-21-bot-installation-sync.md#server"]
     ]
   },
   {
@@ -1101,12 +1102,14 @@
     "title": "群安装与撤权",
     "stage": "P2",
     "status": "已完成",
-    "note": "群主发起安装，跨账号由 Bot 所有者审批。移除后立刻停止新访问，重装分配新安装 ID。",
-    "upstream": ["bot-01-01", "msg-01"],
+    "note": "跨账号申请只提示当前群主与 Bot 所有者。生效或移除后提示当前群成员与 Bot 所有者。撤权后停止新访问，重装分配新安装 ID。",
+    "upstream": ["bot-01-01", "msg-01", "sse"],
     "sources": [
       ["实施依据 · BOT-01-02", "../topics/bots.md#bot-01-02"],
       ["BOT-01-02 群安装与撤权本机验收", "../records/2026-11-15-bot-group-installations.md"],
-      ["bot_installations.go", "../../internal/chat/bot_installations.go"]
+      ["bot_installations.go", "../../internal/chat/bot_installations.go"],
+      ["安装提示与事务复验", "../records/2026-12-21-bot-installation-sync.md#server"],
+      ["通知范围回归", "../../internal/chat/bot_installation_sync_test.go"]
     ]
   },
   {
@@ -1115,12 +1118,14 @@
     "title": "Web 管理与恢复复验",
     "stage": "P2",
     "status": "已完成",
-    "note": "所有者与群主从 Web 管理安装和凭据，双实例恢复后须重新签发凭据并授予安装。",
+    "note": "所有者与群主从 Web 管理安装和凭据。已打开的面板收到提示后重读清单，丢弃过期预览。恢复后须重新签发凭据并授予安装。",
     "upstream": ["bot-01-02", "ops-01-04"],
     "sources": [
       ["实施依据 · BOT-01-03", "../topics/bots.md#bot-01-03"],
       ["BOT-01-03 Web 管理与双实例恢复验收", "../records/2026-11-15-bot-web-management.md"],
-      ["三人日常小群键鼠内测", "../records/2026-12-21-p2-small-group-ui.md"]
+      ["三人日常小群键鼠内测", "../records/2026-12-21-p2-small-group-ui.md"],
+      ["跨账号刷新与预览复验", "../records/2026-12-21-bot-installation-sync.md#browser"],
+      ["bots.tsx", "../../web/src/bots.tsx"]
     ]
   },
   {
@@ -1667,13 +1672,14 @@
     "title": "日常小群键鼠内测",
     "stage": "P2",
     "status": "已完成",
-    "note": "本机 Chrome 三个独立会话通过晚加入、断网续聊、原样重试、回访和撤权重入。已验证举报提交和 Bot 授权变更。真人理解与主动回访仍未知。",
+    "note": "本机 Chrome 三个独立会话通过晚加入、断网续聊、原样重试、回访和撤权重入。已验证举报提交、Bot 跨账号刷新及撤权后旧按钮的拒绝提示。真人理解与主动回访仍未知。",
     "upstream": ["web-02", "ops-01-05", "bot-01-03", "bot-02-01", "ops-02-03"],
     "sources": [
       ["三人日常小群键鼠内测", "../records/2026-12-21-p2-small-group-ui.md"],
       ["小群观察项", "../planning/project-plan.md#success"],
       ["临时 HTTPS 实例", "../../testdata/small-group/run-acceptance.py"],
-      ["成员键盘与鼠标场景", "../../testdata/small-group/browser-scenario.js"]
+      ["成员键盘与鼠标场景", "../../testdata/small-group/browser-scenario.js"],
+      ["Bot 授权刷新复验", "../records/2026-12-21-bot-installation-sync.md"]
     ]
   },
   {

@@ -1,8 +1,10 @@
 package chat
 
 import (
+	"context"
 	"database/sql"
 	"net/http"
+	"slices"
 )
 
 const (
@@ -126,6 +128,22 @@ func (s *Server) listGroupBotInstallations(w http.ResponseWriter, r *http.Reques
 	reply(w, http.StatusOK, installations)
 }
 
+// Pending requests are visible only to the two owners. Active grants also
+// appear in the group list, even when the Bot owner is outside the group.
+func botInstallationAudience(ctx context.Context, tx *sql.Tx, roomID, groupOwnerID, botOwnerID int64, state string) ([]int64, error) {
+	if state == "pending" {
+		return []int64{groupOwnerID, botOwnerID}, nil
+	}
+	people, err := audience(ctx, tx, roomID)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(people, botOwnerID) {
+		people = append(people, botOwnerID)
+	}
+	return people, nil
+}
+
 func (s *Server) groupBotInstallation(w http.ResponseWriter, r *http.Request, u user) {
 	var requestedCommands botCommandPermissions
 	if r.Method == http.MethodPut {
@@ -145,6 +163,7 @@ func (s *Server) groupBotInstallation(w http.ResponseWriter, r *http.Request, u 
 
 	ctx := r.Context()
 	roomID := intID(r.PathValue("room"))
+	var people []int64
 	var view botInstallationPreview
 	view.BotID = r.PathValue("bot")
 	err := s.userTransaction(r, u.ID, func(tx *sql.Tx) error {
@@ -187,11 +206,18 @@ func (s *Server) groupBotInstallation(w http.ResponseWriter, r *http.Request, u 
 		view.Permissions = requestedCommands.list()
 		_, err = tx.ExecContext(ctx, `INSERT INTO bot_installations(id,room_id,bot_id,requested_by,state,permission,commands_receive,commands_reply)
 			VALUES (?,?,?,?,?,?,?,?)`, view.InstallationID, roomID, view.BotID, u.ID, state, botInstallationRead, requestedCommands.receive, requestedCommands.reply)
+		if err != nil {
+			return err
+		}
+		people, err = botInstallationAudience(ctx, tx, roomID, u.ID, botOwnerID, state)
 		return err
 	})
 	if err != nil {
 		botError(w, "group-bot-installation", err)
 		return
+	}
+	if len(people) > 0 {
+		s.events.notify(people...)
 	}
 	reply(w, http.StatusOK, view)
 }
@@ -232,20 +258,34 @@ func (s *Server) listOwnedBotInstallations(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *Server) approveBotInstallation(w http.ResponseWriter, r *http.Request, u user) {
+	ctx := r.Context()
+	installationID := r.PathValue("installation")
+	var people []int64
 	err := s.userTransaction(r, u.ID, func(tx *sql.Tx) error {
-		var id string
-		return tx.QueryRowContext(r.Context(), `UPDATE bot_installations SET state='active' WHERE id=(
-			SELECT i.id FROM bot_installations i
+		var roomID, groupOwnerID int64
+		var state string
+		err := tx.QueryRowContext(ctx, `SELECT i.room_id,r.owner_id,i.state FROM bot_installations i
 			JOIN bots b ON b.id=i.bot_id
 			JOIN rooms r ON r.id=i.room_id AND r.kind='group'
 			LEFT JOIN members requester ON requester.room_id=i.room_id AND requester.user_id=i.requested_by
 			WHERE i.id=? AND i.bot_id=? AND b.owner_id=?
-			  AND (i.state='active' OR (r.owner_id=i.requested_by AND requester.user_id IS NOT NULL))
-		) RETURNING id`, r.PathValue("installation"), r.PathValue("bot"), u.ID).Scan(&id)
+			  AND (i.state='active' OR (r.owner_id=i.requested_by AND requester.user_id IS NOT NULL))`,
+			installationID, r.PathValue("bot"), u.ID).Scan(&roomID, &groupOwnerID, &state)
+		if err != nil || state == "active" {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE bot_installations SET state='active' WHERE id=?", installationID); err != nil {
+			return err
+		}
+		people, err = botInstallationAudience(ctx, tx, roomID, groupOwnerID, u.ID, "active")
+		return err
 	})
 	if err != nil {
 		botError(w, "approve-bot-installation", err)
 		return
+	}
+	if len(people) > 0 {
+		s.events.notify(people...)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -253,13 +293,14 @@ func (s *Server) approveBotInstallation(w http.ResponseWriter, r *http.Request, 
 func (s *Server) removeBotInstallation(w http.ResponseWriter, r *http.Request, u user) {
 	ctx := r.Context()
 	installationID := r.PathValue("installation")
+	var people []int64
 	err := s.userTransaction(r, u.ID, func(tx *sql.Tx) error {
-		var roomID, botOwnerID int64
+		var roomID, groupOwnerID, botOwnerID int64
 		var state string
-		err := tx.QueryRowContext(ctx, `SELECT i.room_id,b.owner_id,i.state
+		err := tx.QueryRowContext(ctx, `SELECT i.room_id,r.owner_id,b.owner_id,i.state
 			FROM bot_installations i JOIN bots b ON b.id=i.bot_id
 			JOIN rooms r ON r.id=i.room_id AND r.kind='group' WHERE i.id=?`, installationID).
-			Scan(&roomID, &botOwnerID, &state)
+			Scan(&roomID, &groupOwnerID, &botOwnerID, &state)
 		if err != nil {
 			return err
 		}
@@ -276,12 +317,17 @@ func (s *Server) removeBotInstallation(w http.ResponseWriter, r *http.Request, u
 			}
 		}
 		_, err = tx.ExecContext(ctx, "DELETE FROM bot_installations WHERE id=?", installationID)
+		if err != nil {
+			return err
+		}
+		people, err = botInstallationAudience(ctx, tx, roomID, groupOwnerID, botOwnerID, state)
 		return err
 	})
 	if err != nil {
 		botError(w, "remove-bot-installation", err)
 		return
 	}
+	s.events.notify(people...)
 	w.WriteHeader(http.StatusNoContent)
 }
 

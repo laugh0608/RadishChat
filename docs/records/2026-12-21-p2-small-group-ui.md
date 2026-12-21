@@ -52,19 +52,19 @@ maintenance: frozen
 
 ## 复跑与边界
 
-- 在本机 Unix 套接字 Docker 上使用 Compose V2、已有的 `caddy:2.11.4-alpine`、Chrome、OpenSSL、Python 3 和 Playwright CLI 0.1.27。首轮及复验使用 Linux ARM64 镜像 `sha256:4d7ced7b9914428c7d80364c366f73a243263f9f3c79f775f288c68bc3053c90`，Chrome 159.0.8154.112。候选镜像来自下列提交，复跑脚本使用含本记录的工作区。
+- 在本机 Unix 套接字 Docker 上使用 Compose V2、已有的 `caddy:2.11.4-alpine`、Chrome、OpenSSL、Python 3 和 Playwright CLI 0.1.27。首轮及复验使用 Linux ARM64 镜像 `sha256:4d7ced7b9914428c7d80364c366f73a243263f9f3c79f775f288c68bc3053c90`，Chrome 159.0.8154.112。原测产品为 `e88b411`。复跑基线时从 `eac8e63` 一并取出相同产品源码及当时的场景脚本，避免使用后续要求收到同步提示的脚本。
 - [运行入口](../../testdata/small-group/run-acceptance.py)仅启用[验收配置](../../deploy/compose.acceptance.yaml)中的 A 与 Caddy。确认默认测试网段 `172.30.245.0/24` 空闲，避免与升级演练并行。临时 CA 校验证书及主机名后，只向本轮浏览器提供该叶证书的公钥指纹。无需修改系统信任。
 - [键鼠场景](../../testdata/small-group/browser-scenario.js)分为讨论、申请、批准、重新登录四段。本机无界面 Chrome 的原生下拉框用方向键和 End 未选中原因，单独的下拉框也能复现。改为聚焦后输入「其」的浏览器键盘字符事件，核对选中值、请求和编号。最初 10 秒内未见审批按钮，之后针对面板记录一次 12 秒轮询及调度余量。早期连续运行在撤权前出现 `Session closed`。正式复跑在退出登录后关闭浏览器，关闭注册后用新会话验证回访。
 
 ```sh
 set -eu
 work=$(mktemp -d)
-git archive -o "$work/source.tar" e88b411
+git archive -o "$work/source.tar" eac8e63
 mkdir "$work/build"
 tar -xf "$work/source.tar" -C "$work/build"
 docker build --iidfile "$work/candidate.id" "$work/build"
 npm install --prefix "$work" --cache "$work/npm-cache" --ignore-scripts --no-save --no-audit --no-fund @playwright/cli@0.1.27
-PATH="$work/node_modules/.bin:$PATH" python3 -B testdata/small-group/run-acceptance.py "$(cat "$work/candidate.id")"
+PATH="$work/node_modules/.bin:$PATH" python3 -B "$work/build/testdata/small-group/run-acceptance.py" "$(cat "$work/candidate.id")"
 ```
 
 本轮使用本机已有的同版 CLI，可跳过临时安装。以四段结果及 `P2_SMALL_GROUP_UI_PASSED` 为准。抽查应用和反代日志未见合成口令、邀请码与选定群名、正文标记。脚本退出时清理隔离浏览器、临时项目、卷、证书与数据。外层构建目录与镜像由调用方按本次创建范围清理。

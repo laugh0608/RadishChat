@@ -206,6 +206,14 @@ export function BotManager({version, onChange, onClose}: {version: number; onCha
   </section>;
 }
 
+function currentPreview(preview?: InstallationPreview, items?: GroupInstallation[]) {
+  if (!preview || !items) return undefined;
+  const item = items.find(entry => entry.botId === preview.botId);
+  // A different installation of the same Bot always needs a fresh preview.
+  return item?.installationId === preview.installationId && (item?.state ?? 'available') === preview.state
+    ? preview : undefined;
+}
+
 export function GroupBots({room, canManage, version, seenInstallations, onChange, onAccessLost}: {
   room: Room; canManage: boolean; version: number; onChange: () => void; onAccessLost: () => void;
   seenInstallations: RefObject<Map<string, string>>;
@@ -217,12 +225,16 @@ export function GroupBots({room, canManage, version, seenInstallations, onChange
   const panel = useRef<HTMLElement>(null);
   const [removed, setRemoved] = useState<[string, string][]>([]);
   const [pingReceipt, setPingReceipt] = useState<string>();
+  const [preview, setPreview] = useState<InstallationPreview>();
+  const latestList = useRef<GroupInstallation[] | undefined>(undefined);
   const updateInstallations = useCallback((next?: GroupInstallation[]) => {
     const row = document.activeElement?.closest<HTMLElement>('[data-installation]');
     if (row && panel.current?.contains(row) && !next?.some(item => item.installationId === row.dataset.installation)) {
       panel.current.focus();
       panel.current.scrollTop = 0;
     }
+    latestList.current = next;
+    setPreview(current => currentPreview(current, next));
     if (!next) return;
     const active = new Map(next.filter(item => item.state !== 'pending').map(item => [item.installationId, item.displayName]));
     const revoked = [...seenInstallations.current].filter(([id]) => !active.has(id));
@@ -235,7 +247,6 @@ export function GroupBots({room, canManage, version, seenInstallations, onChange
   const {items, error: listError} = useBotList(listPath, version, room.membershipId, updateInstallations);
   const accepted = items?.find(item => item.installationId === pingReceipt);
   const [botId, setBotId] = useState('');
-  const [preview, setPreview] = useState<InstallationPreview>();
   const [allowCommands, setAllowCommands] = useState(false);
   const [allowReplies, setAllowReplies] = useState(false);
 
@@ -251,8 +262,13 @@ export function GroupBots({room, canManage, version, seenInstallations, onChange
     setPingReceipt(undefined);
     const id = botId.trim();
     if (!id) return;
+    const before = latestList.current;
     void run(signal => api<InstallationPreview>(base + '/bots/' + encodeURIComponent(id) + '/installation',
-      'GET', undefined, signal, room.membershipId), setPreview);
+      'GET', undefined, signal, room.membershipId), result => {
+      // An approval or removal can refresh the list while this GET is in flight.
+      const latest = latestList.current;
+      setPreview(latest === before ? result : currentPreview(result, latest));
+    });
   }
 
   function install(current: InstallationPreview) {

@@ -224,11 +224,70 @@ async (owner, {phase, invite, password}) => {
     checks.push('report-notice-and-receipt');
 
   }
-  // Keep the same three sessions alive through the application and approval steps.
-  const poll = {timeout:15000};
+  // Observe an already connected peer. A poll or the initial frame on reconnect
+  // must not pass as a hint caused by the write.
+  async function crossAccount(peer, suffix, target, write) {
+    await network(peer, '已连接');
+    const cdp = await peer.context().newCDPSession(peer);
+    let sync = false, reconnect = false, refreshed = false;
+    const observeList = response => {
+      if (sync && response.request().method() === 'GET' && response.status() === 200 &&
+          new URL(response.url()).pathname.endsWith(suffix)) refreshed = true;
+    };
+    try {
+      await cdp.send('Network.enable');
+      cdp.on('Network.eventSourceMessageReceived', ({eventName, data}) => {
+        if (eventName === 'sync' && data === '{}') sync = true;
+      });
+      cdp.on('Network.requestWillBeSent', ({type}) => {
+        if (type === 'EventSource') reconnect = true;
+      });
+      peer.on('response', observeList);
+      await write();
+      const start = Date.now();
+      await target.waitFor({timeout:5000});
+      const elapsed = Date.now() - start;
+      check(sync && !reconnect, 'missing sync on existing connection');
+      check(refreshed, 'no list refresh after sync');
+      return elapsed;
+    } finally {
+      peer.off('response', observeList);
+      await cdp.detach();
+    }
+  }
   const ping = b => btn(b, '向 ' + bot + ' 发送 ping');
   const receive = '接收成员发给此 Bot 的命令';
   const reply = '在群里回复此 Bot 收到的命令';
+  async function rejectDuringPreview(c, id) {
+    step = 'reject while an older preview is in flight';
+    const field = owner.getByLabel('待安装 Bot ID');
+    await type(owner, field, id);
+    await btn(owner, '查看 Bot 权限').click();
+    await btn(owner, '确认安装').click();
+    await see(owner, '待 Bot 所有者审批');
+    await btn(c, '拒绝安装').waitFor({timeout:5000});
+    await type(owner, field, id);
+    const cdp = await owner.context().newCDPSession(owner);
+    try {
+      await cdp.send('Fetch.enable', {patterns:[{
+        urlPattern:origin + '/api/v1/rooms/*/bots/' + id + '/installation', requestStage:'Response'
+      }]});
+      const paused = new Promise(resolve => cdp.once('Fetch.requestPaused', resolve));
+      await btn(owner, '查看 Bot 权限').click();
+      const {requestId, responseStatusCode} = await paused;
+      check(responseStatusCode === 200, 'preview failed');
+      const grant = await owner.locator('#group-bots [data-installation]').getAttribute('data-installation');
+      await watch(c, 'DELETE', '/bot-installations/' + grant, 204, () => btn(c, '拒绝安装').click());
+      await owner.getByText('本群暂无 Bot 安装。', {exact:true}).waitFor({timeout:5000});
+      await cdp.send('Fetch.continueRequest', {requestId});
+      await owner.locator('#group-bots input:enabled').first().waitFor();
+      check(!await owner.locator('.bot-preview').count(), 'late preview restored a rejected installation');
+      await see(c, '暂无群安装。');
+      checks.push('late-preview-discarded');
+    } finally {
+      await cdp.detach();
+    }
+  }
   async function installation(b, c) {
     step = 'create bot as third member';
     await btn(c, '返回会话列表').click();
@@ -236,29 +295,39 @@ async (owner, {phase, invite, password}) => {
     await type(c, c.getByLabel('Bot 名称'), bot);
     await btn(c, '创建 Bot').click();
     const id = await c.getByLabel('Bot ID', {exact:true}).inputValue();
+    await see(c, '暂无群安装。');
     step = 'request installation';
     await btn(owner, '群 Bot').click();
-    await type(owner, owner.getByLabel('待安装 Bot ID'), id);
+    await rejectDuringPreview(c, id);
+    step = 'preview a fresh request';
     await btn(owner, '查看 Bot 权限').click();
     await owner.getByRole('checkbox', {name:receive}).click();
     await owner.getByRole('checkbox', {name:reply}).click();
-    await watch(owner, 'PUT', '/installation', 200, () => btn(owner, '确认安装').click());
-    const requested = Date.now();
+    step = 'keep unsubmitted permissions across a background refresh';
+    const refresh = await owner.waitForResponse(r => r.request().method() === 'GET' &&
+      new URL(r.url()).pathname.endsWith('/bot-installations'), {timeout:15000});
+    check(refresh.status() === 200 && (await refresh.json()).length === 0, 'unexpected pre-install list');
+    check(await owner.getByRole('checkbox', {name:receive}).isChecked() &&
+      await owner.getByRole('checkbox', {name:reply}).isChecked(), 'permission choices lost');
+    checks.push('pre-install-refresh');
+    step = 'observe application';
+    checks.push({pendingMs:await crossAccount(c, '/bots/' + id + '/installations', btn(c, '批准安装'),
+      () => watch(owner, 'PUT', '/installation', 200, () => btn(owner, '确认安装').click()))});
     await see(owner, '待 Bot 所有者审批');
+    await type(owner, owner.getByLabel('待安装 Bot ID'), id);
+    await btn(owner, '查看 Bot 权限').click();
+    await see(owner.locator('.bot-preview'), '待 Bot 所有者审批');
     await activate(b, btn(b, '群 Bot'));
     await see(b, '本群暂无已生效的 Bot。');
     check(!await ping(b).count(), 'pending bot available');
-    step = 'observe application';
-    // Open Bot panels refresh with the 12 s workspace poll. Measure when each peer sees the change.
-    await btn(c, '批准安装').waitFor(poll);
-    checks.push({pendingMs:Date.now() - requested});
   }
   async function approve(b, c) {
     step = 'approve installation';
-    await watch(c, 'POST', '/approve', 204, () => btn(c, '批准安装').click());
-    const approved = Date.now();
-    await b.getByText('已生效', {exact:true}).waitFor(poll);
-    checks.push({activeMs:Date.now() - approved});
+    checks.push({activeMs:await crossAccount(b, '/bot-installations', b.getByText('已生效', {exact:true}),
+      () => watch(c, 'POST', '/approve', 204, () => btn(c, '批准安装').click()))});
+    await owner.locator('#group-bots [data-installation]').getByText('已生效', {exact:true}).waitFor({timeout:5000});
+    check(!await owner.locator('.bot-preview').count(), 'stale pending preview');
+    checks.push('stale-preview-cleared');
     const grants = await b.locator('.bot-permissions li').allTextContents();
     check(grants.length === 3 && ['查看此 Bot 在本群的安装信息和权限', receive, reply].every(
       permission => grants.includes(permission)), 'wrong grants');
@@ -283,20 +352,23 @@ async (owner, {phase, invite, password}) => {
     await see(b, '已向 ' + bot + ' 提交 ping');
     step = 'remove installation';
     const deleteButton = btn(owner, '移除安装');
-    await deleteButton.waitFor(poll);
+    await deleteButton.waitFor();
     const installation = await owner.locator('#group-bots [data-installation]').getAttribute('data-installation');
-    await watch(owner, 'DELETE', '/bot-installations/' + installation, 204, () => deleteButton.click());
-    const removed = Date.now();
-    // Leave the keyboard user's panel alone. If another member still has
-    // the old action, use that visible button and verify the server's decision.
-    const removedAtB = b.getByText(/原安装已移除，原授权已结束/).waitFor(poll).then(() => Date.now());
-    if (await ping(c).isVisible()) {
+    // Delay only C's list requests. B observes the real refresh independently,
+    // while C can still click the old button and exercise server authorization.
+    const cdp = await c.context().newCDPSession(c);
+    try {
+      await cdp.send('Fetch.enable', {patterns:[{urlPattern:origin + '/api/v1/rooms/*/bot-installations'}]});
+      checks.push({removalMs:await crossAccount(b, '/bot-installations', b.getByText(/原安装已移除，原授权已结束/),
+        () => watch(owner, 'DELETE', '/bot-installations/' + installation, 204, () => deleteButton.click()))});
       await watch(c, 'POST', '/commands', 404, () => ping(c).click());
       await see(c, 'Bot、群组或安装授权不存在');
       checks.push('stale-button-rejected');
-    } else checks.push('already-removed');
-    checks.push({removalMs:await removedAtB - removed});
-    await c.getByText(/原安装已移除，原授权已结束/).waitFor(poll);
+    } finally {
+      await cdp.send('Fetch.disable');
+      await cdp.detach();
+    }
+    await c.getByText(/原安装已移除，原授权已结束/).waitFor({timeout:5000});
     await btn(c, '群 Bot').click();
     check(!await ping(b).count(), 'revoked bot available');
     await activate(b, btn(b, '群 Bot'));
