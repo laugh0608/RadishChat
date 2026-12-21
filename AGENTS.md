@@ -20,6 +20,7 @@
 | 工作区、操作授权、验证与交接 | [协作与验证](docs/governance/collaboration.md) |
 | 分支、PR、回流、CI 与 Rulesets | [分支决策](docs/adr/0002-branch-pr-rulesets.md)和[仓库治理](docs/governance/repository.md) |
 | 运行或复核探索版本 | [文档索引](docs/README.md)中的探索证据 |
+| 文档编写标准、元数据与 A/B/C 同步 | [文档编写标准](docs/STANDARDS.md) |
 
 ## 协作与推进规则
 

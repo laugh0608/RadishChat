@@ -10,6 +10,7 @@
 | 原地址回退修复 | [实施范围与状态](topics/deployment.md#ops-01-05) · [方案评审](planning/same-origin-rollback.md) · [旧版兼容验收矩阵](planning/same-origin-rollback.md#validation) |
 | 后续三人加密群 | [立项评审与重审条件](records/2026-12-15-lock-03-project-review.md) · [实施合同](planning/lock-03-implementation-contract.md#review-decision) · [受限领钥与离线积压](records/2026-12-15-lock-03-restricted-delivery.md) · [邀请、设备核对与撤权](records/2026-12-15-lock-03-membership.md) · [混合备份与快照恢复](records/2026-12-15-lock-03-backup-isolation.md) |
 | 按计划转实施、验证与文档维护 | [协作规范](governance/collaboration.md) |
+| 文档编写标准、元数据与 A/B/C 同步 | [文档编写标准与规范](STANDARDS.md) |
 | Git、CI、远端启用 | [仓库治理](governance/repository.md) |
 | 已记录的长效决定 | [产品独立与账号接入](adr/0001-product-boundary.md) · [分支、PR、Rulesets](adr/0002-branch-pr-rulesets.md) |
 | 已实现的接口 | [API v1](api/v1.md) · [设备登记与领钥](api/v1.md#encryption-device-keys) · [加密私聊候选](api/v1.md#encrypted-direct-chat) · [加密历史恢复](api/v1.md#encrypted-recovery) · [Bot 命令事件](api/v1.md#bot-command-events) · [Bot 命令回复](api/v1.md#bot-command-replies) · [密码重置](api/v1.md#local-account-recovery) · [普通群消息举报](api/v1.md#group-message-reports) |

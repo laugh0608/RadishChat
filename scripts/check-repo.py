@@ -17,7 +17,7 @@ REQUIRED = (
     ".github/PULL_REQUEST_TEMPLATE.md", ".github/ISSUE_TEMPLATE/config.yml",
     ".github/ISSUE_TEMPLATE/bug-report.yml", ".github/ISSUE_TEMPLATE/change-proposal.yml",
     ".github/rulesets/README.md", ".github/rulesets/master-protection.json",
-    ".github/workflows/pr-check.yml", "web/package.json", "docs/README.md", "docs/status/current.md",
+    ".github/workflows/pr-check.yml", "web/package.json", "docs/README.md", "docs/STANDARDS.md", "docs/status/current.md",
     "docs/planning/project-plan.md", "docs/topics/README.md", ARCHITECTURE_MAP,
     "docs/governance/collaboration.md", "docs/governance/repository.md",
     "docs/adr/0002-branch-pr-rulesets.md",
@@ -30,6 +30,11 @@ COMMIT = re.compile(
 )
 ROUTE = re.compile(r"^## ([A-Z]+-\d+) .+", re.MULTILINE)
 SKIP = {"archive", "records", "node_modules", "dist"}
+VALID_FRONTMATTER_MAINTENANCE = frozenset({"frozen", "living", "normative"})
+VALID_FRONTMATTER_STATUS = frozenset({"open", "partial", "done", "blocked", "closed"})
+FRONTMATTER_STATUS_REQUIRING_NOTE = frozenset({"partial", "blocked"})
+VALID_FRONTMATTER_AUTHORITY = frozenset({"reference"})
+FRONTMATTER_KEY_LINE = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*):(.*)$")
 
 
 def active_markdown():
@@ -81,6 +86,67 @@ def link_problems(path, text):
             problem = local_link_problem(path, link)
             if problem:
                 yield f"{path.relative_to(ROOT)}: {problem}"
+
+
+def parse_doc_frontmatter(text):
+    if not text.startswith("---\n"):
+        return None
+    lines = text.split("\n")
+    closing_index = None
+    for index in range(1, len(lines)):
+        if lines[index] == "---":
+            closing_index = index
+            break
+    if closing_index is None:
+        return None
+    fields = {}
+    for line in lines[1:closing_index]:
+        match = FRONTMATTER_KEY_LINE.match(line)
+        if not match:
+            continue
+        key = match.group(1)
+        raw_value = match.group(2).strip()
+        is_quoted = len(raw_value) >= 2 and (
+            (raw_value[0] == '"' and raw_value[-1] == '"')
+            or (raw_value[0] == "'" and raw_value[-1] == "'")
+        )
+        if is_quoted:
+            value = raw_value[1:-1].strip()
+        elif raw_value == "~" or raw_value.lower() == "null":
+            value = ""
+        else:
+            value = raw_value
+        fields[key] = value
+    return fields
+
+
+def frontmatter_problems():
+    docs_root = ROOT / "docs"
+    if not docs_root.is_dir():
+        return
+    for path in sorted(docs_root.rglob("*.md")):
+        rel = path.relative_to(ROOT)
+        if {"node_modules", "dist"}.intersection(rel.parts) or not path.is_file():
+            continue
+        fields = parse_doc_frontmatter(read_text(path))
+        if fields is None:
+            continue
+        rendered = rel.as_posix()
+        if "maintenance" in fields and fields["maintenance"] not in VALID_FRONTMATTER_MAINTENANCE:
+            yield f"{rendered}: invalid frontmatter maintenance {fields['maintenance']!r}"
+        if "status" in fields:
+            status = fields["status"]
+            if status not in VALID_FRONTMATTER_STATUS:
+                yield f"{rendered}: invalid frontmatter status {status!r}"
+            elif status in FRONTMATTER_STATUS_REQUIRING_NOTE and not fields.get("statusNote"):
+                yield f"{rendered}: frontmatter status {status!r} requires a non-empty statusNote"
+        if "statusNote" in fields:
+            if "status" not in fields:
+                yield f"{rendered}: frontmatter statusNote requires status"
+            if not fields["statusNote"]:
+                yield f"{rendered}: frontmatter statusNote must be non-empty"
+        if "authority" in fields and fields["authority"] not in VALID_FRONTMATTER_AUTHORITY:
+            yield f"{rendered}: invalid frontmatter authority {fields['authority']!r}"
 
 
 def local_link_problem(path, link):
@@ -280,6 +346,7 @@ def main():
                 problems.append(f"{path.relative_to(ROOT)}: expected UTF-8, LF and final newline")
             if path.suffix == ".md":
                 problems.extend(link_problems(path, content))
+        problems.extend(frontmatter_problems())
         if not problems:
             problems.extend(governance_problems())
         if args.base:
