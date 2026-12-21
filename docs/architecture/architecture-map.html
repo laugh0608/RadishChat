@@ -432,7 +432,7 @@
     "title": "部署维护 CLI",
     "stage": "P1–P3",
     "status": "已完成",
-    "note": "CLI 提供备份恢复、账号处置、举报、导出和清理。恢复成功后才能启动新卷，复核快照后的处置再接回入口。加密恢复独立放行账号与指定只读版本。",
+    "note": "CLI 提供备份恢复、账号处置、举报、导出和清理。恢复成功后才能启动新卷，演练止于隔离副本。正式恢复须复查处置和原入口读写。加密恢复独立放行账号与指定只读版本。",
     "upstream": ["db"],
     "sources": [
       ["加密恢复放行实现", "../../internal/chat/encryption_recovery.go"],
@@ -950,6 +950,7 @@
     "upstream": ["ops-01-02", "auth-01-01", "ops-01-03", "cli"],
     "sources": [
       ["实施依据 · OPS-01-04", "../topics/deployment.md#ops-01-04"],
+      ["演练停止点与正式切回", "../../deploy/README.md#sqlite-backup-restore"],
       ["P2 备份回退及同号消息差异", "../records/2026-12-15-group-upgrade-rollback.md#rollback"],
       ["原地址回退时的入口缓存", "../records/2026-12-15-same-origin-rollback.md#entry"],
       ["P1 实例切换与 SQLite 恢复验收", "../records/2026-11-15-instance-switch-and-restore.md"],
@@ -1345,7 +1346,9 @@
     "sources": [
       ["实施依据 · BASE-01", "../topics/foundation.md#base-01"],
       ["远端分支与规则启用", "../records/2026-11-14-planning-baseline.md#remote-bootstrap"],
-      ["ADR 0002 分支、PR 与 Rulesets", "../adr/0002-branch-pr-rulesets.md"]
+      ["ADR 0002 分支、PR 与 Rulesets", "../adr/0002-branch-pr-rulesets.md"],
+      ["文档状态与同步", "../STANDARDS.md#sync"],
+      ["架构图同步约定", "../governance/collaboration.md#architecture-map-sync"]
     ]
   },
   {
@@ -1577,15 +1580,20 @@
     "title": "仓库检查与资产约束",
     "stage": "P0 / 持续维护",
     "status": "已完成",
-    "note": "仓库检查校验三行协作指针、专题、架构图和 CI 合同。本地钩子检查资产、提交标题与署名，并保护共享分支。",
+    "note": "仓库检查覆盖文档链接、规划与记录索引、元数据、API 路由及选定字段、阶段和专题状态、依赖环与 CI 合同。提交钩子复用标题与署名校验。",
     "upstream": [],
     "sources": [
+      ["文档与架构复核 · 2026-12-21", "../records/2026-12-21-document-review.md"],
       ["check-repo.py", "../../scripts/check-repo.py"],
       ["pre-commit", "../../.githooks/pre-commit"],
       ["commit-msg", "../../.githooks/commit-msg"],
       ["pre-push", "../../.githooks/pre-push"],
       ["policy.tsv", "../../.radish-assets/policy.tsv"],
-      ["仓库治理与检查", "../governance/repository.md"]
+      ["仓库治理与检查", "../governance/repository.md"],
+      ["API 文档对照", "../../scripts/check_api_docs.py"],
+      ["仓库检查回归", "../../scripts/test_check_repo.py"],
+      ["API 检查回归", "../../scripts/test_api_docs.py"],
+      ["PR 检查", "../../.github/workflows/pr-check.yml"]
     ]
   },
   {
@@ -1597,6 +1605,7 @@
     "note": "产品边界、分支约定、首片合同与验收矩阵已确认，探索原型的采用与替换有记录。",
     "upstream": ["base-01", "base-02"],
     "sources": [
+      ["阶段出口矩阵", "../planning/project-plan.md#milestones"],
       ["规划与治理参照", "../records/2026-11-14-planning-baseline.md"],
       ["P1 首个 Web 聊天批次合同", "../planning/first-web-slice.md"]
     ]
@@ -1610,6 +1619,7 @@
     "note": "候选 8809752 通过本机 HTTPS 双实例联合验收与 Candidate Quality，以 3af1b55 合入 master 并回流 dev。",
     "upstream": ["web-01", "ops-01-03", "ops-01-04", "auth-02-01", "base-03"],
     "sources": [
+      ["阶段出口矩阵", "../planning/project-plan.md#milestones"],
       ["P1 候选版本本机联合验收", "../records/2026-11-15-p1-local-joint-acceptance.md"],
       ["当前状态", "../status/current.md"]
     ]

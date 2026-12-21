@@ -64,6 +64,8 @@
 
 ## 开发复核
 
+- [2026-12-21 文档审阅与五批整改](2026-12-21-document-review.md)
+
 - [2026-12-15 开发复核与接续](2026-12-15-development-review.md)
 - [2026-12-11 开发复核与 P3 本机出口](2026-12-11-development-review.md)
 - [2026-12-07 开发收尾回顾](2026-12-07-development-review.md)

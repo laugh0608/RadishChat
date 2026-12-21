@@ -24,6 +24,8 @@ jobs:
           RADISH_ASSET_BASE: ${{ github.event.pull_request.base.sha }}
           RADISH_ASSET_HEAD: ${{ github.event.pull_request.head.sha }}
         run: bash .radish-assets/check.sh --range "$RADISH_ASSET_BASE" "$RADISH_ASSET_HEAD"
+      - name: Test repository checks
+        run: python3 -B -m unittest discover -s scripts
       - name: Check repository and PR range
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}

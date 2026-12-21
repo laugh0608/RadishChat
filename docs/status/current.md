@@ -4,7 +4,7 @@ maintenance: living
 
 # 当前状态
 
-2026-12-21 复核。产品基线为 [P3 合并及回流 `b5bb988`](../records/2026-12-15-p3-stabilization.md)。普通小群优先。加密私聊和 24 小时限时消息首片仅通过本机验收，默认关闭，`endToEndEncryption` 仍为 `false`。即使不开启候选，启动也会将旧库迁至 SQLite v15。[本地启动](../guides/quickstart.md) · [阶段出口](../planning/project-plan.md#milestones)
+[2026-12-21 文档与架构复核](../records/2026-12-21-document-review.md)。产品基线为 [P3 合并及回流 `b5bb988`](../records/2026-12-15-p3-stabilization.md)。普通小群优先。加密私聊和 24 小时限时消息首片仅通过本机验收，默认关闭，`endToEndEncryption` 仍为 `false`。即使不开启候选，启动也会将旧库迁至 SQLite v15。[本地启动](../guides/quickstart.md) · [阶段出口](../planning/project-plan.md#milestones)
 
 **维护风险仍存在。** 在原 HTTPS 地址恢复旧快照后，晚恢复的标签页曾显示 53 条旧正文、漏掉同号历史并保留旧重试入口。普通刷新可能因 `304` 沿用升级版入口。维护前核对未确认消息并关闭旧页面，恢复到新路径后用全新浏览器会话登录。[复现证据](../records/2026-12-15-same-origin-rollback.md) · [备份与恢复手册](../../deploy/README.md#sqlite-backup-restore)
 

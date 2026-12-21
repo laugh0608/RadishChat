@@ -25,3 +25,4 @@
 *.sqlite3-journal
 *.local.env
 **/.env.local
+/scripts/__pycache__/
