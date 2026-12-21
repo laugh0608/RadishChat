@@ -1,4 +1,10 @@
+---
+maintenance: frozen
+---
+
 # 开发预览验证 · 2026-11-14
+
+> **探索证据。** 仅记录当时的预览环境，现行范围见[阶段出口](../planning/project-plan.md#milestones)。
 
 - Go 1.26.3：`go test -race ./...`、`go vet ./...`、`go mod verify` 通过；编译 macOS arm64 和无 CGO 的 Linux arm64 产物。
 - HTTP 集成测试覆盖双向私聊唯一性、SSE 更新、不重复发送、非成员访问和发送拒绝、群成员管理、历史分页、重启持久化、跨实例会话拒绝及错误来源拒绝。

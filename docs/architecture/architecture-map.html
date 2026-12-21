@@ -173,31 +173,15 @@
     "note": "P3 首片已随 PR #5 合入 master，b5bb988 已回流 dev。原地址回退修复方案已评审，下一步在合成副本验证旧页面能否识别新资格。受邀小群待内测，三人加密群建议暂缓立项。",
     "upstream": [],
     "sources": [
-      ["12 月 15 日提交与架构复核", "../records/2026-12-15-development-review.md"],
       ["当前状态与接续事项", "../status/current.md#next-actions"],
+      ["阶段出口与验证边界", "../planning/project-plan.md#milestones"],
+      ["当前源码启动", "../guides/quickstart.md"],
+      ["规划与合同", "../planning/README.md"],
+      ["验收与评审记录", "../records/README.md"],
       ["原地址回退修复评审", "../planning/same-origin-rollback.md"],
-      ["同地址回退与多标签页混读", "../records/2026-12-15-same-origin-rollback.md"],
-      ["普通小群从 P2 升级到 P3 及回退", "../records/2026-12-15-group-upgrade-rollback.md"],
-      ["P3 稳定化与回流", "../records/2026-12-15-p3-stabilization.md"],
-      ["三人加密群立项评审", "../records/2026-12-15-lock-03-project-review.md"],
-      ["三人加密群实施合同评审", "../planning/lock-03-implementation-contract.md#review-decision"],
-      ["受限领钥与离线积压", "../records/2026-12-15-lock-03-restricted-delivery.md"],
-      ["邀请、设备核对与撤权", "../records/2026-12-15-lock-03-membership.md"],
-      ["混合密钥备份与快照恢复", "../records/2026-12-15-lock-03-backup-isolation.md"],
-      ["12 月 7 日提交与架构复核", "../records/2026-12-07-development-review.md"],
-      ["12 月 11 日收尾复核与 P3 本机出口", "../records/2026-12-11-development-review.md"],
-      ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"],
-      ["WEB-02 本机验收汇总", "../records/2026-12-01-web-02-acceptance.md"],
-      ["P2 受邀小群本机演练", "../records/2026-12-01-p2-small-group-rehearsal.md"],
-      ["LOCK-01 投递集成验证与架构复核", "../records/2026-12-07-lock-01-delivery-integration.md"],
-      ["LOCK-01 浏览器集成验证", "../records/2026-12-07-lock-01-browser-integration.md"],
-      ["LOCK-01 首片实施合同", "../planning/lock-01-implementation-contract.md"],
-      ["LOCK-01 设备登记与领钥", "../records/2026-12-07-lock-01-device-keys.md"],
-      ["LOCK-01 双端确认与加密私聊", "../records/2026-12-07-lock-01-confirmed-chat.md"],
-      ["LOCK-01 设备与实例恢复", "../records/2026-12-07-lock-01-recovery.md"],
-      ["LOCK-01 Web 候选", "../records/2026-12-07-lock-01-web.md"]
+      ["P3 稳定化与回流", "../records/2026-12-15-p3-stabilization.md"]
     ],
-    "focus": ["ops-01-05", "beta", "p3"]
+    "focus": ["ops-01-05", "beta", "p3-target"]
   },
   {
     "id": "runtime",
@@ -248,6 +232,7 @@
     "note": "Go 单进程打开实例数据库、注册路由并启动后台留存任务。候选镜像内的进程同时提供 Web 产物与版本化接口。",
     "upstream": [],
     "sources": [
+      ["本地启动与独立测试库", "../guides/quickstart.md"],
       ["main.go", "../../cmd/radishchat/main.go"],
       ["server.go", "../../internal/chat/server.go"],
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
@@ -1430,7 +1415,8 @@
     "note": "预览在本机以合成发行方验证回调与身份关联。真实发行方验收等待独立环境。",
     "upstream": [],
     "sources": [
-      ["开发预览验证 · 2026-11-14", "../status/2026-11-14-preview-verification.md"],
+      ["历史探索证据", "../records/README.md#preview"],
+      ["合成发行方回调验证 · 2026-11-14", "../status/2026-11-14-preview-verification.md"],
       ["oidc.go", "../../internal/chat/oidc.go"]
     ]
   },

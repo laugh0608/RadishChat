@@ -1,8 +1,10 @@
+---
+maintenance: frozen
+---
+
 # 探索预览的启动说明
 
-2026-11-14。本文保存探索版本的操作说明，正式路径以[整体规划](../planning/project-plan.md)为准。
-
-从当前 P1 源码启动时，注册默认关闭。参见[本地准入与 HTTPS 反代配置](../topics/identity.md#local-admission-config)。
+> **历史预览，限 2026-11-14 版本。** 下文的功能范围、配置与命令均指当时的原型。现行版本默认关闭注册，启动会迁移旧库。请按[当前源码启动指南](../guides/quickstart.md)或[部署手册](../../deploy/README.md)操作。
 
 Radish 系列的独立即时通讯项目。核心就是**私聊、群组、Markdown 消息**。自部署实例可用本地账号，也可选接入 Radish 账号。各实例独立管理成员和聊天历史。
 
