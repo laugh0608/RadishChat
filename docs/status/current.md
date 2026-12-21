@@ -1,6 +1,10 @@
+---
+maintenance: living
+---
+
 # 当前状态
 
-规划更新日期 2026-12-15。[接下来的事项](#next-actions) · [当日提交与架构复核](../records/2026-12-15-development-review.md) · [同地址回退修复评审](../planning/same-origin-rollback.md) · [普通小群升级与回退](../records/2026-12-15-group-upgrade-rollback.md) · [P3 稳定化与回流](../records/2026-12-15-p3-stabilization.md) · [LOCK-03 立项评审](../records/2026-12-15-lock-03-project-review.md)
+复核日期 2026-12-21。[接下来的事项](#next-actions) · [12 月 15 日提交与架构复核](../records/2026-12-15-development-review.md) · [同地址回退修复评审](../planning/same-origin-rollback.md) · [普通小群升级与回退](../records/2026-12-15-group-upgrade-rollback.md) · [P3 稳定化与回流](../records/2026-12-15-p3-stabilization.md) · [LOCK-03 立项评审](../records/2026-12-15-lock-03-project-review.md)
 
 **当前稳定主线为 `b5bb988`。** [PR #5](https://github.com/laugh0608/RadishChat/pull/5) 的四项检查通过，候选 `9a159bc` 已合入 `master` 并快进回流至 `dev`。加密私聊和 24 小时限时消息已通过本机首片验收。候选开关默认关闭，正式能力位 `endToEndEncryption` 保持 `false`。目标环境与真实成员仍待复验。[本机出口与放行条件](../records/2026-12-11-development-review.md#p3-本机出口)
 
@@ -13,7 +17,7 @@
    - 恢复库写到第 6、58、59 条时分别让旧页重连，交替让旧资格的 `404` 和新清单先返回。每轮最终逐条比对第 4–59 条。逐页检查存储、输入框、重试按钮和实际 POST，确认第 57、58 条旧请求未重发。
    - 单列入口响应和实际脚本版本，核对普通刷新是否因 `304` 沿用 P3。历史、草稿和入口分别给出结论。
 2. **具备目标实例、受邀成员和授权时优先验证日常小群。** 让成员完成一次实际讨论，观察自主入群、断线续聊、漏读与重试、需要协助的步骤和回访意愿。维护者另验备份恢复和数据治理，Bot 开发者复核接入与撤权。若成员因正文可见范围转述或放弃讨论，按[重审条件](../records/2026-12-15-lock-03-project-review.md#revisit)记录脱敏反馈。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance)
-3. **P3 保留本机候选状态。** 拟对外放行时，用同一待放行产物在目标 HTTPS 入口复核资源、回滚和隐私提示，再按成员实际设备、浏览器与辅助技术验证 LOCK-01/02。当前各项本机证据沿用其原版本。[版本与证据](../records/2026-12-15-p3-stabilization.md) · [外部部署复核](../../deploy/README.md#lock-01-target-acceptance)
+3. **P3 保留本机候选状态。** 拟对外放行时，用同一待放行产物在目标 HTTPS 入口复核资源、回滚和隐私提示，再按成员实际设备、浏览器与辅助技术验证 LOCK-01/02。当前各项本机证据沿用其原版本。整体撤回时同时关闭设备、Web 与限时发送三项，数据库回退按[新卷恢复步骤](../../deploy/README.md#sqlite-backup-restore)单独处理。[版本与证据](../records/2026-12-15-p3-stabilization.md) · [外部部署复核](../../deploy/README.md#lock-01-target-acceptance)
 
 ## 近期批次流水
 

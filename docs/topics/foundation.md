@@ -1,8 +1,12 @@
+---
+maintenance: living
+---
+
 # 工程基础与仓库治理
 
-维护协作规则、分支 PR、文档流程、基础工程主张和验证证据。技术约束随产品合同进入正式实施。
+维护协作规则、分支 PR、文档流程、基础工程主张和验证证据。后续阶段沿用已验收的工程基线，规则和自动检查随实际变化更新。
 
-阶段验收目标：P0 有可维护的治理模板、明确的阶段接续和可评审首片。远端规则启用后另行核验。
+P0 已确认治理、专题和首片范围。P1 已纳入产品 CI。维护规则见[仓库治理](../governance/repository.md)与[文档标准](../STANDARDS.md)。
 
 本页维护各子专题的设计与执行状态。跨专题顺序见[整体规划](../planning/project-plan.md)，近期优先级见[当前状态](../status/current.md)。
 
@@ -19,17 +23,17 @@
 
 ## BASE-02 P1 首片方案与验证矩阵
 
-- 阶段与状态：P0。评审完成，首批合同和采用决定已确认。P1 实施待开始。
+- 阶段与状态：P0。评审完成，首批合同和采用决定已确认。P1 候选 `8809752` 已通过本机联合验收，随 PR #3 以 `3af1b55` 合入并回流。公网入口另验。
 - 评审结论：沿用 Go + React、单进程 SQLite、同源 Web 和 REST/SSE。在现有实现上整改注册准入、群历史授权、断线与撤权后的客户端状态、数据库迁移及恢复。真实 Radish 登录由 [AUTH-02](identity.md#auth-02) 延期追踪。
-- 归属：[首个 Web 批次合同](../planning/first-web-slice.md)维护放行条件、八项预览采用清单和跨专题验收矩阵，并汇总[建议开工顺序](../planning/first-web-slice.md#p1-start-order)。实施任务和进度由各主子专题维护。[LOCK-01](privacy.md#p1-privacy-boundary) 提供 P1 隐私边界。
-- P0 验收：维护者确认了注册准入、加群历史和迁移恢复三项决定，评审结果已写回子专题。P1 的运行结果将在候选版本上按矩阵逐项验收。
+- 归属：[首个 Web 批次合同](../planning/first-web-slice.md)维护放行条件、八项预览采用清单和跨专题验收矩阵，并汇总[历史开工顺序](../planning/first-web-slice.md#p1-start-order)。实施任务和进度由各主子专题维护。[LOCK-01](privacy.md#p1-privacy-boundary) 提供 P1 隐私边界。
+- P0 验收：维护者确认了注册准入、加群历史和迁移恢复三项决定，评审结果已写回子专题。实际范围见 [P1 本机联合验收](../records/2026-11-15-p1-local-joint-acceptance.md)。
 
 <a id="base-03"></a>
 
 ## BASE-03 技术基线与持续集成
 
 - 阶段与状态：P1。本地产品检查基线已验收，CI 产品检查已在 GitHub Actions 的候选运行通过。[P1 本机联合验收记录](../records/2026-11-15-p1-local-joint-acceptance.md)
-- 范围与预览采用：沿用 Go 集成测试、Web 类型检查与生产构建。将与首批合同匹配的 Go 和 Web 检查纳入 `Candidate Quality`，补齐关键边界回归，并保留完整候选镜像构建证据。
+- 范围与预览采用：沿用 Go 集成测试、Web 类型检查与生产构建。与首批合同匹配的 Go 和 Web 检查已纳入 `Candidate Quality`，补齐关键边界回归，并保留完整候选镜像构建证据。
 - 验收：从干净检出按锁定依赖完成 Go 检查、Web 生产构建及候选镜像构建。稳定主线接收正式代码前，产品检查在 CI 可复现并由 `Candidate Quality` 汇总。浏览器与部署恢复按候选版本分别保留证据。[P1 验收矩阵](../planning/first-web-slice.md#p1-acceptance)
 
 ### 首批实施任务

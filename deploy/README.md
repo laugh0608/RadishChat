@@ -29,13 +29,23 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$candidate_im
 
 用受控成员实际使用的浏览器验证两台设备登记、独立渠道核对三组数字、加密收发和断线重试。记录同一版本的冷加载与再次加载结果。通过反代验证 `application/wasm`、压缩、缓存和 CSP。用合成消息核对普通历史、通知、日志、Bot 和维护入口的可见范围。验收通过前，`/api/v1/info` 的正式能力通告保持关闭。[Web 放行合同](../docs/planning/lock-01-implementation-contract.md#web-delivery)
 
-撤回候选时将两个开关都设回 `off`，用同一镜像重建应用容器并核对普通聊天、`/encrypted` 与加密 API 的响应。数据库可随同一镜像保留。需要回退数据库版本时，按下文的升级前备份流程在新卷恢复。[SQLite 备份与恢复](#sqlite-backup-restore)
+撤回时按下表改动环境文件，用同一镜像和活动卷重建应用容器。设备接口关闭时，若 Web 或限时开关仍为 `on`，服务会拒绝启动。[启动校验](../internal/chat/server.go) · [P3 稳定化与适用版本](../docs/records/2026-12-15-p3-stabilization.md)
+
+| 目标 | 开关设置 | 重建后核对 |
+| --- | --- | --- |
+| 只停新建限时消息 | 仅将 `RADISHCHAT_LOCK02_TIMED_MESSAGES` 设为 `off`，设备与 Web 保持 `on` | `encryptedChatPreview=true`、`timedEncryptedChatPreview=false`。重新进入页面后限时选项隐藏，新限时发送被拒绝，已提交消息的期限不变。 |
+| 只关闭 Web 入口 | 仅将 `RADISHCHAT_LOCK01_WEB` 设为 `off`，设备接口继续开启 | 两个 Web 候选能力位均为 `false`，`/encrypted` 返回 `404`。授权的加密 API 仍可用，是否允许新建限时消息由限时开关决定。 |
+| 整体撤回候选 | 将 `RADISHCHAT_LOCK02_TIMED_MESSAGES`、`RADISHCHAT_LOCK01_WEB` 和 `RADISHCHAT_LOCK01_DEVICE_KEYS` 全部设为 `off` | 两个候选能力位均为 `false`。`/encrypted` 和 `/api/v1/encryption/device` 均返回 `404`。普通账号仍可登录并读到原有获准历史。 |
+
+三种情况下 `endToEndEncryption` 都保持 `false`。关闭开关不会降级数据库。当前版本启动时即使三个开关全关也会将 v11 活动库迁移至 v15。需要退回旧版时，按[升级前备份流程](#sqlite-backup-restore)在新卷恢复。
 
 <a id="lock-01-local-acceptance"></a>
 
 ### 单台 Mac 的 HTTPS 验收
 
-从仓库根目录用本机已有的候选镜像运行 `bash testdata/lock-01-delivery/run-candidate-acceptance.sh "$candidate_image"`。脚本需要本机 Docker Compose、`caddy:2.11.4-alpine` 镜像、Chrome、Node.js、Python 3、curl 和 OpenSSL。它在回环端口创建临时 Caddy 和合成账号，验证证书信任、主机名、生产页面与配置回滚。隔离 Chrome 仅使用该次验证通过的证书公钥，Mac 系统信任设置保持原样。退出后清理本次资源。[验收脚本](../testdata/lock-01-delivery/run-candidate-acceptance.sh)
+从仓库根目录运行 `bash testdata/lock-01-delivery/run-candidate-acceptance.sh "$candidate_image"`。先确认当前 Docker 上下文使用本机 Unix 套接字，已具备 Compose V2、本地候选镜像和 `caddy:2.11.4-alpine` 镜像。还需 Chrome、Node.js、npm、npx、Python 3、curl 和 OpenSSL。脚本通过 npm 在临时目录安装 `@playwright/cli@0.1.25`，需能访问配置的 npm 软件源。
+
+脚本在回环端口创建临时 Caddy 和合成账号，验证 LOCK-01 证书信任、主机名、生产页面和配置回滚。隔离 Chrome 仅使用该次验证通过的证书公钥，Mac 系统信任设置保持原样。退出后清理本次资源。[验收脚本](../testdata/lock-01-delivery/run-candidate-acceptance.sh)仅启用设备与 Web 开关。LOCK-02 使用[独立的本机复跑步骤](../docs/records/2026-12-11-lock-02-web.md)及[可控测试时钟](../internal/chat/lock02_browser_product_test.go)，目标环境仍须单独复验。
 
 <a id="lock-01-target-acceptance"></a>
 
@@ -56,7 +66,21 @@ python3 testdata/lock-01-delivery/check-web-delivery.py "$authorized_origin" can
 | --- | --- |
 | 交付身份和资源 | 记录源码提交、镜像摘要、反代版本及预检结果。记录每种实际浏览器的版本、冷加载和再次加载结果，核对普通入口不加载 WASM，加密入口失败后仍可返回普通会话。 |
 | 设备、收发和恢复 | 用隔离的合成账号，在受控成员实际使用的浏览器上完成登记和 SAS 独立核对，复验重试、离线补拉、旧设备撤销、换机和显式历史恢复。使用辅助技术时复核焦点、对话标题、核对数字与失败提示。 |
-| 正文与回滚 | 以合成标记检查日志、SSE、Bot 和运维读取路径。获准演练回滚时关闭候选开关，用同一清单运行 `--disabled`，再确认普通账号仍可登录并读到原有普通历史。 |
+| 正文与回滚 | 以合成标记检查日志、SSE、Bot 和运维读取路径。获准演练整体撤回时按[开关设置](#lock-01-web-preview)关闭三项，用同一清单运行 `--disabled`，再核对普通登录和历史。 |
+
+<a id="lock-02-target-acceptance"></a>
+
+#### LOCK-02 目标复验
+
+交付预检只核对 `endToEndEncryption` 和 `encryptedChatPreview` 两个能力位。拟放行限时消息时，用同一待放行镜像、隔离合成账号和目标 HTTPS 入口补做下表。按实际 24 小时计时，保留脱敏结果。涉及到期的场景若尚未跨过到期点，记为未覆盖。[限时消息合同](../docs/planning/lock-02-first-slice.md) · [候选 API](../docs/api/v1.md#encrypted-direct-chat)
+
+| 场景 | 通过条件 |
+| --- | --- |
+| 能力与提示 | 三项开关全开时 `/api/v1/info` 的 `timedEncryptedChatPreview=true`。独立加密私聊逐条选择限时发送，发送后恢复默认。核对离线仍计时、既有副本可能保留的提示及辅助技术播报。 |
+| 回执与重试 | 首次回执的 `expiresAt - sentAt` 为 86,400,000 毫秒。模拟回执丢失，在原设备和授权仍有效时原样重试，消息 ID、发送时间和期限不变，历史无重复。 |
+| 到期与离线补拉 | 核对前台到期移除、真实后台挂起后恢复、离线重连及到期前发出的迟到响应均不再显示过期正文。历史和信封跳过过期项，当前配对和代次获准的单条读取返回 `410`，后续有效消息可继续收取。 |
+| 备份与恢复 | 获准后在隔离副本复验混合备份，按[恢复步骤](#sqlite-backup-restore)分别放行账号及指定版本。显式历史恢复只提供获准的非限时消息，即使尚未到期的限时消息也不返回。 |
+| 单独停用与整体撤回 | 分别核对上方[三种配置](#lock-01-web-preview)和限时能力位。仅停止新建时，有效的新限时发送请求返回 `403 timed-messages-disabled`，既有消息仍按原时间到期。 |
 
 将通过、失败和未覆盖项分别写入验收记录。真实签收后再决定候选放行范围及能力通告。[LOCK-01 放行合同](../docs/planning/lock-01-implementation-contract.md#web-delivery)
 
@@ -156,41 +180,56 @@ radishchat ops data prune
 
 ```sh
 maintenance_image=radishchat:local
-docker compose --env-file instance.env stop chat
-source_container=$(docker compose --env-file instance.env ps -aq chat)
-
-umask 077
-backup_dir=$(mktemp -d)
-if docker run --rm --network none --volumes-from "${source_container}:ro" \
-  --entrypoint sh "$maintenance_image" \
-  -ec 'radishchat backup /tmp/chat.sqlite && cat /tmp/chat.sqlite' > "$backup_dir/chat.sqlite.part"; then
-  mv "$backup_dir/chat.sqlite.part" "$backup_dir/chat.sqlite"
-else
-  rm -f "$backup_dir/chat.sqlite.part"
-  exit 1
-fi
-backup_file="$backup_dir/chat.sqlite"
-```
-
-普通备份完成后可启动原实例。升级时保持停服，先验证备份可恢复，再用新镜像打开原卷。只在隔离环境演练故障；迁移失败时保留故障卷供诊断，使用升级前备份恢复到新卷，并使用能读取该数据库版本的原镜像恢复服务。
-
-恢复时将 `compose.yaml` 和该实例的部署配置复制到新目录。确认新项目名独立、尚未启动应用，复验时使用独立端口及对应的公开 URL。目标配置中的 `RADISHCHAT_IMAGE` 指向要启动的版本，维护操作仍使用上面的 `maintenance_image` 和备份的绝对路径。
-
-```sh
-# 在新的安装目录运行，使用该次恢复专用的项目名。
-recovery_compose() {
-  docker compose -p radishchat-recovery --env-file instance.env "$@"
+backup_chat() {
+  backup_file=
+  docker compose --env-file instance.env stop chat || return 1
+  source_container=$(docker compose --env-file instance.env ps -aq chat) || return 1
+  [ -n "$source_container" ] || return 1
+  umask 077
+  backup_dir=$(mktemp -d) || return 1
+  docker run --rm --network none --volumes-from "${source_container}:ro" \
+    --entrypoint sh "$maintenance_image" \
+    -c 'radishchat backup /tmp/chat.sqlite && cat /tmp/chat.sqlite' > "$backup_dir/chat.sqlite.part" || return 1
+  [ -s "$backup_dir/chat.sqlite.part" ] || return 1
+  mv "$backup_dir/chat.sqlite.part" "$backup_dir/chat.sqlite" || return 1
+  backup_file="$backup_dir/chat.sqlite"
+  printf '备份文件 %s\n' "$backup_file"
 }
 
-recovery_compose create --no-build chat
-target_container=$(recovery_compose ps -aq chat)
-docker run --rm -i --network none --volumes-from "$target_container" \
-  --entrypoint sh "$maintenance_image" \
-  -ec 'umask 077; cat > /tmp/restore.sqlite; exec radishchat restore /tmp/restore.sqlite' < "$backup_file"
-recovery_compose up -d --no-build --wait
+backup_chat
 ```
 
-只在 `restore` 成功后启动新实例，并在复验完成前保持反代入口关闭。确认旧会话访问 `/api/v1/me` 返回 401，然后用可用账号重新登录，核对账号、群成员和历史消息。
+若备份失败，停止升级，保护临时目录并排查错误。`.part` 文件不能用作恢复输入。普通备份完成后可启动原实例。升级时保持停服，先验证备份可恢复，再用新镜像打开原卷。只在隔离环境演练故障；迁移失败时保留故障卷供诊断，使用升级前备份恢复到新卷，并使用能读取该数据库版本的原镜像恢复服务。
+
+**恢复失败立即停止，禁止启动或接回反代。** 应用启动时可能在空卷初始化新库。将 `compose.yaml` 和该实例的部署配置复制到新目录，使用独立端口及对应的公开 URL。保留示例的项目独立命名卷，勿绑定源卷或共享外部卷。核对 `RADISHCHAT_IMAGE` 为目标版本，`maintenance_image` 为对应版本的维护镜像，`backup_file` 为原备份的绝对路径。
+
+```sh
+# 在新安装目录运行。记录本次项目名，后续操作沿用同一项目。
+recovery_compose() {
+  docker compose -p "$recovery_project" -f compose.yaml --env-file instance.env "$@"
+}
+
+restore_chat_backup() {
+  if [ -z "${maintenance_image:-}" ] || [ ! -f "${backup_file:-}" ] || [ ! -s "$backup_file" ]; then
+    printf '%s\n' '请检查维护镜像及备份文件。' >&2
+    return 1
+  fi
+  recovery_project="radishchat-recovery-$(openssl rand -hex 8)" || return 1
+  printf '恢复项目 %s\n' "$recovery_project" || return 1
+  recovery_compose create --no-build chat || return 1
+  target_container=$(recovery_compose ps -aq chat) || return 1
+  [ -n "$target_container" ] || return 1
+  docker run --rm -i --network none --volumes-from "$target_container" \
+    --entrypoint sh "$maintenance_image" \
+    -c 'umask 077 && cat > /tmp/restore.sqlite && exec radishchat restore /tmp/restore.sqlite' \
+    < "$backup_file" || return 1
+  recovery_compose up -d --no-build --wait chat
+}
+
+restore_chat_backup
+```
+
+任一步失败时保留原备份和本次项目供排查，查明原因后另用新卷恢复。成功后保持对外反代入口关闭，后续 Compose 维护命令使用 `recovery_compose` 或显式指定已记录的 `-p` 项目名。确认旧会话访问 `/api/v1/me` 返回 401，然后用可用账号重新登录，核对账号、群成员和历史消息。
 
 **接回原 HTTPS 地址前，提醒成员先核对未确认消息，再关闭所有旧标签页。** 收到 `401` 的页面会清掉本页草稿。若另一页先登录，晚恢复的旧页面可能显示错误历史并保留旧重试入口。请用全新的浏览器会话登录，避免恢复旧标签页。核对恢复后的历史和发送意图后再决定是否重发。维护者另用干净的浏览器环境确认入口脚本与回退镜像一致。普通刷新仍可能沿用升级版脚本。这些措施用于降低风险，客户端问题仍待修复。[同地址回退实测](../docs/records/2026-12-15-same-origin-rollback.md)
 

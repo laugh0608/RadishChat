@@ -134,7 +134,7 @@
   <main class="page">
     <div class="intro">
       <div><h1>架构与进度图</h1><p>展开树枝查看模块归属，选择节点追踪上下游、实现与验收依据。</p></div>
-      <div class="date">最近复核 · <time datetime="2026-12-15">2026-12-15</time></div>
+      <div class="date">最近复核 · <time datetime="2026-12-21">2026-12-21</time></div>
     </div>
     <div class="tools">
       <input type="search" id="search" aria-label="搜索节点" placeholder="搜索模块、编号、阶段或源码">
@@ -277,13 +277,14 @@
     "title": "Go · REST API v1",
     "stage": "P1–P3",
     "status": "已完成",
-    "note": "REST API 校验真人 Cookie、Bot Bearer 和写入 Origin。加密收发另验设备凭据、双方配对和代次。实例信息分别通告加密 Web 与限时 Web 候选，正式加密能力仍为 false。",
+    "note": "真人 Cookie、写入 Origin 和 Bot Bearer 分别校验。普通房间及消息用整数 ID，加密房间及消息用字符串 ID。实时加密历史要求设备、配对和当前代次，显式恢复另验备份和房间授权。正式加密能力位仍关闭。",
     "upstream": ["db"],
     "sources": [
       ["server.go", "../../internal/chat/server.go"],
       ["RadishChat Web API v1", "../api/v1.md"],
       ["加密私聊候选 API", "../api/v1.md#encrypted-direct-chat"],
-      ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
+      ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"],
+      ["实时与恢复历史的响应", "../../internal/chat/encryption_delivery.go"]
     ]
   },
   {
@@ -424,9 +425,11 @@
     "title": "Docker Compose 与 Caddy",
     "stage": "P1–P3",
     "status": "已完成",
-    "note": "隔离主机名与数据卷用于实例隔离。单台 Mac 已核对临时 CA、候选资源与配置回滚。原地址换回 P2 镜像时，入口返回 304，浏览器沿用了 P3 脚本。",
+    "note": "本机 Caddy 验收覆盖 LOCK-01。限时发送与 Web 均依赖设备接口，整体撤回需关闭三项。目标入口还需复验 LOCK-02。原地址回退出现过 304 沿用 P3 脚本。",
     "upstream": ["host"],
     "sources": [
+      ["目标验收与回滚", "../../deploy/README.md#lock-01-target-acceptance"],
+      ["LOCK-02 目标复验", "../../deploy/README.md#lock-02-target-acceptance"],
       ["原地址回退的入口与脚本", "../records/2026-12-15-same-origin-rollback.md#entry"],
       ["Dockerfile", "../../Dockerfile"],
       ["compose.yaml", "../../deploy/compose.yaml"],
@@ -443,7 +446,7 @@
     "title": "部署维护 CLI",
     "stage": "P1–P3",
     "status": "已完成",
-    "note": "维护命令覆盖离线备份恢复、账号维护、举报结案、受控导出与留存清理。恢复后用 ops encryption allow-account 放行账号，再用 ops encryption allow-backup 放行指定旧备份版本。旧版本只读。",
+    "note": "CLI 提供备份恢复、账号处置、举报、导出和清理。恢复成功后才能启动新卷，复核快照后的处置再接回入口。加密恢复独立放行账号与指定只读版本。",
     "upstream": ["db"],
     "sources": [
       ["加密恢复放行实现", "../../internal/chat/encryption_recovery.go"],
@@ -1244,7 +1247,8 @@
     "sources": [
       ["实施依据 · BASE-02", "../topics/foundation.md#base-02"],
       ["P1 首个 Web 聊天批次合同", "../planning/first-web-slice.md"],
-      ["规划与治理参照", "../records/2026-11-14-planning-baseline.md"]
+      ["规划与治理参照", "../records/2026-11-14-planning-baseline.md"],
+      ["P1 实际验收范围", "../records/2026-11-15-p1-local-joint-acceptance.md"]
     ]
   },
   {
@@ -1459,11 +1463,12 @@
     "title": "仓库检查与资产约束",
     "stage": "P0 / 持续维护",
     "status": "已完成",
-    "note": "仓库脚本核对正式入口、专题归属、链接与 CI 合同。Git 钩子和资产策略负责提交及推送时的仓库资产检查。",
+    "note": "仓库检查校验三行协作指针、专题、架构图和 CI 合同。本地钩子检查资产、提交标题与署名，并保护共享分支。",
     "upstream": [],
     "sources": [
       ["check-repo.py", "../../scripts/check-repo.py"],
       ["pre-commit", "../../.githooks/pre-commit"],
+      ["commit-msg", "../../.githooks/commit-msg"],
       ["pre-push", "../../.githooks/pre-push"],
       ["policy.tsv", "../../.radish-assets/policy.tsv"],
       ["仓库治理与检查", "../governance/repository.md"]

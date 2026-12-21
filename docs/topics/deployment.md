@@ -1,3 +1,7 @@
+---
+maintenance: living
+---
+
 # 自部署与交付
 
 运营者部署、升级、备份、恢复并诊断实例。正式支持矩阵覆盖前后端、数据库及 HTTPS 入口。
@@ -21,7 +25,7 @@
 
 P3 含加密结构的快照经 `restore` 生成新代次并隔离账号和备份版本。旧凭据、密钥队列和游标清除，历史密文保留。放行账号与指定版本需分别核对快照外记录。[恢复验收](../records/2026-12-07-lock-01-recovery.md) · [当前恢复操作](../../deploy/README.md#sqlite-backup-restore)
 
-LOCK-01 Web 候选通过独立开关启用。单台 Mac 的 HTTPS 验收覆盖临时 CA 信任、主机名、入口 CSP、资源摘要、MIME、压缩、缓存和配置回滚。[本机验收步骤](../../deploy/README.md#lock-01-local-acceptance) · [本机 HTTPS 验收](../records/2026-12-07-lock-01-target-preflight.md)
+LOCK-01 Web 和 LOCK-02 新建限时消息均依赖设备接口。整体撤回须同时关闭三个开关。配置回滚不降级数据库，恢复到新卷时只有恢复命令成功后才能启动。[候选配置与目标复核](../../deploy/README.md#lock-01-web-preview)单台 Mac 的 HTTPS 验收覆盖临时 CA 信任、主机名、入口 CSP、资源摘要、MIME、压缩、缓存和配置回滚。[本机验收步骤](../../deploy/README.md#lock-01-local-acceptance) · [本机 HTTPS 验收](../records/2026-12-07-lock-01-target-preflight.md)
 
 ### OPS-01 实施任务
 
