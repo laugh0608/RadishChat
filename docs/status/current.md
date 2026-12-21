@@ -16,6 +16,8 @@ maintenance: living
 
 **[P2 日常小群键鼠内测](../records/2026-12-21-p2-small-group-ui.md)已完成。** 在 `e88b411` 的本机 HTTPS 实例上，三个合成账号完成一次讨论、断网和回执丢失后的续聊、关闭注册后回访、移出重入。窄屏键盘还走通举报和 Bot 命令。内测发现的[跨账号授权刷新延迟](../records/2026-12-21-p2-small-group-ui.md#bot)已修复并通过[本机 HTTPS 复验](../records/2026-12-21-bot-installation-sync.md)。安装状态改变后，已打开的面板随同步提示重读清单，过期的预览响应会被丢弃。
 
+**[独立 Bot 与实例治理联验](../records/2026-12-21-p2-bot-governance.md)进行中。** `192e4f6` 已完成三人小群与独立进程的命令及回复验证，接续凭据轮换、撤权与重装。
+
 1. **P2 余项按目标环境和真人证据分别验收。** 目标实例和授权就绪后按[现有步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance)核对 HTTPS、维护、备份恢复、独立 Bot 接入和撤权。成员实际使用时补记[隐私理解、回访和求助情况](../planning/project-plan.md#success)。
 2. **拟放行 P3 时复验同一产物。** 用目标 HTTPS 入口及成员实际设备、浏览器和辅助技术复核 [LOCK-01](../../deploy/README.md#lock-01-target-acceptance) 与 [LOCK-02](../../deploy/README.md#lock-02-target-acceptance)。整体撤回须关闭设备、Web 和限时发送三项，旧版数据库恢复单独处理。
 

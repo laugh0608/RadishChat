@@ -36,7 +36,7 @@
 | 账号处置 | [本地账号停用](2026-11-17-account-disable.md) · [一次性恢复与重新开放](2026-11-17-account-recovery.md) |
 | 维护与数据 | [维护权限与持久审计](2026-11-17-maintenance-audit.md) · [普通群举报与结案](2026-11-17-group-message-reports.md) · [受控导出、到期清理与恢复](2026-11-17-governance-data.md) |
 | BOT-01 | [独立身份与凭据](2026-11-15-bot-identity-credentials.md) · [群安装与撤权](2026-11-15-bot-group-installations.md) · [Web 管理与双实例恢复](2026-11-15-bot-web-management.md) · [安装授权跨账号刷新](2026-12-21-bot-installation-sync.md) |
-| BOT-02 | [命令事件入队与拉取](2026-11-15-bot-command-delivery.md) · [回复与群展示](2026-11-15-bot-command-replies.md) · [示例 Bot 与独立接入](2026-11-17-bot-independent-acceptance.md) |
+| BOT-02 | [独立 Bot 与实例治理联验](2026-12-21-p2-bot-governance.md) · [命令事件入队与拉取](2026-11-15-bot-command-delivery.md) · [回复与群展示](2026-11-15-bot-command-replies.md) · [示例 Bot 与独立接入](2026-11-17-bot-independent-acceptance.md) |
 | Web 连接与提醒 | [聊天连接状态](2026-11-25-web-connection-status.md) · [Chrome 连接状态读屏](2026-11-25-web-connection-speech.md) · [后台标签页新消息标题](2026-11-25-web-background-title.md) |
 | 键盘与读屏 | [键盘导航与发送恢复](2026-11-25-web-keyboard-navigation.md) · [发送确认丢失与键盘重试读屏](2026-11-25-web-send-retry-speech.md) · [登录失败与键盘纠错读屏](2026-12-01-web-login-recovery-speech.md) |
 | 群聊隐私 | [正文可见范围与 Bot 权限提示](2026-11-25-web-group-bot-privacy.md) · [群隐私与 Bot 权限读屏](2026-11-25-web-screen-reader.md) |
