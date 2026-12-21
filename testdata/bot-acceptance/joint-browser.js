@@ -87,6 +87,47 @@ async (owner, input) => {
       }
     }
   }
+  async function report() {
+    const row = member.locator('.message-feed article').first();
+    await see(row.locator('.markdown'), message);
+    await btn(row, '举报此消息').click();
+    await see(row, '提交后，本实例的维护者可查看这条消息。');
+    const reason = row.getByLabel('举报原因');
+    await reason.focus();
+    // Send a native type-ahead character to the focused Chrome select.
+    const cdp = await member.context().newCDPSession(member);
+    try {
+      await cdp.send('Input.dispatchKeyEvent', {type:'rawKeyDown', key:'其'});
+      await cdp.send('Input.dispatchKeyEvent', {type:'char', key:'其', text:'其', unmodifiedText:'其'});
+      await cdp.send('Input.dispatchKeyEvent', {type:'keyUp', key:'其'});
+    } finally {
+      await cdp.detach();
+    }
+    check(await reason.inputValue() === 'other', 'reason not selected');
+    const result = await action(member, 'POST', '/reports', 201, () => btn(row, '提交举报').press('Enter'));
+    await see(row, '已提交举报，编号 ' + result.id);
+    return result.id;
+  }
+  async function login(p, name, secret) {
+    await type(p, '用户名', name);
+    await type(p, '密码', secret);
+    await action(p, 'POST', '/login', 200, () => btn(p, '登录').click());
+    await see(p, '已连接');
+    return session(p);
+  }
+  async function recover() {
+    await btn(developer, '忘记密码？').click();
+    await type(developer, '用户名', 'cedar');
+    await type(developer, '恢复码', input.code);
+    await type(developer, '新密码', password);
+    await action(developer, 'POST', '/auth/local/recover', 204, () => btn(developer, '重置密码').click());
+    await see(developer, '密码已重置，请使用新密码登录。');
+    const cookie = await login(developer, 'cedar', password);
+    await btn(developer, '管理 Bot').click();
+    check(await developer.getByLabel('Bot ID', {exact:true}).inputValue() === botId, 'lost Bot definition');
+    await see(developer, '暂无群安装。');
+    return cookie;
+  }
   const pages = browser.contexts().flatMap(ctx => ctx.pages());
   const at = width => pages.find(p => p.viewportSize()?.width === width);
   const member = phase === 'setup' ? await peer(390) : at(390);
@@ -121,6 +162,14 @@ async (owner, input) => {
       return {room:room.id, bot:created.id, token, grant, human,
         cookies:await Promise.all([owner, member, developer].map(session))};
     }
+    if (phase === 'report') return report();
+    if (phase === 'disabled') {
+      await Promise.all([member.getByText(/原授权已结束/).waitFor({timeout:20000}),
+        developer.getByText('登录聊天', {exact:true}).waitFor({timeout:20000})]);
+      check(!await ping(member).count() && !await developer.locator('.bot-manager').count(), 'retained access');
+      return;
+    }
+    if (phase === 'recover') return recover();
     if (phase === 'rotate') return rotate(developer);
     if (phase === 'remove') {
       await action(owner, 'DELETE', '/bot-installations/' + input.grant, 204, () => btn(owner, '移除安装').click());

@@ -122,6 +122,18 @@ class Instance:
             raw = response.read()
             return json.loads(raw) if raw else None
 
+    def maintenance(self, *args, rejected=None):
+        try:
+            raw = self.compose("exec", "-T", "chat-a", "radishchat", *args)
+        except subprocess.CalledProcessError as error:
+            if rejected and rejected.encode() in error.stderr:
+                return
+            raise RuntimeError("unexpected maintenance failure: " + args[0]) from None
+        require(not rejected, "invalid maintenance action accepted")
+        if args[0] == "account":
+            return raw.decode().strip()
+        return json.loads(raw) if raw else None
+
     def check_logs(self, extra=b""):
         logs = self.compose("logs", "--no-color") + extra
         for marker in self.markers:
@@ -207,6 +219,94 @@ def fresh_install(instance, data):
     data["grant"] = grant
 
 
+def export_and_audit(instance, reporter, author, closed):
+    cli = instance.maintenance
+    export = ("ops", "data", "export", str(reporter["id"]), "--verified-username")
+    output = ("--output", "/tmp/fixture-export.json")
+    cli(*export, "cedar", *output, rejected="已核实的用户名与目标账号不匹配")
+    instance.compose("exec", "-T", "chat-a", "test", "!", "-e", output[1])
+    cli(*export, "basil", *output)
+    cli(*export, "basil", *output, rejected="导出文件已存在")
+    require(instance.compose("exec", "-T", "chat-a", "stat", "-c", "%a", output[1]).strip() == b"600",
+            "export permissions")
+    published = json.loads(instance.compose("exec", "-T", "chat-a", "cat", output[1]))
+    fields = ("id", "reason", "createdAt", "status", "closedAt")
+    require(published == {"account": dict(reporter, status="active"),
+                          "reports": [{key: closed[key] for key in fields}]}, "export scope")
+    entries = cli("ops", "audit", "--limit", "50")
+    report = closed["id"]
+    require(all(e["source"] == "maintenance_cli" for e in entries) and
+            [(e["action"], e["result"], e["targetUserId"], e.get("reportId")) for e in reversed(entries)] == [
+                ("report.review", "success", author, report),
+                ("account.disable", "success", author, report),
+                ("report.close", "account_disabled", author, report),
+                ("account.reopen", "success", author, None),
+                ("data.export", "success", reporter["id"], None),
+            ], "unexpected audit trail")
+    print("verified personal export, two refusals and five audit records", flush=True)
+
+
+def govern(instance, data, proc):
+    cli, api = instance.maintenance, instance.api
+    owner, member, developer = data["cookies"]
+    room, grant, token = data["room"], data["grant"], data["token"]
+    author = data["human"]["author"]["id"]
+    reporter = api("/me", cookie=member)
+    require(reporter["username"] == "basil" and api("/me", cookie=developer)["id"] == author,
+            "wrong governance roles")
+    report = instance.ui("report")
+    path = f"/rooms/{room}/messages/{data['human']['id']}/reports"
+    require(api(path, cookie=member, body={"reason": "other"}) == {"id": report}, "duplicate case")
+    api(path, 409, cookie=member, body={"reason": "spam"})
+    reports = ("ops", "reports")
+    cases = cli(*reports, "list", "--status", "open")
+    require(len(cases) == 1 and cases[0] == {
+        "id": report, "roomId": room, "messageId": data["human"]["id"], "reporterUserId": reporter["id"],
+        "reason": "other", "status": "open", "createdAt": cases[0]["createdAt"]}, "wrong case metadata")
+    review = cli(*reports, "review", str(report))
+    require(review == {"report": cases[0], "evidence": {"authorUserId": author, "markdown": MESSAGE}},
+            "wrong report evidence")
+    close = (*reports, "close", str(report))
+    closed = cli(*close, "account_disabled")
+    require(closed == dict(cases[0], status="closed", decision="account_disabled", closedAt=closed["closedAt"])
+            and closed["closedAt"] >= closed["createdAt"] and cli(*close, "account_disabled") == closed,
+            "inconsistent report decision")
+    cli(*close, "dismissed", rejected="无法改为所选结果")
+    print("report, review, idempotent closure and disabled author", flush=True)
+    api("/me", 401, cookie=developer)
+    api(f"/rooms/{room}/messages", 401, cookie=developer)
+    api("/login", 401, body={"username": "cedar", "password": instance.password})
+    api("/bot/me", 401, token=token)
+    api(f"/bot/rooms/{room}/events", 401, token=token, grant=grant)
+    api(f"/rooms/{room}/bot-installations/{grant}/commands", 404, cookie=member,
+        body={"command": "ping", "requestId": secrets.token_hex(16)})
+    expect_exit(instance, proc, 401)
+    instance.ui("disabled")
+    require(api(f"/rooms/{room}/bot-installations?includePending=1", cookie=owner) == [], "retained grant")
+    cli("account", "issue-recovery", str(author), rejected="当前状态 disabled")
+    code = cli("account", "reopen", str(author))
+    new_password = secrets.token_hex(16)
+    instance.markers.extend([code, new_password])
+    recovery = {"username": "cedar", "recoveryCode": code, "newPassword": new_password}
+    api("/auth/local/recover", 401, body=dict(recovery, username="basil"))
+    api("/auth/local/recover", 400, body=dict(recovery, newPassword=instance.password))
+    fresh = instance.ui("recover", code=code, password=new_password, botId=data["bot"])
+    instance.markers.append(fresh.split("=", 1)[1])
+    api("/auth/local/recover", 401, body=recovery)
+    api("/me", 401, cookie=developer)
+    api("/login", 401, body={"username": "cedar", "password": instance.password})
+    require(api("/me", cookie=fresh)["id"] == author, "account changed")
+    api("/bot/me", 401, token=token)
+    require(api(f"/bots/{data['bot']}/installations", cookie=fresh) == [], "grant revived")
+    data["cookies"][2] = fresh
+    data["new_password"] = new_password
+    for cookie in data["cookies"]:
+        require(api(f"/rooms/{room}/messages", cookie=cookie)["messages"] == data["history"],
+                "history changed during governance")
+    print("old sessions and Bot stopped, browser recovery, no restored grants", flush=True)
+    export_and_audit(instance, reporter, author, closed)
+
+
 def joint(instance, binary):
     data = instance.ui("setup", invite=instance.invite, password=instance.password)
     cookies, token, grant = data["cookies"], data["token"], data["grant"]
@@ -257,6 +357,7 @@ def joint(instance, binary):
         require(fresh != cursor, "reused old cursor file")
         verify_reply(instance, data, proc, fresh, page)
         print("new installation, independent cursor, prior replies retained", flush=True)
+        govern(instance, data, proc)
 
 
 def main():
