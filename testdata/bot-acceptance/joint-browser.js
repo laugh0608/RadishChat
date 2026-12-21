@@ -121,6 +121,15 @@ async (owner, input) => {
       return {room:room.id, bot:created.id, token, grant, human,
         cookies:await Promise.all([owner, member, developer].map(session))};
     }
+    if (phase === 'rotate') return rotate(developer);
+    if (phase === 'remove') {
+      await action(owner, 'DELETE', '/bot-installations/' + input.grant, 204, () => btn(owner, '移除安装').click());
+      await member.getByText(/原授权已结束/).waitFor();
+      check(!await ping(member).count(), 'revoked button');
+      await see(developer, '暂无群安装。');
+      return;
+    }
+    if (phase === 'request') return request(botId);
     if (phase === 'approve') return approve();
     if (phase === 'ordinary') return ordinary();
     if (phase === 'send') return send();

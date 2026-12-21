@@ -154,6 +154,59 @@ def pingbot(instance, binary, room, token, grant):
             instance.check_logs(output)
 
 
+def expect_exit(instance, proc, status):
+    require(proc.wait(timeout=12) == 1, "unexpected pingbot exit")
+    output = proc.stdout.read()
+    instance.check_logs(output)
+    require(f"HTTP {status}".encode() in output, "wrong pingbot stop reason")
+
+
+def command(instance, data, after=None):
+    token, grant = data["token"], data["grant"]
+    events = f"/bot/rooms/{data['room']}/events"
+    if after:
+        events += "?after=" + after
+    event = instance.ui("send")
+    page = instance.api(events, token=token, grant=grant)
+    require(len(page["events"]) == 1 and not page["hasMore"], "unexpected command count")
+    row = page["events"][0]
+    require(set(row) == {"id", "type", "version", "occurredAt", "payload"} and row["id"] == event
+            and row["type"] == "command.requested" and row["version"] == 1
+            and row["payload"] == {"command": "ping"}, "command shape")
+    require(page["nextCursor"] != after, "cursor did not advance")
+    return page
+
+
+def verify_reply(instance, data, proc, cursor, page):
+    previous = data["history"]
+    instance.ui("history", count=len(previous) - 1)
+    require(proc.poll() is None and cursor.read_text() == page["nextCursor"], "cursor mismatch")
+    require(cursor.stat().st_mode & 0o777 == 0o600 and cursor.parent.stat().st_mode & 0o777 == 0o700,
+            "cursor permissions")
+    rows = [*previous, None]
+    for cookie in data["cookies"]:
+        result = instance.api(f"/rooms/{data['room']}/messages", cookie=cookie)
+        require(not result["more"] and result["messages"][:-1] == previous, "history changed")
+        reply = result["messages"][-1]
+        require(reply["author"] == {"kind": "bot", "id": data["bot"], "displayName": "回声助手"}
+                and reply["markdown"] == "pong" and reply["id"] > previous[-1]["id"], "wrong reply")
+        require(rows[-1] is None or rows[-1] == reply, "histories disagree")
+        rows[-1] = reply
+    data["history"] = rows
+
+
+def fresh_install(instance, data):
+    old, token = data["grant"], data["token"]
+    events = f"/bot/rooms/{data['room']}/events"
+    grant = instance.ui("request", botId=data["bot"])
+    require(grant and grant != old, "grant reused")
+    instance.api(events, 404, token=token, grant=grant)
+    instance.ui("approve")
+    instance.api(events, 404, token=token, grant=old)
+    require(instance.api(events, token=token, grant=grant)["events"] == [], "queue reused")
+    data["grant"] = grant
+
+
 def joint(instance, binary):
     data = instance.ui("setup", invite=instance.invite, password=instance.password)
     cookies, token, grant = data["cookies"], data["token"], data["grant"]
@@ -169,25 +222,41 @@ def joint(instance, binary):
     require(instance.api(events, token=token, grant=grant)["events"] == [], "human text became event")
     print("three sessions, pending denied, approved queue empty", flush=True)
 
-    event = instance.ui("send")
-    page = instance.api(events, token=token, grant=grant)
-    require(len(page["events"]) == 1 and not page["hasMore"], "unexpected command count")
-    row = page["events"][0]
-    require(set(row) == {"id", "type", "version", "occurredAt", "payload"} and row["id"] == event
-            and row["type"] == "command.requested" and row["version"] == 1
-            and row["payload"] == {"command": "ping"}, "command shape")
+    require(data["human"]["markdown"] == MESSAGE, "unexpected human message")
+    data["history"] = [data["human"], ordinary]
+    page = command(instance, data)
     with pingbot(instance, binary, room, token, grant) as (proc, cursor):
-        instance.ui("history", count=1)
-        require(proc.poll() is None and cursor.read_text() == page["nextCursor"], "cursor mismatch")
-        require(cursor.stat().st_mode & 0o777 == 0o600 and cursor.parent.stat().st_mode & 0o777 == 0o700,
-                "cursor permissions")
-        rows = instance.api(history, cookie=cookies[0])["messages"]
-        require(len(rows) == 3 and rows[:2] == [data["human"], ordinary] and rows[0]["markdown"] == MESSAGE
-                and rows[2]["author"] == {"kind": "bot", "id": data["bot"], "displayName": "回声助手"}
-                and rows[2]["markdown"] == "pong", "unexpected history")
-        for cookie in cookies[1:]:
-            require(instance.api(history, cookie=cookie)["messages"] == rows, "histories disagree")
-    print("independent pingbot, one ping and one attributed pong, cursor and histories verified", flush=True)
+        verify_reply(instance, data, proc, cursor, page)
+        print("independent pong, cursor and histories verified", flush=True)
+        saved = cursor.read_text()
+        current = instance.ui("rotate")
+        require(current and current != token, "credential not rotated")
+        instance.markers.append(current)
+        instance.api("/bot/me", 401, token=token)
+        instance.api(events, 401, token=token, grant=grant)
+        expect_exit(instance, proc, 401)
+    data["token"] = current
+    require(cursor.read_text() == saved, "cursor changed on credential failure")
+    page = command(instance, data, after=saved)
+    with pingbot(instance, binary, room, current, grant) as (proc, resumed):
+        require(resumed == cursor, "lost cursor scope")
+        verify_reply(instance, data, proc, resumed, page)
+        instance.ui("remove", grant=grant)
+        instance.api("/bot/me", token=current)
+        instance.api(events, 404, token=current, grant=grant)
+        instance.api(events + "/" + page["events"][0]["id"] + "/reply", 404, token=current, grant=grant,
+                     body={"markdown": "pong"})
+        instance.api(f"/rooms/{room}/bot-installations/{grant}/commands", 404, cookie=cookies[1],
+                     body={"command": "ping", "requestId": secrets.token_hex(16)})
+        expect_exit(instance, proc, 404)
+    print("credential rotation 401, restart and resume, installation removal 404", flush=True)
+    fresh_install(instance, data)
+    instance.api(events + "?after=" + cursor.read_text(), 400, token=current, grant=data["grant"])
+    page = command(instance, data)
+    with pingbot(instance, binary, room, current, data["grant"]) as (proc, fresh):
+        require(fresh != cursor, "reused old cursor file")
+        verify_reply(instance, data, proc, fresh, page)
+        print("new installation, independent cursor, prior replies retained", flush=True)
 
 
 def main():
