@@ -231,11 +231,12 @@
     "title": "阶段与交付",
     "stage": "P0–P4",
     "status": "进行中",
-    "note": "从阶段出口查看已交付的范围、候选验证环境和使用反馈。P2 候选、后续 Web 验收和受邀成员使用各有独立记录。",
+    "note": "按源码、本机、目标环境、真人和发布分别追溯。P1 本机基线已完成。P2 待真实使用，P3 待放行复验。两项可独立推进。",
     "upstream": [],
     "sources": [
-      ["RadishChat 项目整体规划", "../planning/project-plan.md"],
-      ["当前状态", "../status/current.md"]
+      ["阶段出口矩阵", "../planning/project-plan.md#milestones"],
+      ["当前状态", "../status/current.md"],
+      ["推进顺序与依赖", "../planning/project-plan.md#priorities"]
     ]
   },
   {
@@ -822,7 +823,7 @@
     "stage": "P4",
     "status": "待开始",
     "note": "同一 Flutter 安装包拟连接不同 HTTPS 实例，通过系统浏览器回调并使用系统凭据存储。目标平台待选定。",
-    "upstream": ["http", "auth-04"],
+    "upstream": ["http", "auth-01", "auth-04", "ops-03"],
     "sources": [
       ["实施依据 · APP-01", "../topics/clients.md#app-01"]
     ]
@@ -1494,7 +1495,7 @@
     "stage": "P1",
     "status": "已完成",
     "note": "候选 8809752 通过本机 HTTPS 双实例联合验收与 Candidate Quality，以 3af1b55 合入 master 并回流 dev。",
-    "upstream": ["web-01", "ops-01", "auth-02-01", "base-03"],
+    "upstream": ["web-01", "ops-01-03", "ops-01-04", "auth-02-01", "base-03"],
     "sources": [
       ["P1 候选版本本机联合验收", "../records/2026-11-15-p1-local-joint-acceptance.md"],
       ["当前状态", "../status/current.md"]
@@ -1509,7 +1510,7 @@
     "note": "独立 Bot、账号恢复与数据治理已有本机联合验收。稳定候选 6fc2d1e 已完成 WEB-02 本机串跑与备份恢复演练，等待受邀成员和目标环境。",
     "upstream": ["p1"],
     "sources": [
-      ["RadishChat 项目整体规划", "../planning/project-plan.md"],
+      ["阶段出口矩阵", "../planning/project-plan.md#milestones"],
       ["当前状态", "../status/current.md"]
     ]
   },
@@ -1520,7 +1521,7 @@
     "stage": "P2",
     "status": "已完成",
     "note": "fd6232d 的同一 Linux ARM64 镜像完成独立 Bot 接入、撤权、举报停用、受控导出、到期清理、快照恢复与固定样本迁移至 SQLite v11。",
-    "upstream": ["bot-02", "auth-03-02", "ops-02-03", "ops-01"],
+    "upstream": ["bot-02", "auth-03-02", "ops-02-03", "ops-01-04"],
     "sources": [
       ["P2 候选版本本机联合验收", "../records/2026-11-17-p2-local-joint-acceptance.md"]
     ]
@@ -1532,8 +1533,9 @@
     "stage": "P2",
     "status": "待开始",
     "note": "本机已演练 HTTPS 小群、备份恢复、举报停用与独立 Bot。等待受邀成员和目标实例，实际内测时核对准入、维护与 Bot 授权，观察回访和续聊。",
-    "upstream": ["p2-joint"],
+    "upstream": ["p2-joint", "p2-stable", "web-02", "bot-02", "ops-02"],
     "sources": [
+      ["日常使用观察项", "../planning/project-plan.md#success"],
       ["P2 受邀小群本机演练与目标实例步骤", "../records/2026-12-01-p2-small-group-rehearsal.md#target-instance"],
       ["普通小群升级与回退演练", "../records/2026-12-15-group-upgrade-rollback.md"],
       ["共同加密讨论的脱敏反馈项", "../records/2026-12-15-lock-03-project-review.md#revisit"],
@@ -1550,7 +1552,7 @@
     "note": "PR #4 的 Candidate Quality 通过，合并提交 6fc2d1e 已进入 master 并快进回流 dev。",
     "upstream": ["p2-joint", "base-03-02"],
     "sources": [
-      ["当前状态", "../status/current.md"],
+      ["PR #4 回流与复验版本", "../records/2026-12-01-development-review.md"],
       ["稳定化与回流", "../adr/0002-branch-pr-rulesets.md#稳定化与回流"]
     ]
   },
@@ -1563,8 +1565,8 @@
     "note": "加密私聊、设备恢复与限时消息首片已通过本机验收并合入主线。正式能力通告仍关闭，真实成员、目标反代及辅助技术待按放行范围复核。",
     "upstream": ["auth-04", "lock-01", "lock-02"],
     "sources": [
-      ["RadishChat 项目整体规划", "../planning/project-plan.md"],
-      ["LOCK-01 加密私聊首片草案", "../planning/lock-01-first-slice.md"],
+      ["阶段出口矩阵", "../planning/project-plan.md#milestones"],
+      ["加密私聊首片实施合同", "../planning/lock-01-implementation-contract.md"],
       ["P3 本机出口和放行边界", "../records/2026-12-11-development-review.md#p3-本机出口"],
       ["P3 稳定化与验收版本", "../records/2026-12-15-p3-stabilization.md"],
       ["目标入口复核", "../../deploy/README.md#lock-01-target-acceptance"],
@@ -1592,15 +1594,30 @@
     ]
   },
   {
+    "id": "p3-target",
+    "parent": "p3",
+    "title": "目标入口与成员设备复验",
+    "stage": "P3",
+    "status": "待验收",
+    "note": "待确定目标 HTTPS 入口和放行产物。用同一产物复验三项配置、回滚、设备替换、历史恢复、24 小时到期及真实浏览器与辅助技术。",
+    "upstream": ["p3-stable", "web-encrypted-chat", "https", "auth-04"],
+    "sources": [
+      ["目标交付与回滚", "../../deploy/README.md#lock-01-target-acceptance"],
+      ["限时行为", "../../deploy/README.md#lock-02-target-acceptance"],
+      ["原验收范围", "../records/2026-12-15-p3-stabilization.md#验收证据及适用版本"]
+    ]
+  },
+  {
     "id": "p4",
     "parent": "milestones",
     "title": "Flutter 客户端",
     "stage": "P4",
     "status": "待开始",
-    "note": "同一安装包在真机连接两个受支持的实例，验证身份隔离、版本兼容、重连与通知隐私。",
+    "note": "原生认证、凭据与设备隔离、版本协商先评审，随后接入离线同步和平台通知。一个安装包在目标真机上验证两个实例。",
     "upstream": ["app-01", "app-02"],
     "sources": [
-      ["RadishChat 项目整体规划", "../planning/project-plan.md"]
+      ["阶段出口矩阵", "../planning/project-plan.md#milestones"],
+      ["原生接入依赖", "../planning/project-plan.md#priorities"]
     ]
   }
 ]

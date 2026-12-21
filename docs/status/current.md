@@ -12,11 +12,13 @@ maintenance: living
 
 ## 接下来的事项
 
+[阶段出口](../planning/project-plan.md#milestones) · [小群观察项](../planning/project-plan.md#success) · [跨专题依赖](../planning/project-plan.md#priorities)
+
 1. **本机下一项先验证 OPS-01-05 旧版兼容性。** 按[验收矩阵](../planning/same-origin-rollback.md#validation)给[升级演练](../../testdata/group-upgrade/run-acceptance.py)增设独立模式。沿用 P2 `6fc2d1e` 和 P3 `b5bb988`，只在 P2 恢复后、启动前的临时合成 v11 副本上逐行更换普通成员资格标识。保留成员、加入下界和消息，验证后再决定产品改动。
    - 保留跨端口和 `--same-origin` 原对照。正常升级仍须原样重试取回第 5 条，跨两页补齐 51 条。模拟恢复后，用新登录分别携带两次入群的旧资格发起读写，预期均返回 `404` 且无业务写入。省略资格头的请求仍按当前授权处理。
    - 恢复库写到第 6、58、59 条时分别让旧页重连，交替让旧资格的 `404` 和新清单先返回。每轮最终逐条比对第 4–59 条。逐页检查存储、输入框、重试按钮和实际 POST，确认第 57、58 条旧请求未重发。
    - 单列入口响应和实际脚本版本，核对普通刷新是否因 `304` 沿用 P3。历史、草稿和入口分别给出结论。
-2. **具备目标实例、受邀成员和授权时优先验证日常小群。** 让成员完成一次实际讨论，观察自主入群、断线续聊、漏读与重试、需要协助的步骤和回访意愿。维护者另验备份恢复和数据治理，Bot 开发者复核接入与撤权。若成员因正文可见范围转述或放弃讨论，按[重审条件](../records/2026-12-15-lock-03-project-review.md#revisit)记录脱敏反馈。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance)
+2. **具备目标实例、受邀成员和授权时优先验证日常小群。** 让成员完成一次实际讨论，观察受邀注册、群主加人后找到会话、断线续聊、漏读与重试、需要协助的步骤和回访意愿。维护者另验备份恢复和数据治理，Bot 开发者复核接入与撤权。若成员因正文可见范围转述或放弃讨论，按[重审条件](../records/2026-12-15-lock-03-project-review.md#revisit)记录脱敏反馈。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance)
 3. **P3 保留本机候选状态。** 拟对外放行时，用同一待放行产物在目标 HTTPS 入口复核资源、回滚和隐私提示，再按成员实际设备、浏览器与辅助技术验证 LOCK-01/02。当前各项本机证据沿用其原版本。整体撤回时同时关闭设备、Web 与限时发送三项，数据库回退按[新卷恢复步骤](../../deploy/README.md#sqlite-backup-restore)单独处理。[版本与证据](../records/2026-12-15-p3-stabilization.md) · [外部部署复核](../../deploy/README.md#lock-01-target-acceptance)
 
 ## 近期批次流水
