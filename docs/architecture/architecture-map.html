@@ -170,7 +170,7 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "普通小群优先。原地址回退通过本机配套版本联验。下一步等待受邀成员和目标实例，P3 放行条件单独复验。",
+    "note": "普通小群优先。本机已完成原地址回退和三人键鼠内测。目标实例与真人观察另验，P3 放行条件独立复核。",
     "upstream": [],
     "sources": [
       ["当前状态与接续事项", "../status/current.md#next-actions"],
@@ -843,12 +843,13 @@
     "title": "可访问性与隐私提示",
     "stage": "P2",
     "status": "进行中",
-    "note": "键盘、读屏、错误恢复与隐私提示已有本机证据。受邀成员需在各自浏览器和辅助技术上复验。导航、查找与快捷操作按反馈另评。",
+    "note": "本机三人键鼠内测覆盖加入边界、断线续聊、焦点和重试、举报与 Bot 权限。既有读屏证据单列，成员设备待验。",
     "upstream": ["web-01", "bot-01"],
     "sources": [
       ["实施依据 · WEB-02", "../topics/clients.md#web-02"],
       ["登录失败与键盘纠错读屏验收", "../records/2026-12-01-web-login-recovery-speech.md"],
-      ["WEB-02 本机验收汇总", "../records/2026-12-01-web-02-acceptance.md"]
+      ["WEB-02 本机验收汇总", "../records/2026-12-01-web-02-acceptance.md"],
+      ["三人日常小群键鼠内测", "../records/2026-12-21-p2-small-group-ui.md"]
     ]
   },
   {
@@ -1118,7 +1119,8 @@
     "upstream": ["bot-01-02", "ops-01-04"],
     "sources": [
       ["实施依据 · BOT-01-03", "../topics/bots.md#bot-01-03"],
-      ["BOT-01-03 Web 管理与双实例恢复验收", "../records/2026-11-15-bot-web-management.md"]
+      ["BOT-01-03 Web 管理与双实例恢复验收", "../records/2026-11-15-bot-web-management.md"],
+      ["三人日常小群键鼠内测", "../records/2026-12-21-p2-small-group-ui.md"]
     ]
   },
   {
@@ -1639,11 +1641,12 @@
     "title": "群聊扩展与内测完善",
     "stage": "P2",
     "status": "进行中",
-    "note": "独立 Bot、账号恢复与数据治理已有本机联合验收。稳定候选 6fc2d1e 已完成 WEB-02 本机串跑与备份恢复演练，等待受邀成员和目标环境。",
+    "note": "独立 Bot、账号恢复与数据治理已有本机联合验收。e88b411 完成三人日常小群键鼠内测。目标环境与受邀成员观察待安排。",
     "upstream": ["p1"],
     "sources": [
       ["阶段出口矩阵", "../planning/project-plan.md#milestones"],
-      ["当前状态", "../status/current.md"]
+      ["当前状态", "../status/current.md"],
+      ["三人日常小群键鼠内测", "../records/2026-12-21-p2-small-group-ui.md"]
     ]
   },
   {
@@ -1659,12 +1662,27 @@
     ]
   },
   {
+    "id": "p2-small-group-ui",
+    "parent": "p2",
+    "title": "日常小群键鼠内测",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "本机 Chrome 三个独立会话通过晚加入、断网续聊、原样重试、回访和撤权重入。已验证举报提交和 Bot 授权变更。真人理解与主动回访仍未知。",
+    "upstream": ["web-02", "ops-01-05", "bot-01-03", "bot-02-01", "ops-02-03"],
+    "sources": [
+      ["三人日常小群键鼠内测", "../records/2026-12-21-p2-small-group-ui.md"],
+      ["小群观察项", "../planning/project-plan.md#success"],
+      ["临时 HTTPS 实例", "../../testdata/small-group/run-acceptance.py"],
+      ["成员键盘与鼠标场景", "../../testdata/small-group/browser-scenario.js"]
+    ]
+  },
+  {
     "id": "beta",
     "parent": "p2",
     "title": "受邀小群内测",
     "stage": "P2",
     "status": "待开始",
-    "note": "本机已演练 HTTPS 小群、备份恢复、举报停用与独立 Bot。等待受邀成员和目标实例，实际内测时核对准入、维护与 Bot 授权，观察回访和续聊。",
+    "note": "三人键鼠操作已独立验证。真实受邀讨论等待目标实例和成员，记录隐私理解、回访、协助与转用其他工具的原因。",
     "upstream": ["p2-joint", "p2-stable", "web-02", "bot-02", "ops-02"],
     "sources": [
       ["日常使用观察项", "../planning/project-plan.md#success"],
@@ -1673,7 +1691,8 @@
       ["共同加密讨论的脱敏反馈项", "../records/2026-12-15-lock-03-project-review.md#revisit"],
       ["当前状态", "../status/current.md"],
       ["RadishChat 项目整体规划", "../planning/project-plan.md"],
-      ["普通小群同地址回退的适用版本", "../records/2026-12-21-ops-01-05.md#delivery"]
+      ["普通小群同地址回退的适用版本", "../records/2026-12-21-ops-01-05.md#delivery"],
+      ["三人日常小群键鼠内测", "../records/2026-12-21-p2-small-group-ui.md"]
     ]
   },
   {

@@ -1,7 +1,7 @@
 ---
 maintenance: living
 status: partial
-statusNote: P1 本机基线已完成，P2 受邀内测与 P3 目标放行待验，P4 尚未开工。
+statusNote: P1 本机基线与 P2 小群键鼠内测已完成，P2 真人观察及 P3 目标放行待验，P4 尚未开工。
 ---
 
 # RadishChat 项目整体规划
@@ -20,7 +20,7 @@ RadishChat 专注独立的在线即时通讯。RadishNexus 承接团队协作，
 
 ### 受邀小群如何判断体验
 
-由受邀成员完成一次原本就要进行的讨论。维护者只记录脱敏的结果与需要帮助的步骤，未观察到的行为单列为未知。
+[本机键鼠内测](../records/2026-12-21-p2-small-group-ui.md)可验证成员能否从界面完成讨论、恢复和重试。真人反馈另记，由受邀成员完成一次原本就要进行的讨论。维护者只记录脱敏的结果与需要帮助的步骤，未观察到的行为单列为未知。
 
 | 观察点 | 判断依据 |
 | --- | --- |
@@ -45,7 +45,7 @@ RadishChat 专注独立的在线即时通讯。RadishNexus 承接团队协作，
 | --- | --- | --- | --- | --- |
 | P0 **已完成** · 定义与治理。范围、专题、协作和首片决策可追溯 | [治理基线](../records/2026-11-14-planning-baseline.md#remote-bootstrap)与 [BASE-02](../topics/foundation.md#base-02) 已确认，规则持续维护 | 远端规则有启用记录 | 不适用 | 不适用 |
 | P1 **已完成** · Web 聊天和自部署。通过[本地账号矩阵](first-web-slice.md#p1-acceptance) | [`8809752` 本机双实例](../records/2026-11-15-p1-local-joint-acceptance.md)覆盖准入、收发、撤权、固定 v1 迁移及恢复。PR #3 以 `3af1b55` 合入回流 | 公网入口与证书待验 | 转 P2 内测 | 未发布 |
-| P2 **进行中** · 群聊扩展与内测。第三方按公开文档接入、轮换和撤销 Bot，维护者完成准入、举报、停用与数据处理 | [`fd6232d` 联验](../records/2026-11-17-p2-local-joint-acceptance.md)。[PR #4 回流](../records/2026-12-01-development-review.md)后用 `6fc2d1e` 完成[小群、维护和 Bot 演练](../records/2026-12-01-p2-small-group-rehearsal.md) | 目标实例及维护、Bot 复验待安排 | [受邀讨论和回访](#success)待观察 | 未发布 |
+| P2 **进行中** · 群聊扩展与内测。第三方按公开文档接入、轮换和撤销 Bot，维护者完成准入、举报、停用与数据处理 | [`fd6232d` 联验](../records/2026-11-17-p2-local-joint-acceptance.md)。[PR #4 回流](../records/2026-12-01-development-review.md)后用 `6fc2d1e` 完成[小群、维护和 Bot 演练](../records/2026-12-01-p2-small-group-rehearsal.md)。`e88b411` 通过[三人键鼠内测](../records/2026-12-21-p2-small-group-ui.md) | 目标实例及维护、Bot 复验待安排 | [受邀讨论和回访](#success)待观察 | 未发布 |
 | P3 **进行中** · 一对一加密私聊与限时消息。设备核对、换机、撤销、离线、恢复、到期和可见范围分别通过 | [`f0bac54` 镜像与 `7783a44` Web 联验范围](../records/2026-12-15-p3-stabilization.md#验收证据及适用版本)不同。PR #5 以 `b5bb988` 合入回流，候选默认关闭 | 同一待放行产物待验[交付与回滚](../../deploy/README.md#lock-01-target-acceptance)及[限时行为](../../deploy/README.md#lock-02-target-acceptance) | 真实设备、浏览器和辅助技术待验 | 未放行，正式能力位为 `false` |
 | P4 **待开始** · Flutter。一个安装包接入官方和自部署实例 | 规划中，尚无客户端交付 | 待用两个受支持实例核对协议兼容 | 目标真机验证实例隔离、重连、退出和通知隐私 | 分平台另验 |
 
