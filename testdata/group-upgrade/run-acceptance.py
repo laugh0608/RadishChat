@@ -128,9 +128,17 @@ def main():
                         help="reconnect the delayed tab at this restored message ID (default 6, exit 2 for stale state)")
     parser.add_argument("--simulate-restore", action="store_true",
                         help="rotate memberships only in the stopped, synthetic v11 restore")
+    parser.add_argument("--order", choices=("list-first", "read-first"),
+                        help="order of real list/old read responses on same-origin rotated restore")
+    parser.add_argument("--switch-account", action="store_true", help="login as the other synthetic member")
+    parser.add_argument("--races", action="store_true", help="also exercise revocation and delayed successes")
     args = parser.parse_args()
-    if args.simulate_restore and args.same_origin:
-        parser.error("the simulated restore currently checks the separate-port control")
+    if args.races and (not args.order or args.switch_account):
+        parser.error("--races requires a same-account --order case")
+    if bool(args.order) != bool(args.simulate_restore and args.same_origin):
+        parser.error("use --order with --same-origin and --simulate-restore together")
+    if args.switch_account and (args.order != "list-first" or args.same_origin != 6):
+        parser.error("the account switch probe requires --order list-first --same-origin 6")
     context = run("docker", "context", "show").decode().strip()
     endpoint = run("docker", "context", "inspect", context, "--format", "{{.Endpoints.docker.Host}}")
     require(endpoint.startswith(b"unix:///"), "use a local Docker context")
@@ -229,7 +237,8 @@ def main():
             source("stop", "caddy", image=p3)
             # Keep the restored volume and its pinned certificate, change both proxy and public URL.
             restored(*up, "caddy", public_port=origin.rsplit(":", 1)[1])
-            stale = phase("rollback", state=state, origin=origin, reconnectAt=args.same_origin)
+            stale = phase("rollback", state=state, origin=origin, reconnectAt=args.same_origin,
+                          rotated=args.simulate_restore, order=args.order, switchAccount=args.switch_account, races=args.races)
             require(isinstance(stale, bool), "missing two-tab diagnosis")
         else:
             restored(*up)
@@ -241,6 +250,12 @@ def main():
                 require(business_rows(tmp / "checked.sqlite") == rotated, "rejected request mutated business data")
         check_logs(restored, p2)
     if args.same_origin:
+        if args.simulate_restore:
+            if stale:
+                print("GROUP_ACCOUNT_MISMATCH")
+                raise SystemExit(3)
+            print("GROUP_ROTATED_TABS_PASSED")
+            return
         if stale:
             print("GROUP_SAME_ORIGIN_STALE_STATE")
             raise SystemExit(2)

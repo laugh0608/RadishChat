@@ -1,5 +1,5 @@
 // Run each phase in Bob's original Chrome tab, across container changes.
-async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reconnectAt, rotated}) => {
+async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reconnectAt, rotated, order, switchAccount, races}) => {
   const sameOrigin = reconnectAt !== undefined;
   const context = bob.context();
   const [first, late] = context.pages();
@@ -170,6 +170,142 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
     }
   }
 
+  async function noPending(page) {
+    const empty = await page.evaluate(() => ({
+      saved: Object.keys(sessionStorage).filter(key => key.startsWith('radishchat.draft.')).length,
+      input: document.querySelector('#message')?.value === '',
+      preview: !!document.querySelector('.preview'),
+      hint: !!document.querySelector('#restored-draft'),
+    }));
+    check(empty.saved === 0 && empty.input && !empty.preview && !empty.hint, 'draft, preview or restore hint survived');
+    check(!await page.getByRole('button', {name:'重试发送'}).count(), 'old retry survived');
+  }
+
+  async function delayedResponses(alice) {
+    // Keep real HTTP results in the test page until a later membership has a new draft.
+    await editor.fill('RC_UPGRADE_unsent');
+    await button('预览').click();
+    await bob.locator('.preview').waitFor();
+    await late.evaluate(path => {
+      const fetch = window.fetch.bind(window);
+      const held = window.held = {codes:{}, released:0};
+      const barrier = new Promise(resolve => { held.release = resolve; });
+      window.fetch = async (...args) => {
+        const res = await fetch(...args);
+        const url = new URL(res.url);
+        const kind = url.pathname === '/api/v1/rooms' ? 'list' :
+          url.pathname === path ? (args[1]?.method === 'POST' ? 'write' : 'read') : null;
+        if (kind && !(kind in held.codes)) {
+          held.codes[kind] = res.status;
+          // Buffer before the old AbortSignal fires. The caller must reject a late success too.
+          const saved = new Response(await res.arrayBuffer(), {status:res.status, headers:res.headers});
+          await barrier;
+          held.released++;
+          return saved;
+        }
+        return res;
+      };
+      held.reset = () => { window.fetch = fetch; held.release(); };
+    }, '/api/v1' + messages());
+    await late.locator('#message').fill(text(60));
+    await late.getByRole('button', {name:'发送', exact:true}).click();
+    await late.waitForFunction(() => {
+      const c = window.held.codes;
+      return c.list === 200 && c.read === 200 && c.write === 201;
+    });
+    await history(alice, '?after=59', 60, 60);
+    await api(alice, room() + '/members/' + state.bob, 204, undefined, undefined, 'DELETE');
+    for (const page of [bob, late]) {
+      await page.locator('#room-' + state.room).waitFor({state:'detached'});
+      check(!await page.locator('.conversation').count() &&
+        !await page.evaluate(() => Object.keys(sessionStorage).some(k => k.startsWith('radishchat.draft.'))),
+        'revocation retained conversation or draft');
+    }
+    await api(alice, room() + '/members', 204, {username:'bob'});
+    await send(alice, 61);
+    for (const page of [bob, late]) {
+      await page.locator('#room-' + state.room).click();
+      await page.getByText(text(61), {exact:true}).waitFor();
+      await noPending(page);
+    }
+    const fresh = 'RC_UPGRADE_new_draft';
+    await late.locator('#message').fill(fresh);
+    await late.evaluate(() => window.held.reset());
+    await late.waitForFunction(() => window.held.released === 3);
+    await send(alice, 62);
+    await late.getByText(text(62), {exact:true}).waitFor();
+    check(same(await visible(late).allTextContents(), [text(61),text(62)]) &&
+      await late.locator('#message').inputValue() === fresh, 'late response changed history or new draft');
+    await late.reload();
+    await late.locator('#room-' + state.room).click();
+    check(await late.locator('#message').inputValue() === fresh, 'new draft lost on reload');
+  }
+
+  async function resumeRotated(alice, firstReload) {
+    await offline();
+    await late.unroute('**/api/v1/**');
+    for (let id = 7; id <= reconnectAt; id++) await send(alice, id);
+    const cdp = await context.newCDPSession(late);
+    const list = origin + '/api/v1/rooms', read = origin + '/api/v1' + messages() + '?after=58';
+    const held = {list:[], read:[]};
+    try {
+      // Hold actual HTTP responses, including replacement lists started by SSE.
+      // A losing request may be aborted by React before it gets to the renderer.
+      await cdp.send('Fetch.enable', {patterns:[list,read].map(urlPattern =>
+        ({urlPattern, requestStage:'Response'}))});
+      cdp.on('Fetch.requestPaused', event => {
+        held[event.request.url === list ? 'list' : 'read'].push(event);
+      });
+      await context.setOffline(false);
+      for (let n = 0; n < 100 && !(held.list.length && held.read.length); n++) await late.waitForTimeout(50);
+      check(held.list.length && held.read.length, 'missing real list or old read');
+      check(held.list.every(e => e.responseStatusCode === 200) &&
+        held.read.every(e => e.request.url === read && e.responseStatusCode === 404 &&
+          Object.entries(e.request.headers).some(([name, value]) =>
+            name.toLowerCase() === 'x-radishchat-membership' && value === state.current)), 'wrong old read or list');
+      const winner = order === 'list-first' ? held.list : held.read;
+      // Newer list requests supersede older ones. Continue only the latest live response.
+      await cdp.send('Fetch.continueRequest', {requestId:winner.at(-1).requestId});
+      await late.waitForFunction(() => !Object.keys(sessionStorage).some(k => k.startsWith('radishchat.draft.')));
+      if (order === 'read-first') await late.locator('#message').waitFor({state:'detached'});
+    } finally {
+      await cdp.send('Fetch.disable');
+      await cdp.detach();
+    }
+    await late.getByText('已连接', {exact:true}).waitFor();
+    if (switchAccount) {
+      await late.waitForFunction(() => document.querySelector('.account-line small')?.textContent === '@alice' ||
+        document.querySelector('.message-feed article .markdown')?.textContent === 'RC_UPGRADE_1');
+      check((await api(late, '/me')).username === 'alice', 'new login not active');
+      const mismatch = await late.locator('.account-line small').innerText() !== '@alice';
+      return {order, last:reconnectAt, firstReload, mismatch};
+    }
+    await late.locator('#room-' + state.room).waitFor();
+    if (!await late.locator('#message').count()) await late.locator('#room-' + state.room).click();
+    await late.getByText(text(reconnectAt), {exact:true}).waitFor();
+    const renewed = (await api(late, '/rooms'))[0];
+    check(renewed.membershipId === state.restored && renewed.lastMessageId === reconnectAt, 'new membership not visible');
+    await noPending(late);
+    for (let id = reconnectAt + 1; id <= 59; id++) await send(alice, id);
+    for (const page of [bob,late]) {
+      await page.getByText(text(59), {exact:true}).waitFor();
+      if (await page.locator('.older').count()) await page.locator('.older').click();
+      await feed(59, page);
+      await noPending(page);
+    }
+    await history(alice, '?after=5', 6, 55, true);
+    await history(alice, '?after=55', 56, 59);
+    const reload = await revisit(late);
+    await openHistory(late, 59);
+    await noPending(late);
+    await late.goto(origin + '/?rollback-late');
+    check(await bundle(late) === state.entry, 'wrong late control script');
+    await openHistory(late, 59);
+    await noPending(late);
+    await history(alice, '?after=59', 60, 59);
+    return {order, last:reconnectAt, read:404, list:200, history:[4,59], drafts:0, firstReload, reload};
+  }
+
   async function resumeLateTab(alice) {
     // Restore real network access only after the other tab has installed the new session cookie.
     await offline();
@@ -262,10 +398,14 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
     }
 
     if (phase === 'rollback') {
-      let old, firstReload, late401 = 0, latePosts = 0;
+      let old, firstReload, late401 = 0, latePosts = 0, replays = 0;
       if (sameOrigin) {
         check(context.pages().length === 2 && await pending(bob,57) && await pending(late,58), 'lost original tabs');
         for (const page of [bob, late]) {
+          page.on('request', r => {
+            if (r.method() === 'POST' && r.url() === origin + '/api/v1' + messages() &&
+              Object.values(state.requests).includes(r.postDataJSON()?.requestId)) replays++;
+          });
           check(new URL(page.url()).origin === origin && !await page.evaluate(() => navigator.onLine), 'tab changed');
         }
         late.setDefaultTimeout(12000);
@@ -287,23 +427,40 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
       // Use an uncached URL for the control login. Keep its cookie and origin unchanged.
       const control = await bob.goto(sameOrigin ? origin + '/?rollback-control' : origin);
       check(await bundle(bob) === state.entry, 'wrong rollback Web');
-      await bob.getByLabel('用户名', {exact:true}).fill('bob');
+      await bob.getByLabel('用户名', {exact:true}).fill(switchAccount ? 'alice' : 'bob');
       await bob.getByLabel('密码', {exact:true}).fill(password);
       await button('登录').click();
       await bob.locator('#room-' + state.room).click();
-      await feed(5);
+      if (switchAccount) {
+        check((await api(bob, '/me')).username === 'alice', 'wrong control account');
+      } else await feed(5);
       check(!await editor.inputValue() && !await draft(bob), 'unexpected draft after login');
-      check((await api(bob, '/me')).id === state.bob, 'different account');
-      if (rotated) {
-        await checkRotation();
-        return {phase, checks:{oldSession:401, rejected:10, beforeJoin:409, visible:[4,5], optionalHeader:true}};
+      if (!switchAccount) {
+        check((await api(bob, '/me')).id === state.bob, 'different account');
+        if (rotated) {
+          state.restored = await checkRotation();
+          if (!sameOrigin)
+            return {phase, checks:{oldSession:401, rejected:10, beforeJoin:409, visible:[4,5], optionalHeader:true}};
+        } else await boundary();
       }
-      await boundary();
       const alice = await user('alice');
       await history(alice, '', 1, 5);
       await history(alice, '?after=5', 6, 5);
       await send(alice, 6);
-      await feed(6);
+      if (!switchAccount) await feed(6);
+      if (sameOrigin && rotated) {
+        let firstPosts = 0;
+        bob.on('request', r => { if (r.method() === 'POST' && r.url() === origin + '/api/v1' + messages()) firstPosts++; });
+        const checks = await resumeRotated(alice, firstReload);
+        check(!replays && !firstPosts && !latePosts && !late401, 'unexpected POST or late 401');
+        const report = {...checks, firstPosts, latePosts, late401, replays};
+        if (races) {
+          await delayedResponses(alice);
+          check(firstPosts === 0 && latePosts === 1, 'unexpected message POST during revocation');
+          report.rejoin = 'unsent cleared, three late responses discarded, new draft preserved';
+        }
+        return {phase, state:!!checks.mismatch, checks:report};
+      }
       if (sameOrigin) {
         const result = await resumeLateTab(alice);
         check(late401 === 0 && latePosts === 0, 'late tab saw 401 or tried to resend');

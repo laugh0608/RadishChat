@@ -170,7 +170,7 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "普通小群优先。P3 本机候选已合入并回流。原地址回退在隔离副本验证旧服务授权后，下一步验证双标签页重连。",
+    "note": "普通小群优先。原地址回退已完成模拟轮换与两页重连验证，需实现恢复事务和 Web 账号复核，缓存独立处理。",
     "upstream": [],
     "sources": [
       ["当前状态与接续事项", "../status/current.md#next-actions"],
@@ -891,7 +891,7 @@
     "title": "单实例部署、备份与升级",
     "stage": "P1–P3",
     "status": "进行中",
-    "note": "升级和跨端口回退已通过本机复验。同地址回退有混读风险，模拟轮换后旧请求已被拒，页面待验。",
+    "note": "普通群升级和跨端口回退已有本机证据。同地址回退在隔离副本验证，跨账号和缓存问题未修。",
     "upstream": ["db"],
     "sources": [
       ["实施依据 · OPS-01", "../topics/deployment.md#ops-01"],
@@ -966,9 +966,10 @@
     "title": "原地址回退与旧页面",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "模拟 v11 恢复副本轮换资格后，P2 拒绝两次入群的旧值，四张业务表无变化。待验两页响应顺序和草稿，尚未修改产品。",
+    "note": "模拟轮换后同账号六种时序均无混读和重发。改登其他账号后旧页面会错标身份，普通刷新仍沿用 P3。下一步在恢复时轮换并复核 Web 身份。",
     "upstream": ["ops-01-03", "ops-01-04", "msg-02-01", "msg-02-02", "web-01-02", "web-draft"],
     "sources": [
+      ["双标签页与身份错配", "../records/2026-12-21-ops-01-05.md#tabs"],
       ["旧服务与模拟恢复副本", "../records/2026-12-21-ops-01-05.md#access"],
       ["升级和回退对照脚本", "../../testdata/group-upgrade/run-acceptance.py"],
       ["旧标签页重连场景", "../../testdata/group-upgrade/browser-scenario.js"],

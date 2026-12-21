@@ -12,9 +12,7 @@ maintenance: living
 
 ## 接下来的事项
 
-1. **[OPS-01-05](../topics/deployment.md#ops-01-05) 第二批验证旧页面重连。** [隔离 v11 副本](../records/2026-12-21-ops-01-05.md#access)模拟轮换后，两次入群的旧资格均被 P2 拒绝，产品未改。[下一步矩阵](../planning/same-origin-rollback.md#validation)沿用原版对照，继续在临时副本测试。
-   - 让旧页在恢复库最新 ID 为 6、58、59 时分别重连，交换旧请求和新清单返回顺序。逐条比对第 4–59 条，检查两页草稿、按钮与实际 POST，确认第 57、58 条旧请求未重发。
-   - 分别报告历史、草稿与实际加载的入口脚本版本。若仍混读或旧资格可写，先定位失败路径，再定产品改动。
+1. **[OPS-01-05](../topics/deployment.md#ops-01-05) 第三批实现恢复轮换与 Web 复核。** [第二批验证](../records/2026-12-21-ops-01-05.md#tabs)同账号六种次序通过，旧 Web 在另一页改登同群其他账号后仍可能标错身份。仅轮换资格不能处理此问题。新页面采用清单前须复核账号，复查期间暂停发送。缓存独立处理。按[矩阵](../planning/same-origin-rollback.md#validation)复验。
 2. **具备目标实例、受邀成员和授权后开展 [P2 日常小群内测](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance)。** 让成员完成一次实际讨论，按[观察项](../planning/project-plan.md#success)记录断线续聊、隐私理解和回访意愿。另验实例维护与 Bot 撤权。
 3. **拟放行 P3 时复验同一产物。** 用目标 HTTPS 入口及成员实际设备、浏览器和辅助技术复核 [LOCK-01](../../deploy/README.md#lock-01-target-acceptance) 与 [LOCK-02](../../deploy/README.md#lock-02-target-acceptance)。整体撤回须关闭设备、Web 和限时发送三项，旧版数据库恢复单独处理。
 
