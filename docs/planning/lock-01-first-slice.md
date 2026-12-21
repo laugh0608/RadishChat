@@ -1,6 +1,12 @@
+---
+maintenance: frozen
+status: done
+statusNote: 早期方案评审已完成，首片行为与验收范围见实施合同。
+---
+
 # LOCK-01 加密私聊首片方案
 
-2026-12-01。方案状态为草案。首片评审面向一对一加密私聊，由 LOCK-01 持有会话和密钥边界，与 AUTH-04 共同评审设备确认与撤销。12 月 7 日的实施合同细化设备凭据、投递、快照恢复和 Web 交付条件。P2 受邀内测和本阶段的实现顺序继续按整体规划安排。[首片实施合同](lock-01-implementation-contract.md) · [整体规划](project-plan.md#里程碑与阶段出口) · [LOCK-01](../topics/privacy.md#lock-01)
+**历史草案。** 本页保留 2026-12-01 起的协议比较、信任假设与探针判据。后文的候选设计和“下一轮”均指当时的评审。现行一对一加密私聊以[首片实施合同](lock-01-implementation-contract.md)和[试验 API](../api/v1.md#encrypted-direct-chat)为准，阶段进展见 [LOCK-01](../topics/privacy.md#lock-01)。
 
 ## 首个场景与可见范围
 
@@ -54,7 +60,9 @@ Matrix SAS 隔离探针已验证，指定设备的双方确认可以建立信任
 
 ## 设备遗失与加密历史恢复
 
-仍有可信设备时，先由该设备按协议确认替换设备，并处理聊天对端对新设备的确认。首片只给替换设备发确认之后的新消息密钥。仅凭站点登录，用户仍可取得自己有权访问的历史密文。此时界面应让用户知道哪些消息缺少密钥，且仍需完成新的设备确认。[设备遗失与恢复实测](../records/2026-12-01-lock-01-device-recovery-probe.md)
+**适用范围。** 在 [Synapse 参考服务探针](../records/2026-12-01-lock-01-device-recovery-probe.md)中，仅登录账号的新设备取到了三条历史密文，均无法解密。RadishChat 的[实时历史](../api/v1.md#encrypted-direct-chat)要求当前代次的有效设备和配对。[显式备份恢复](../api/v1.md#encrypted-recovery)可在登记新设备前读取本人获准版本覆盖的非限时私聊密文，解密另需对应恢复材料。
+
+当时的换机方案要求仍有可信设备时，先由该设备按协议确认替换设备，再由聊天对端确认。替换设备只取得确认后的新消息密钥。界面应提示哪些消息缺少密钥，以及是否还需设备确认。
 
 保留独立恢复材料的用户，可在重新取得站点访问权后下载已放行的加密备份，在设备本地核对恢复密钥与备份公钥，再导入备份覆盖的会话密钥。恢复界面须说明成功恢复的范围和仍然缺少的密钥。恢复材料由用户独立控制。恢复历史后，发送和新设备信任仍走独立确认流程。版本更新、恢复后放行和设备撤销时的处置见实施合同。[备份与快照恢复](lock-01-implementation-contract.md#snapshot-and-key-backup) · [Matrix 备份规范](https://spec.matrix.org/latest/client-server-api/#server-side-key-backups)
 

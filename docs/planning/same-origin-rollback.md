@@ -1,3 +1,9 @@
+---
+maintenance: living
+status: open
+statusNote: 评审已完成，先做隔离副本兼容验证，产品修复未实施。
+---
+
 # 原 HTTPS 地址回退修复评审
 
 2026-12-15，评审基线 `153e4e0`。方案为草案，产品实施待开始。主责 [OPS-01-05](../topics/deployment.md#ops-01-05)，协作范围包括[普通消息与同步](../topics/messaging.md#msg-02)和 [Web 恢复](../topics/clients.md#web-01-02)。

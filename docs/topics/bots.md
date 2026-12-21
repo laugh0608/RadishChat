@@ -1,8 +1,12 @@
+---
+maintenance: living
+---
+
 # Bot 开放接口
 
 让第三方在明确授权的会话中添加自动化。Bot 使用独立身份、权限和生命周期。
 
-阶段验收目标：一个第三方按公开文档实现并安装 Bot，群成员可以查看它的访问范围，群主撤销后停止新访问。
+P2 目标是让第三方按公开文档实现并安装 Bot，群成员能查看其访问范围，群主撤销后停止新访问。本机已验证两个独立实现。具备目标实例及授权后，由 Bot 开发者按[公开示例](../../examples/pingbot/README.md)复核安装、命令、轮换续读和撤权，单独记录结果。[目标实例步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance)
 
 本页维护各子专题的设计与执行状态。跨专题顺序见[整体规划](../planning/project-plan.md)，近期优先级见[当前状态](../status/current.md)。
 
@@ -10,9 +14,8 @@
 
 ## BOT-01 Bot 身份、安装与授权
 
-- P2 首批。独立身份、凭据、群安装与 Web 管理均已通过本机验收。事件、命令和示例 Bot 由 [BOT-02](#bot-02) 接续。
+**P2 本机 · 已完成**　独立身份、凭据轮换、普通群安装、Web 管理、移除及备份恢复均已通过本机验收。事件、命令和示例 Bot 由 [BOT-02](#bot-02) 接续。
 - 依赖 [AUTH-01](identity.md#auth-01) 的实例内真人账号和同源会话，以及 [MSG-01](messaging.md#msg-01) 的群主与当前成员授权。普通群的准入与撤权延续已验收的服务端边界。加密会话的接口边界见 [LOCK-01](privacy.md#lock-01)。
-- 本批验收覆盖 Bot 独立身份、凭据轮换、群内显式安装、成员可见的权限说明、移除及备份恢复。事件和命令由 [BOT-02](#bot-02) 消费本批授权。
 
 <a id="bot-01-design"></a>
 
@@ -39,19 +42,7 @@ Bot 所有者与群主的权限各自按当前账号校验。跨账号请求只�
 
 ### API 与 Web 入口
 
-以下路径相对于 `/api/v1`。真人管理使用当前实例会话，群安装列表复用现有群成员授权。[Bot 身份 API](../api/v1.md#bot-identity) · [群安装 API](../api/v1.md#bot-installations)
-
-| 入口 | 操作与响应 |
-| --- | --- |
-| `GET /bots`、`POST /bots` | 所有者列出自己的 Bot 或用展示名创建 Bot。创建返回 Bot ID 和展示名。 |
-| `POST /bots/{bot}/credential/rotate`、`DELETE /bots/{bot}/credential` | 所有者首次签发或轮换凭据，或撤销当前凭据。一次轮换只返回一份新明文，撤销可安全重复。 |
-| `GET /rooms/{room}/bot-installations` | 当前群成员查看生效安装，返回安装 ID、Bot ID、展示名和实际权限。 |
-| `GET /rooms/{room}/bots/{bot}/installation`、`PUT /rooms/{room}/bots/{bot}/installation` | 群主按 Bot ID 查看待安装的 Bot 名称、权限及当前安装状态，再显式提交 `permissions`。必须授予 `installation:read`，也可授予命令权限。详情见 [BOT-02](#bot-02-delivery)。修改现有安装的权限返回 `409`，须撤销旧安装后重新授予。 |
-| `GET /bots/{bot}/installations`、`POST /bots/{bot}/installations/{installation}/approve` | Bot 所有者查看本人 Bot 的安装与待审批请求，或批准当前请求。 |
-| `DELETE /bot-installations/{installation}` | 群主或该 Bot 的所有者撤回、拒绝或移除指定安装。使用安装 ID 定位，旧请求无法移除新的安装。 |
-| `GET /bot/me`、`GET /bot/rooms/{room}/installation` | Bot 验证自己的身份或查询指定群的有效安装。安装查询仅返回 Bot ID、群 ID、安装 ID 和权限。可用 `X-RadishChat-Bot-Installation` 绑定期望的安装 ID。 |
-
-Bot 凭据缺失、无效或失效时返回 `401`，附 Bearer 质询。有效凭据访问未安装或已移除的群统一返回 `404`。真人管理中，当前可见的群内操作权限不足返回 `403`，不可见资源统一返回 `404`。凭据轮换失败保留最后一次已提交状态。Web 在账号区提供所有者管理入口，在群内提供安装列表、权限和状态。只有具备对应角色的账号可看到管理操作，后端独立校验每次请求。
+路由、请求字段及错误响应见 [Bot 身份 API](../api/v1.md#bot-identity) 和[群安装 API](../api/v1.md#bot-installations)。Web 按角色展示操作，服务端逐次复核账号与群权限。安装必须授予 `installation:read`，可选[命令权限](#bot-02-delivery)。变更权限须撤销旧安装再授权，旧安装 ID 无法移除新安装。
 
 <a id="bot-01-web"></a>
 
@@ -74,9 +65,8 @@ Bot 凭据缺失、无效或失效时返回 `401`，附 Bearer 质询。有效�
 
 ## BOT-02 事件、命令和示例 Bot
 
-- P2。命令入队与短轮询、回复写入、Web 命令入口及群内展示已通过本机验收。独立运行示例及第二个接入实现已通过本机双实例验收。稳定候选 `6fc2d1e` 已在本机 HTTPS 复验跨账号审批、窄屏命令、凭据轮换续读和撤权。[运行示例](../../examples/pingbot/README.md) · [接入验收](../records/2026-11-17-bot-independent-acceptance.md) · [稳定候选复验](../records/2026-12-01-p2-small-group-rehearsal.md#bot-rehearsal)
+**P2 本机 · 已完成**　命令入队与短轮询、回复写入、Web 命令入口及群内展示已通过本机验收。独立运行示例及第二个接入实现已通过本机双实例验收。稳定候选 `6fc2d1e` 已在本机 HTTPS 复验跨账号审批、窄屏命令、凭据轮换续读和撤权。[运行示例](../../examples/pingbot/README.md) · [接入验收](../records/2026-11-17-bot-independent-acceptance.md) · [稳定候选复验](../records/2026-12-01-p2-small-group-rehearsal.md#bot-rehearsal)
 - 依赖 [BOT-01](#bot-01) 的凭据与安装授权，沿用 [MSG-02](messaging.md#msg-02) 的持久化顺序、游标和提交后确认。群成员及聊天历史边界继续由 [MSG-01](messaging.md#msg-01) 校验。
-- 首批交付目标是第三方在本机自托管示例 Bot，收到群成员明确发出的命令并以 Bot 身份回复，断线、重试、轮换和移除均有可复验结果。
 
 <a id="bot-02-delivery"></a>
 
@@ -88,13 +78,8 @@ Bot 凭据缺失、无效或失效时返回 `401`，附 Bearer 质询。有效�
 
 ### 事件、游标与重试
 
-| 入口 | 接口与行为 |
-| --- | --- |
-| 真人调用命令 | `POST /api/v1/rooms/{room}/bot-installations/{installation}/commands` 使用 Cookie、同源 `Origin` 和当前成员资格。请求为 `{command, requestId}`，首批命令为 `ping`。同一事务核对普通群、当前成员、安装和权限，提交事件后返回 `202` 与事件 ID。同一安装、成员资格及 `requestId` 在去重窗口内重试返回原事件 ID，同标识改命令返回 `409`。 |
-| Bot 读取事件 | `GET /api/v1/bot/rooms/{room}/events?after=…&limit=…` 使用 Bearer 凭据，并要求 `X-RadishChat-Bot-Installation` 为当前生效安装 ID。返回 `{events, nextCursor, hasMore}`，按提交序号升序。每项只包含 `{id, type, version, occurredAt, payload}`，首种事件为 `command.requested`、版本 `1`、`payload` 为 `{"command":"ping"}`。 |
-| Bot 回复命令 | `POST /api/v1/bot/rooms/{room}/events/{event}/reply` 使用同样的 Bearer 和安装 ID，请求为 `{markdown}`。同一事务复核安装、回复权限及事件归属，使用绑定安装的事件 ID 保证每个事件只写一条回复。在事件有效期内，首次返回 `201`，相同正文重试返回 `200` 和原消息，正文变化返回 `409`，事件超期或被容量淘汰返回 `410`。真人写请求继续执行同源 `Origin` 校验。 |
-
-- 事件序号在安装内单调递增，事件 ID 和游标为绑定该安装的不透明字符串，`occurredAt` 使用 Unix 毫秒。省略 `after` 表示从安装的开始位置读取。`after` 为排他边界，空页保持原位置，`hasMore=true` 时继续翻页。默认每页 25 条，上限 50 条。游标格式、安装归属或位置错误返回 `400`。
+- 真人提交命令时，服务端在同一事务核对群成员、安装及权限。按安装、账号、本次成员资格和 `requestId` 去重，确认入队后返回事件 ID。每个有效事件最多对应一条 Bot 回复，同一事件重试时须保持正文一致。
+- 事件序号在安装内单调递增，事件 ID 和游标为绑定该安装的不透明字符串。省略 `after` 从安装开始位置读取，传入时从游标之后读取。空页保持原位置，`hasMore=true` 时继续翻页。
 - 读取可以重复，每条事件可能交付多次。Bot 按实例和安装保存游标。回复收到 `201` 或同文重试收到 `200` 即确认。处理完整页后再持久化该页的 `nextCursor`。网络中断、超时及 `5xx` 使用带抖动的有上限退避，沿用上次保存的游标或同一事件回复。空页建议每隔 5 秒重试。每个 Bot 的每次安装每分钟可拉取 120 次，每个账号在同一安装每分钟可提交 60 条新命令。收到 `429` 遵循 `Retry-After`，已接受命令的幂等重试不占新命令配额。[HTTP 429](https://www.rfc-editor.org/rfc/rfc6585.html#section-4)
 - 每次安装保留最近 1,000 条事件，拉取和回复时即检查 7 天有效期。后台每分钟清理过期事件，在同一事务更新清理边界。命令去重摘要独立保留 7 天，避免事件因数量限制提前清理后重复入队。回复遇 `410` 时，使用上次确认的游标重新拉取以取得缺口信息。拉取游标落在保留边界之前时返回 `410` 和 `resumeAfter`。示例 Bot 将记录缺口并提示操作者确认后从可用位置继续。命令请求在去重期结束后由成员重新发起。[HTTP 410](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.11)
 

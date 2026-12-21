@@ -21,6 +21,8 @@ maintenance: living
 2. **具备目标实例、受邀成员和授权时优先验证日常小群。** 让成员完成一次实际讨论，观察受邀注册、群主加人后找到会话、断线续聊、漏读与重试、需要协助的步骤和回访意愿。维护者另验备份恢复和数据治理，Bot 开发者复核接入与撤权。若成员因正文可见范围转述或放弃讨论，按[重审条件](../records/2026-12-15-lock-03-project-review.md#revisit)记录脱敏反馈。[小群内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance)
 3. **P3 保留本机候选状态。** 拟对外放行时，用同一待放行产物在目标 HTTPS 入口复核资源、回滚和隐私提示，再按成员实际设备、浏览器与辅助技术验证 LOCK-01/02。当前各项本机证据沿用其原版本。整体撤回时同时关闭设备、Web 与限时发送三项，数据库回退按[新卷恢复步骤](../../deploy/README.md#sqlite-backup-restore)单独处理。[版本与证据](../records/2026-12-15-p3-stabilization.md) · [外部部署复核](../../deploy/README.md#lock-01-target-acceptance)
 
+[讨论串与话题组织](../topics/messaging.md#msg-07)与[三人加密群](../topics/privacy.md#lock-03)均未立项，分别看话题跟进困难和共同保密讨论需求。
+
 ## 近期批次流水
 
 **原 HTTPS 地址回退的修复方案已评审，问题尚未修复。** `153e4e0` 记录了两页共享新登录后，晚恢复的页面仍显示 53 条旧正文、漏读同号消息并保留旧重试入口。两个页面普通刷新时还因 `304` 沿用 P3 入口。`59fd897` 记录了 [OPS-01-05 评审](../topics/deployment.md#ops-01-05)，建议只在恢复副本中更新普通成员资格标识，保留原成员和历史下界。入口缓存独立处理。产品实施待开始。[复现及评审基线](../records/2026-12-15-same-origin-rollback.md#review) · [现行维护提示](../../deploy/README.md#sqlite-backup-restore)

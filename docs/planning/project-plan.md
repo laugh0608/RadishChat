@@ -64,8 +64,8 @@ RadishChat 专注独立的在线即时通讯。RadishNexus 承接团队协作，
 
 | 触发情形 | 评审入口 |
 | --- | --- |
-| 反复难以跟进并行话题，或需要长期分区 | 先评估[讨论串与按串关注](../topics/messaging.md#msg-04-p2-candidates)，长期分区另评固定文字频道 |
-| 反复需要纠错、引用、找回消息或传递文件 | 按[日常聊天候选](../topics/messaging.md#msg-04)拆分场景，先明确权限、留存、失败和兼容性 |
+| 反复难以跟进并行话题，或需要长期分区 | 先评估[讨论串与按串关注](../topics/messaging.md#msg-07)，长期分区另评固定文字频道 |
+| 反复需要纠错、引用、找回消息或传递文件 | 分别评估[回复与更正](../topics/messaging.md#msg-04)、[阅读与检索](../topics/messaging.md#msg-05)及[附件](../topics/messaging.md#msg-06)，先明确权限、留存、失败和兼容性 |
 | 多人反复因正文可见范围拆分或放弃共同讨论，或项目所有者指定优先场景 | [LOCK-03 暂缓立项](../records/2026-12-15-lock-03-project-review.md#revisit)，重审核对负担、离线阻塞和备份隔离 |
 | 有稳定发行方、独立客户端、受控身份、HTTPS 回调及联调授权 | [AUTH-02](../topics/identity.md#auth-02) 真实登录和外部身份恢复单独验收 |
 

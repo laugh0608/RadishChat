@@ -1,3 +1,7 @@
+---
+maintenance: living
+---
+
 # 端到端加密与消失消息
 
 单独定义设备密钥、参与者信任和消息留存的承诺。服务端可见的元数据和参与设备的能力要能审查。
@@ -10,10 +14,17 @@
 
 ## LOCK-01 协议选型与加密私聊
 
-- 阶段与状态：P3，首片本机验收已完成。单台 Mac 上的临时 CA、HTTPS 反代和隔离 Chrome 覆盖生产 Web 的设备登记、双端 SAS、加密收发、换机、独立历史恢复与回滚。真实成员内测和对外部署另行安排。[恢复验收](../records/2026-12-07-lock-01-recovery.md) · [本机 HTTPS 验收](../records/2026-12-07-lock-01-target-preflight.md) · [首片实施合同](../planning/lock-01-implementation-contract.md)
-- 范围：比较成熟方案的客户端支持、许可、设备确认、轮换和恢复。明确会话类型、内容与元数据可见面。
+**P3 本机首片 · 已完成**　单台 Mac 上的临时 CA、HTTPS 反代和隔离 Chrome 覆盖生产 Web 的设备登记、双端 SAS、加密收发、换机、独立历史恢复与回滚。真实成员内测和对外部署另行安排。[恢复验收](../records/2026-12-07-lock-01-recovery.md) · [本机 HTTPS 验收](../records/2026-12-07-lock-01-target-preflight.md) · [首片实施合同](../planning/lock-01-implementation-contract.md)
+- 范围：[AUTH-04](identity.md#auth-04) 负责设备凭据与会话生命周期。LOCK-01 负责私聊配对、密钥投递、换钥及加密历史恢复。早期[协议比较](../planning/lock-01-first-slice.md)供追溯。
 - 首片采用 Matrix Rust Crypto WASM，按 [AUTH-04](identity.md#auth-04) 独立登记设备并在两端核对 SAS。站点登录不能代替设备核对。[双端确认与加密私聊](../records/2026-12-07-lock-01-confirmed-chat.md)
 - 本机证据覆盖设备撤销后的投递限制、换机和历史恢复。候选开关默认关闭。对外放行前仍需在目标 HTTPS 入口核对客户端代码、WASM 资源和回滚行为。[版本与放行条件](../records/2026-12-15-p3-stabilization.md)
+
+| 本机首片 | 证据范围 | 状态 |
+| --- | --- | --- |
+| <a id="lock-01-01"></a> LOCK-01-01 设备登记与领钥 | 本机 HTTPS 验证设备凭据、撤销和并发领取。 | 已完成。[本机记录](../records/2026-12-07-lock-01-device-keys.md) |
+| <a id="lock-01-02"></a> LOCK-01-02 双端确认与加密投递 | 隔离浏览器验证 SAS、原子投递、断线补拉和重试。 | 已完成。[本机记录](../records/2026-12-07-lock-01-confirmed-chat.md) |
+| <a id="lock-01-03"></a> LOCK-01-03 设备与实例恢复 | 本机验证换机、新代次隔离及显式恢复指定版本。 | 已完成。[本机记录](../records/2026-12-07-lock-01-recovery.md) |
+| <a id="lock-01-04"></a> LOCK-01-04 Web 候选交付 | 单台 Mac 对 f0bac54 镜像验证资源、CSP、收发与回滚。 | 已完成。[本机记录](../records/2026-12-07-lock-01-target-preflight.md) |
 
 <a id="p1-privacy-boundary"></a>
 
@@ -26,24 +37,31 @@
 | 撤权、同步与历史 | 成员撤权后停止该账号从服务端取得该会话内容。客户端清理已打开会话。群历史按本次加入边界授权。同步信号只提示检查更新，正文和历史由授权接口返回。先前取得的副本可能继续存在 | 区分账号退出、成员移除和设备撤销。加密方案定义撤销后新消息、未来密钥和此前已取得数据各自的边界 |
 | 日志、备份与消失语义 | 日志和诊断字段按用途收敛，排除消息正文、凭据和会话令牌。备份按普通会话数据限制访问，明确存放与恢复方式，恢复后要求重新登录 | 消失时间、离线补拉、通知和备份清理由 [LOCK-02](#lock-02) 定义。产品说明列明可验证的覆盖范围和接收方保留副本的边界 |
 
-上述边界已纳入 [BASE-02](foundation.md#base-02) 首批合同，由 [MSG-01](messaging.md#msg-01)、[MSG-02](messaging.md#msg-02)、[WEB-01](clients.md#web-01) 和 [OPS-01](deployment.md#ops-01) 联合验收。加密协议、设备密钥与消失消息的具体合同随各自子专题评审和实施。
+上述边界已纳入 [BASE-02](foundation.md#base-02) 首批合同，由 [MSG-01](messaging.md#msg-01)、[MSG-02](messaging.md#msg-02)、[WEB-01](clients.md#web-01) 和 [OPS-01](deployment.md#ops-01) 联合验收。加密候选与限时消息分别按 LOCK-01 和 LOCK-02 的实施合同复核。
 
 P2 普通群举报保存消息引用，具有部署维护权限的人员可在提交审阅审计后读取所报消息。本人导出限于账号资料和本人举报的必要元数据，群历史仍按成员权限读取。治理清理覆盖活动库内的到期结案举报和维护审计，聊天正文、旧快照及已交付文件各自按其保存或留存流程处理。[P2 治理数据边界](deployment.md#ops-02-first-batch)
 
 <a id="lock-02"></a>
+<a id="lock-02-限时消息与阅后消失"></a>
 
-## LOCK-02 限时消息与阅后消失
+## LOCK-02 加密私聊发送后 24 小时到期
 
-- 阶段与状态：P3，首片本机验收已完成。生产 Web、回环 HTTPS 和 SQLite v15 快照覆盖逐条计时、重试、界面与信封到期及混合备份。真实目标环境另行复核。[首片合同](../planning/lock-02-first-slice.md) · [首片联合验收](../records/2026-12-11-lock-02-web.md)
-- 范围：定义发送后或读后起算、未读上限、离线补拉、备份、设备时钟、通知、引用和转发。首期先选定一种适用会话与语义。
+**P3 本机首片 · 已完成**　生产 Web、回环 HTTPS 和 SQLite v15 快照覆盖逐条计时、重试、界面与信封到期及混合备份。真实目标环境另行复核。[首片合同](../planning/lock-02-first-slice.md) · [首片联合验收](../records/2026-12-11-lock-02-web.md)
+- 范围：每方一台 Web 设备，逐条选择。阅后起算、移动通知、引用和转发均未交付。离线也计时，先前取得的副本和原始快照可能保留数据。
 - 依赖与基础：依赖 MSG-02 与 LOCK-01 的会话契约，复用 OPS-01 的快照恢复流程。首片采用独立加密私聊首次成功提交起算 24 小时。
-- 验收：计时及失效语义在多设备、离线和恢复场景可复现。产品文案与实际覆盖一致。[首片本机验收表](../planning/lock-02-first-slice.md#acceptance)
+- 验收：本机用可控时钟和可见性事件验证离线与返回前台行为。真实后台挂起、辅助技术和实际到期点见[目标复验](../../deploy/README.md#lock-02-target-acceptance)。[首片本机验收表](../planning/lock-02-first-slice.md#acceptance)
+
+| 本机首片 | 证据范围 | 状态 |
+| --- | --- | --- |
+| <a id="lock-02-01"></a> LOCK-02-01 到期读取与留存清理 | SQLite v15 验证首次提交起算、重试回执和到期清理。 | 已完成。[本机记录](../records/2026-12-11-lock-02-backend.md) |
+| <a id="lock-02-02"></a> LOCK-02-02 Web 到期与混合备份 | 回环 HTTPS 验证页面到期、迟到响应与恢复排除。后台恢复使用事件模拟。 | 已完成。[本机记录](../records/2026-12-11-lock-02-web.md) |
 
 <a id="lock-03"></a>
+<a id="lock-03-加密群与高级恢复"></a>
 
-## LOCK-03 加密群与高级恢复
+## LOCK-03 三人加密群与恢复（暂缓立项）
 
-- 阶段与状态：后续，方案为草案，产品实施待开始。三批隔离验证后的[立项评审](../records/2026-12-15-lock-03-project-review.md)建议暂缓。实际小群反复需要共同保密讨论或项目所有者明确优先场景时重审。[实施合同](../planning/lock-03-implementation-contract.md#review-decision) · [原始草案](../planning/lock-03-first-slice.md) · [早期探针](../records/2026-12-11-lock-03-group-probe.md)
+**后续 · 暂缓 · 待开始**　三批隔离验证后的[立项评审](../records/2026-12-15-lock-03-project-review.md)建议暂缓。实际小群反复需要共同保密讨论或项目所有者明确优先场景时重审。[实施合同](../planning/lock-03-implementation-contract.md#review-decision) · [原始草案](../planning/lock-03-first-slice.md) · [早期探针](../records/2026-12-11-lock-03-group-probe.md)
 - 范围：同实例邀请制 Web 文本群，三名本地成员各用一台设备，逐对核对。从本次成员与设备资格中较晚的准入点之后开始收发。换机重新核对，实例恢复后重建群，群历史与群密钥不进入私聊恢复路径。
 - 依赖与基础：已取得 LOCK-01/02 本机实践证据。参考 MSG-01 的本次加入边界，复用 AUTH-04 的设备资格和 OPS-01 的快照流程。[P3 本机出口](../records/2026-12-11-development-review.md#p3-本机出口)
 - 第一批在夹具中通过私聊配对限制领钥，拦截缺失目标并验证重载补领。逐条换钥时，一台设备积压至试验上限会阻止全群发送，补拉后原请求可安全重试。[受限领钥与离线积压](../records/2026-12-15-lock-03-restricted-delivery.md) · [换钥成本](../planning/lock-03-implementation-contract.md#rotation)

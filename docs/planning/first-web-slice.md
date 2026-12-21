@@ -1,6 +1,14 @@
+---
+maintenance: frozen
+status: done
+statusNote: P1 候选已通过本机联合验收，公网入口与公开证书另验。
+---
+
 # P1 首个 Web 聊天批次合同
 
-主归属 [BASE-02](../topics/foundation.md#base-02)。评审已确认首批合同与采用决定。下表汇总跨专题验收，各能力子专题维护实施项与进度。
+**P1 历史基线。** 2026-11-15，候选 `8809752` 通过[本机 HTTPS 双实例联合验收](../records/2026-11-15-p1-local-joint-acceptance.md)，随后经 PR #3 合入并回流。本批使用本地账号和合成数据，未验公网入口、公开证书或真实 Radish 登录。
+
+[BASE-02](../topics/foundation.md#base-02) 在此保留首批采用决定、开工顺序和验收矩阵。后续工作见[当前状态](../status/current.md#next-actions)，现行接口见 [API v1](../api/v1.md)，升级与恢复按[部署手册](../../deploy/README.md#sqlite-backup-restore)执行。
 
 ## 拟交付路径
 
@@ -39,7 +47,7 @@
 
 ## 建议开工顺序
 
-下列顺序适用于 P1 启动后。任务表在各主子专题维护，前置任务列区分开工依赖和联合验收所需条件。
+下表记录 P1 启动时的建议顺序。各主子专题的任务表区分开工依赖和联合验收所需条件。
 
 | 顺序 | 先做什么 | 本步交付 |
 | --- | --- | --- |

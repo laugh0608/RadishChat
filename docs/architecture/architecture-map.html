@@ -543,7 +543,7 @@
     "title": "账号恢复、停用与注销",
     "stage": "P2 / 后续",
     "status": "进行中",
-    "note": "本地账号停用、会话撤销、一次性恢复和重新开放已通过本机联合验收。注销、群主交接与外部身份恢复仍待评审。",
+    "note": "本地恢复、停用和撤权已验收。完整注销涉及共享历史，需另行立项。",
     "upstream": ["auth-01"],
     "sources": [
       ["实施依据 · AUTH-03", "../topics/identity.md#auth-03"],
@@ -578,12 +578,24 @@
     ]
   },
   {
+    "id": "auth-03-03",
+    "parent": "auth-03",
+    "title": "完整账号注销及共享历史处置",
+    "stage": "后续",
+    "status": "待开始",
+    "note": "须评审撤销、群主交接、共享历史与快照范围。停用不等于注销。",
+    "upstream": ["auth-03-01", "msg-01", "ops-02", "bot-01", "auth-04", "lock-01", "ops-01-04"],
+    "sources": [
+      ["实施依据 · AUTH-03-03", "../topics/identity.md#auth-03-03"]
+    ]
+  },
+  {
     "id": "auth-04",
     "parent": "identity",
     "title": "设备与会话管理",
     "stage": "P3",
     "status": "进行中",
-    "note": "Go HTTPS 与隔离 Chrome 已验证设备凭据、双端 SAS、撤销与独立历史恢复。停用、签发恢复码、解除停用及密码重置成功会撤销加密设备并暂停活动备份写入。",
+    "note": "设备登记、启用、撤销、换机和旧快照隔离已在本机验证。站点会话归 AUTH-01，私聊配对与密钥归 LOCK-01。真实成员与目标设备待验。",
     "upstream": ["auth-01", "auth-03"],
     "sources": [
       ["账号状态变更", "../../internal/chat/account.go"],
@@ -608,7 +620,7 @@
     "title": "会话、消息与同步",
     "stage": "P1–P2 / 后续",
     "status": "进行中",
-    "note": "私聊、小群、消息确认、授权历史与 Markdown 已验收。讨论串和媒体等待使用反馈。",
+    "note": "普通会话、授权历史、补拉和 Markdown 已验。回复、阅读与检索、媒体及话题组织由不同子专题等待真实反馈。",
     "upstream": [],
     "sources": [
       ["会话、消息与同步", "../topics/messaging.md"]
@@ -620,11 +632,47 @@
     "title": "私聊、群组与成员权限",
     "stage": "P1",
     "status": "已完成",
-    "note": "私聊按成员对保持唯一。群主维护小群成员，服务端用本次加入的历史边界校验读写。",
+    "note": "普通私聊唯一，群主按用户名加人。群历史以本次加入为下界。角色扩展和群主交接待评审。",
     "upstream": ["auth-01", "db"],
     "sources": [
       ["实施依据 · MSG-01", "../topics/messaging.md#msg-01"],
       ["rooms.go", "../../internal/chat/rooms.go"]
+    ]
+  },
+  {
+    "id": "msg-05",
+    "parent": "messaging",
+    "title": "未读、已读与消息检索",
+    "stage": "后续",
+    "status": "待开始",
+    "note": "分别评审阅读状态、回执意愿和检索授权。同步游标不证明已读。",
+    "upstream": ["msg-01", "msg-02", "beta", "lock-01"],
+    "sources": [
+      ["实施依据 · MSG-05", "../topics/messaging.md#msg-05"]
+    ]
+  },
+  {
+    "id": "msg-06",
+    "parent": "messaging",
+    "title": "附件与媒体消息",
+    "stage": "后续",
+    "status": "待开始",
+    "note": "据实际传递文件的需要核对权限、配额、中断恢复与存储清理。",
+    "upstream": ["msg-01", "msg-02", "beta", "ops-01", "ops-02"],
+    "sources": [
+      ["实施依据 · MSG-06", "../topics/messaging.md#msg-06"]
+    ]
+  },
+  {
+    "id": "msg-07",
+    "parent": "messaging",
+    "title": "讨论串与话题组织",
+    "stage": "后续",
+    "status": "待开始",
+    "note": "临时并行话题和长期分区分别评审。沿用原 P2 候选入口，尚未立项。",
+    "upstream": ["msg-01", "msg-02", "beta"],
+    "sources": [
+      ["实施依据 · MSG-07", "../topics/messaging.md#msg-07"]
     ]
   },
   {
@@ -727,10 +775,10 @@
   {
     "id": "msg-04",
     "parent": "messaging",
-    "title": "常用聊天能力与媒体",
-    "stage": "P2 候选 / 后续",
+    "title": "回复、引用、编辑与撤回",
+    "stage": "后续",
     "status": "待开始",
-    "note": "回复、编辑、撤回、已读、搜索、通知、附件和群角色等待排序。优先结合小群实际使用评估讨论串。",
+    "note": "反复需要更正或关联消息时，评审引用可见范围、离线冲突、撤回留存与举报取证。",
     "upstream": ["msg-01", "msg-02", "beta", "lock-01"],
     "sources": [
       ["实施依据 · MSG-04", "../topics/messaging.md#msg-04"]
@@ -808,7 +856,7 @@
     "title": "可访问性与隐私提示",
     "stage": "P2",
     "status": "进行中",
-    "note": "登录、导航、消息与错误恢复已有本机验收汇总。稳定候选 6fc2d1e 已串跑 HTTPS 小群。下一步在目标实例按受邀成员的浏览器和辅助技术复核。",
+    "note": "键盘、读屏、错误恢复与隐私提示已有本机证据。受邀成员需在各自浏览器和辅助技术上复验。导航、查找与快捷操作按反馈另评。",
     "upstream": ["web-01", "bot-01"],
     "sources": [
       ["实施依据 · WEB-02", "../topics/clients.md#web-02"],
@@ -835,7 +883,7 @@
     "stage": "P4",
     "status": "待开始",
     "note": "拟在真机验证前后台同步、系统通知及预览权限、退出、安装和升级。",
-    "upstream": ["app-01", "msg-02"],
+    "upstream": ["app-01", "msg-02", "ops-03"],
     "sources": [
       ["实施依据 · APP-02", "../topics/clients.md#app-02"]
     ]
@@ -1005,8 +1053,8 @@
     "title": "版本兼容与正式发布",
     "stage": "后续",
     "status": "待开始",
-    "note": "正式发行时定义兼容范围、镜像来源、升级回滚及目标平台验证，留下可追溯的版本和产物。",
-    "upstream": ["ops-01", "web-01"],
+    "note": "先评审 API 兼容和迁移、恢复支持范围。发行时单独核对来源、产物身份、目标平台与回执。",
+    "upstream": ["ops-01", "web-01", "http"],
     "sources": [
       ["实施依据 · OPS-03", "../topics/deployment.md#ops-03"]
     ]
@@ -1027,7 +1075,7 @@
     "id": "bot-01",
     "parent": "bots",
     "title": "Bot 身份、安装与授权",
-    "stage": "P2",
+    "stage": "P2 本机",
     "status": "已完成",
     "note": "Bot 独立身份与轮换凭据绑定实例。群安装经角色授权，撤销或重装按安装 ID 隔离。",
     "upstream": ["auth-01", "msg-01"],
@@ -1082,7 +1130,7 @@
     "id": "bot-02",
     "parent": "bots",
     "title": "事件、命令和示例 Bot",
-    "stage": "P2",
+    "stage": "P2 本机",
     "status": "已完成",
     "note": "成员显式发起命令，Bot 按安装拉取并幂等回复。已有本机双实例接入验收，6fc2d1e 已复验独立 pingbot、轮换后续读及撤权。",
     "upstream": ["bot-01", "msg-02"],
@@ -1149,13 +1197,13 @@
     "id": "lock-01",
     "parent": "privacy",
     "title": "协议选型与加密私聊",
-    "stage": "P3",
+    "stage": "P3 本机首片",
     "status": "已完成",
     "note": "首片历史恢复、旧快照隔离和生产 Web 候选已在单台 Mac 验收。对外放行另行复核。",
-    "upstream": ["auth-04", "http", "db", "browser", "ops-01", "ops-02"],
+    "upstream": ["auth-04", "http", "db", "browser", "ops-01-04", "ops-02"],
     "sources": [
       ["实施依据 · LOCK-01", "../topics/privacy.md#lock-01"],
-      ["加密私聊首片草案", "../planning/lock-01-first-slice.md"],
+      ["历史输入 · 协议比较", "../planning/lock-01-first-slice.md"],
       ["浏览器密钥存储探针", "../records/2026-12-01-lock-01-web-crypto-probe.md"],
       ["密文投递与撤销探针", "../records/2026-12-01-lock-01-encrypted-delivery-probe.md"],
       ["SQLite 事务探针", "../records/2026-12-01-lock-01-sqlite-transaction-probe.md"],
@@ -1172,12 +1220,64 @@
     ]
   },
   {
-    "id": "lock-02",
-    "parent": "privacy",
-    "title": "限时消息与阅后消失",
+    "id": "lock-01-01",
+    "parent": "lock-01",
+    "title": "设备登记与领钥",
     "stage": "P3",
     "status": "已完成",
-    "note": "首片已完成生产 Web、回环 HTTPS 和 SQLite v15 快照联合验收。新建限时消息默认关闭，目标环境放行另行复核。",
+    "note": "本机 HTTPS 验证设备凭据、撤销和并发领取。",
+    "upstream": ["auth-04", "db"],
+    "sources": [
+      ["实施依据 · LOCK-01-01", "../topics/privacy.md#lock-01-01"],
+      ["本机验收", "../records/2026-12-07-lock-01-device-keys.md"]
+    ]
+  },
+  {
+    "id": "lock-01-02",
+    "parent": "lock-01",
+    "title": "双端确认与加密投递",
+    "stage": "P3",
+    "status": "已完成",
+    "note": "隔离浏览器验证 SAS、原子投递、断线补拉和重试。",
+    "upstream": ["lock-01-01", "msg-02"],
+    "sources": [
+      ["实施依据 · LOCK-01-02", "../topics/privacy.md#lock-01-02"],
+      ["本机验收", "../records/2026-12-07-lock-01-confirmed-chat.md"]
+    ]
+  },
+  {
+    "id": "lock-01-03",
+    "parent": "lock-01",
+    "title": "设备与实例恢复",
+    "stage": "P3",
+    "status": "已完成",
+    "note": "本机验证换机、新代次隔离及显式恢复指定版本。",
+    "upstream": ["lock-01-02", "ops-01-04"],
+    "sources": [
+      ["实施依据 · LOCK-01-03", "../topics/privacy.md#lock-01-03"],
+      ["本机验收", "../records/2026-12-07-lock-01-recovery.md"]
+    ]
+  },
+  {
+    "id": "lock-01-04",
+    "parent": "lock-01",
+    "title": "Web 候选交付",
+    "stage": "P3",
+    "status": "已完成",
+    "note": "单台 Mac 对 f0bac54 镜像验证资源、CSP、收发与回滚。",
+    "upstream": ["lock-01-03", "https"],
+    "sources": [
+      ["实施依据 · LOCK-01-04", "../topics/privacy.md#lock-01-04"],
+      ["本机验收", "../records/2026-12-07-lock-01-target-preflight.md"]
+    ]
+  },
+  {
+    "id": "lock-02",
+    "parent": "privacy",
+    "title": "加密私聊发送后 24 小时到期",
+    "stage": "P3 本机首片",
+    "status": "已完成",
+    "note": "仅逐条选择的加密私聊消息在首次成功提交后计时。本机验证使用可控时钟。真实后台挂起与目标环境待验，阅后起算未实施。",
     "upstream": ["msg-02", "lock-01", "retention", "ops-01-04"],
     "sources": [
       ["实施依据 · LOCK-02", "../topics/privacy.md#lock-02"],
@@ -1189,10 +1289,36 @@
     ]
   },
   {
+    "id": "lock-02-01",
+    "parent": "lock-02",
+    "title": "到期读取与留存清理",
+    "stage": "P3",
+    "status": "已完成",
+    "note": "SQLite v15 验证首次提交起算、重试回执和到期清理。",
+    "upstream": ["lock-01-02", "retention"],
+    "sources": [
+      ["实施依据 · LOCK-02-01", "../topics/privacy.md#lock-02-01"],
+      ["本机验收", "../records/2026-12-11-lock-02-backend.md"]
+    ]
+  },
+  {
+    "id": "lock-02-02",
+    "parent": "lock-02",
+    "title": "Web 到期与混合备份",
+    "stage": "P3",
+    "status": "已完成",
+    "note": "回环 HTTPS 验证页面到期、迟到响应与恢复排除。后台恢复使用事件模拟。",
+    "upstream": ["lock-02-01", "lock-01-03", "lock-01-04"],
+    "sources": [
+      ["实施依据 · LOCK-02-02", "../topics/privacy.md#lock-02-02"],
+      ["本机验收", "../records/2026-12-11-lock-02-web.md"]
+    ]
+  },
+  {
     "id": "lock-03",
     "parent": "privacy",
-    "title": "加密群与高级恢复",
-    "stage": "后续",
+    "title": "三人加密群与恢复（暂缓立项）",
+    "stage": "后续 · 暂缓",
     "status": "待开始",
     "note": "三批隔离验证与立项评审已完成，产品实施待开始。暂无优先场景。成员反复需要三人共同保密讨论或项目所有者指定场景时，再评估逐对核对、换机历史缺口、队列满时的等待和私聊备份隔离。",
     "upstream": ["lock-01", "lock-02", "msg-01", "msg-02", "auth-04", "ops-01"],
@@ -1215,7 +1341,7 @@
     "id": "foundation",
     "parent": "capabilities",
     "title": "工程基础与仓库治理",
-    "stage": "P0–P1",
+    "stage": "P0–P1 / 持续维护",
     "status": "已完成",
     "note": "首批合同、分支治理、本地产品检查和候选 CI 均有记录。工程基线供后续阶段持续使用。",
     "upstream": [],
@@ -1310,39 +1436,40 @@
   },
   {
     "id": "account-removal",
-    "parent": "auth-03",
-    "title": "注销与共享历史处置",
+    "parent": "auth-03-03",
+    "title": "注销时的群主交接与历史保留",
     "stage": "后续",
     "status": "待开始",
     "note": "注销涉及共享历史、数据留存、群主交接及外部身份关联，需另行评审。",
-    "upstream": ["auth-03-01"],
+    "upstream": ["msg-01", "ops-02"],
     "sources": [
+      ["注销评审范围", "../topics/identity.md#auth-03-03"],
       ["本地恢复与停用设计", "../topics/identity.md#auth-03-local-design"]
     ]
   },
   {
     "id": "threads",
-    "parent": "msg-04",
+    "parent": "msg-07",
     "title": "讨论串与按串关注",
-    "stage": "P2 候选",
+    "stage": "后续候选",
     "status": "待开始",
     "note": "受邀小群实际使用后评估是否立项。需明确源消息、串内历史、成员撤权和通知之间的关系。",
     "upstream": ["beta", "msg-01", "msg-02"],
     "sources": [
-      ["P2 候选", "../topics/messaging.md#msg-04-p2-candidates"],
+      ["讨论串与话题组织", "../topics/messaging.md#msg-07"],
       ["当前状态", "../status/current.md"]
     ]
   },
   {
     "id": "channels",
-    "parent": "msg-04",
+    "parent": "msg-07",
     "title": "固定文字频道",
-    "stage": "后续",
+    "stage": "后续候选",
     "status": "待开始",
     "note": "根据小群是否反复需要分开长期话题，评估引入固定频道的价值。",
     "upstream": ["beta"],
     "sources": [
-      ["RadishChat 项目整体规划", "../planning/project-plan.md"]
+      ["讨论串与话题组织", "../topics/messaging.md#msg-07"]
     ]
   },
   {
@@ -1600,7 +1727,7 @@
     "stage": "P3",
     "status": "待验收",
     "note": "待确定目标 HTTPS 入口和放行产物。用同一产物复验三项配置、回滚、设备替换、历史恢复、24 小时到期及真实浏览器与辅助技术。",
-    "upstream": ["p3-stable", "web-encrypted-chat", "https", "auth-04"],
+    "upstream": ["p3-stable", "web-encrypted-chat", "https", "auth-04", "lock-01-04", "lock-02-02"],
     "sources": [
       ["目标交付与回滚", "../../deploy/README.md#lock-01-target-acceptance"],
       ["限时行为", "../../deploy/README.md#lock-02-target-acceptance"],
