@@ -6,6 +6,7 @@ from contextlib import ExitStack, closing
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import shutil
@@ -131,6 +132,8 @@ def main():
                       help="rotate memberships only in the stopped, synthetic v11 restore")
     mode.add_argument("--candidate", help="use this local candidate restore command on the P2 backup")
     parser.add_argument("--paired", action="store_true", help="also use candidate service and Web on both sides")
+    parser.add_argument("--prior-page", action="store_true",
+                        help="keep the supplied P3 page running until the paired candidate takes over")
     parser.add_argument("--order", choices=("list-first", "read-first"),
                         help="order of real list/old read responses on same-origin rotated restore")
     parser.add_argument("--switch-account", action="store_true", help="login as the other synthetic member")
@@ -141,6 +144,8 @@ def main():
     rotate = bool(args.simulate_restore or args.candidate)
     if args.paired and not (args.candidate and args.same_origin):
         parser.error("--paired requires --candidate and --same-origin")
+    if args.prior_page and (not args.paired or args.switch_account):
+        parser.error("--prior-page requires --paired and a same-account case")
     if bool(args.order) != bool(rotate and args.same_origin):
         parser.error("--order is required only for rotating same-origin restores")
     if args.switch_account and (args.order != "list-first" or args.same_origin != 6):
@@ -155,7 +160,7 @@ def main():
     if args.candidate:
         restore_image = run(*engine, "image", "inspect", "--format", "{{.Id}}", "--", args.candidate).decode().strip()
         print(f"restore {restore_image}", flush=True)
-        if args.paired:
+        if args.paired and not args.prior_page:
             p3 = restore_image
     rollback_image = restore_image if args.paired else p2
     require(p2 != p3, "provide two different images")
@@ -254,8 +259,16 @@ def main():
             source("stop", "caddy", image=p3)
             # Keep the restored volume and its pinned certificate, change both proxy and public URL.
             restored(*up, "caddy", image=rollback_image, public_port=origin.rsplit(":", 1)[1])
+            if args.paired:
+                # Compare the actual entry served through the proxy with the restored container.
+                html = restored("exec", "-T", "chat-a", "cat", "/app/web/index.html", image=rollback_image)
+                entries = re.findall(r'<script type="module"[^>]* src="(/assets/[^"]+\.js)"', html.decode())
+                require(len(entries) == 1, "missing candidate entry script")
+                state.update(target=entries[0], digest=hashlib.sha256(html).hexdigest())
+                require((state["target"] != state["upgraded"]) == args.prior_page, "wrong upgrade script")
+                print(f"entry {state['upgraded']} -> {state['target']} sha256={state['digest']}", flush=True)
             stale = phase("rollback", state=state, origin=origin, reconnectAt=args.same_origin,
-                          rotated=rotate, paired=args.paired, order=args.order,
+                          rotated=rotate, paired=args.paired, priorPage=args.prior_page, order=args.order,
                           switchAccount=args.switch_account, races=args.races)
             require(isinstance(stale, bool), "missing two-tab diagnosis")
         else:

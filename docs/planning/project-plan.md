@@ -53,10 +53,11 @@ RadishChat 专注独立的在线即时通讯。RadishNexus 承接团队协作，
 
 ## 推进顺序与依赖
 
-1. **先验证恢复边界。** [正常升级和跨端口回退](../records/2026-12-15-group-upgrade-rollback.md)已在候选开关关闭时通过。[原地址回退](../records/2026-12-15-same-origin-rollback.md#tabs)会混读、残留重试入口，普通刷新还可能复用旧脚本。[OPS-01-05](../topics/deployment.md#ops-01-05) 已验证隔离恢复副本并实现资格轮换及页面复核，入口缓存待修。历史、草稿与交付版本分别验收。
-2. **日常小群优先。** 目标实例、受邀成员和授权齐备时，按[内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance)观察使用。维护者用合成数据验证治理和恢复，Bot 开发者复核接入与撤权。先处理可复现的续聊阻碍，再评审新增体验。
-3. **P3 可独立复验。** 有放行目标时按上表复核同一产物，记录版本、失败和未测项。普通群可继续独立内测。LOCK-03 不属于 P3 出口。正式发布由项目所有者按 [OPS-03](../topics/deployment.md#ops-03) 单独决定。
-4. **P4 等待接入契约。** 先由 [APP-01](../topics/clients.md#app-01) 联合 AUTH-01/04 和 OPS-03 明确原生登录、凭据、设备隔离与版本协商。再由 [APP-02](../topics/clients.md#app-02) 联合 MSG-02 评审离线同步、推送和通知隐私。Web Cookie 约定不自动延伸到原生端。
+[正常升级和跨端口回退](../records/2026-12-15-group-upgrade-rollback.md)及 [OPS-01-05 原地址恢复](../records/2026-12-21-ops-01-05.md#delivery)已有本机证据。目标实例仍需按实际版本组合复核授权历史、草稿与入口脚本。旧版命令和已打开的旧页面按[维护限制](../../deploy/README.md#sqlite-backup-restore)处理。
+
+1. **日常小群优先。** 目标实例、受邀成员和授权齐备时，按[内测步骤](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance)观察使用。维护者用合成数据验证治理和恢复，Bot 开发者复核接入与撤权。先处理可复现的续聊阻碍，再评审新增体验。
+2. **P3 可独立复验。** 有放行目标时按上表复核同一产物，记录版本、失败和未测项。普通群可继续独立内测。LOCK-03 不属于 P3 出口。正式发布由项目所有者按 [OPS-03](../topics/deployment.md#ops-03) 单独决定。
+3. **P4 等待接入契约。** 先由 [APP-01](../topics/clients.md#app-01) 联合 AUTH-01/04 和 OPS-03 明确原生登录、凭据、设备隔离与版本协商。再由 [APP-02](../topics/clients.md#app-02) 联合 MSG-02 评审离线同步、推送和通知隐私。Web Cookie 约定不自动延伸到原生端。
 
 ## 产品参考
 

@@ -201,7 +201,27 @@ func (s *Server) webRoutes() {
 		return func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Security-Policy", policy)
 			w.Header().Set("Cache-Control", "no-cache")
-			http.ServeFile(w, r, filepath.Join(s.cfg.WebDir, "index.html"))
+			file, err := os.Open(filepath.Join(s.cfg.WebDir, "index.html"))
+			if errors.Is(err, os.ErrNotExist) {
+				http.NotFound(w, r)
+				return
+			}
+			if err != nil {
+				http.Error(w, "无法打开 Web 入口", http.StatusInternalServerError)
+				return
+			}
+			defer file.Close()
+			info, err := file.Stat()
+			if err != nil {
+				http.Error(w, "无法读取 Web 入口信息", http.StatusInternalServerError)
+				return
+			}
+			if !info.Mode().IsRegular() {
+				http.NotFound(w, r)
+				return
+			}
+			// A rollback can replace the entry with older HTML referencing different assets.
+			http.ServeContent(w, r, "index.html", time.Time{}, file)
 		}
 	}
 	s.mux.HandleFunc("GET /{$}", servePage(webPolicy))

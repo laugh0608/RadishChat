@@ -1,5 +1,5 @@
 // Run each phase in Bob's original Chrome tab, across container changes.
-async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reconnectAt, rotated, order, switchAccount, races, paired}) => {
+async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reconnectAt, rotated, order, switchAccount, races, paired, priorPage}) => {
   const sameOrigin = reconnectAt !== undefined;
   const context = bob.context();
   const [first, late] = context.pages();
@@ -143,6 +143,23 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
     for (const page of context.pages()) await page.getByText('已离线', {exact:true}).waitFor();
   }
 
+  async function checkConditionalEntry(page) {
+    const results = await page.evaluate(async () => {
+      const out = [];
+      for (const method of ['GET', 'HEAD']) {
+        const response = await fetch('/?conditional', {method, cache:'no-store',
+          headers:{'If-Modified-Since':'Fri, 01 Jan 2100 00:00:00 GMT'}});
+        const data = await response.arrayBuffer();
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+        out.push({status:response.status, modified:response.headers.get('Last-Modified'), size:data.byteLength,
+          hash:Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('')});
+      }
+      return out;
+    });
+    check(results.every(row => row.status === 200 && row.modified === null) &&
+      results[0].hash === state.digest && !results[1].size, 'wrong conditional HTML through proxy');
+  }
+
   async function revisit(page) {
     // Chrome can combine a wire 304 with cached HTML into an apparent 200.
     const cdp = await context.newCDPSession(page);
@@ -162,7 +179,9 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
       });
       await page.reload();
       const entry = await bundle(page);
-      check(entry === state.entry || entry === state.upgraded, 'unknown Web entry');
+      if (paired) {
+        check(statuses.get(documentId) === 200 && entry === state.target, 'reload missed target Web');
+      } else check(entry === state.entry || entry === state.upgraded, 'unknown Web entry');
       check(statuses.has(documentId), 'missing document response status');
       return {since:dates.get(documentId), status:statuses.get(documentId), web:entry === state.entry ? 'P2' : paired ? 'candidate' : 'P3'};
     } finally {
@@ -241,6 +260,32 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
     check(await late.locator('#message').inputValue() === fresh, 'new draft lost on reload');
   }
 
+  async function failedReview() {
+    // Fail only the room list. The event stream and message endpoint remain reachable.
+    const retry = late.getByRole('button', {name:'发送', exact:true});
+    const input = late.locator('#message');
+    const before = await input.inputValue();
+    const list = '**/api/v1/rooms';
+    const reject = route => route.fulfill({status:503, json:{error:'RC_UPGRADE_list_unavailable'}});
+    await late.route(list, reject);
+    try {
+      await offline();
+      await context.setOffline(false);
+      await late.getByText('RC_UPGRADE_list_unavailable', {exact:true}).waitFor();
+      check(before && await retry.isDisabled(), 'send enabled on list failure');
+      await input.press('Control+Enter');
+      await input.press('Meta+Enter');
+      check(await input.inputValue() === before, 'list failure lost draft');
+    } finally {
+      await late.unroute(list, reject);
+    }
+    await offline();
+    await context.setOffline(false);
+    await late.locator('.compose-actions button.primary:enabled').waitFor();
+    check(await input.inputValue() === before && !await late.locator('.rail-error[role="alert"]').count(),
+      'review did not recover');
+  }
+
   async function resumeRotated(alice, firstReload) {
     await offline();
     await late.unroute('**/api/v1/**');
@@ -263,7 +308,7 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
         held.read.every(e => e.request.url === read && e.responseStatusCode === 404 &&
           Object.entries(e.request.headers).some(([name, value]) =>
             name.toLowerCase() === 'x-radishchat-membership' && value === state.current)), 'wrong old read or list');
-      if (paired) check(await late.getByRole('button', {name:'重试发送'}).isDisabled(), 'resend enabled during review');
+      if (paired && !priorPage) check(await late.getByRole('button', {name:'重试发送'}).isDisabled(), 'resend enabled during review');
       const winner = order === 'list-first' ? held.list : held.read;
       // Newer list requests supersede older ones. Continue only the latest live response.
       await cdp.send('Fetch.continueRequest', {requestId:winner.at(-1).requestId});
@@ -306,7 +351,7 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
     await openHistory(late, 59);
     await noPending(late);
     await late.goto(origin + '/?rollback-late');
-    check(await bundle(late) === (paired ? state.upgraded : state.entry), 'wrong late control script');
+    check(await bundle(late) === (state.target ?? state.entry), 'wrong late control script');
     await openHistory(late, 59);
     await noPending(late);
     await history(alice, '?after=59', 60, 59);
@@ -431,9 +476,10 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
       const header = await old.request().headerValue('cookie');
       check(header?.includes('__Host-radishchat_session=') && old.status() === 401, 'old session was not rejected');
       if (sameOrigin) firstReload = await revisit(bob);
+      if (paired) await checkConditionalEntry(bob);
       // Use an uncached URL for the control login. Keep its cookie and origin unchanged.
       const control = await bob.goto(sameOrigin ? origin + '/?rollback-control' : origin);
-      check(await bundle(bob) === (paired ? state.upgraded : state.entry), 'wrong rollback Web');
+      check(await bundle(bob) === (state.target ?? state.entry), 'wrong rollback Web');
       await bob.getByLabel('用户名', {exact:true}).fill(switchAccount ? 'alice' : 'bob');
       await bob.getByLabel('密码', {exact:true}).fill(password);
       await button('登录').click();
@@ -463,6 +509,10 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
         const report = {...checks, firstPosts, latePosts, late401, replays};
         if (races) {
           await delayedResponses(alice);
+          if (paired) {
+            await failedReview();
+            report.review = '503 blocked both shortcuts, draft preserved on reconnect';
+          }
           check(firstPosts === 0 && latePosts === 1, 'unexpected message POST during revocation');
           report.rejoin = 'unsent cleared, three late responses discarded, new draft preserved';
         }

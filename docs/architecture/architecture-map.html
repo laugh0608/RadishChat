@@ -170,7 +170,7 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "普通小群优先。原地址回退已实现恢复轮换和 Web 账号复核，待修复入口缓存并做配套联验。",
+    "note": "普通小群优先。原地址回退通过本机配套版本联验。下一步等待受邀成员和目标实例，P3 放行条件单独复验。",
     "upstream": [],
     "sources": [
       ["当前状态与接续事项", "../status/current.md#next-actions"],
@@ -181,7 +181,7 @@
       ["原地址回退修复评审", "../planning/same-origin-rollback.md"],
       ["P3 稳定化与回流", "../records/2026-12-15-p3-stabilization.md"]
     ],
-    "focus": ["ops-01-05", "beta", "p3-target"]
+    "focus": ["beta", "p3-target"]
   },
   {
     "id": "runtime",
@@ -411,9 +411,10 @@
     "title": "Docker Compose 与 Caddy",
     "stage": "P1–P3",
     "status": "已完成",
-    "note": "本机 Caddy 验收覆盖 LOCK-01。限时发送与 Web 均依赖设备接口，整体撤回需关闭三项。目标入口还需复验 LOCK-02。原地址回退出现过 304 沿用 P3 脚本。",
+    "note": "本机 Caddy 验证入口 HTML 不使用修改时间，普通刷新切换到目标脚本。LOCK-01 交付和配置回滚通过，整体撤回关闭三项。目标入口仍需分别复验 LOCK-01 和 LOCK-02。",
     "upstream": ["host"],
     "sources": [
+      ["本机原地址回退与交付复验", "../records/2026-12-21-ops-01-05.md#delivery"],
       ["目标验收与回滚", "../../deploy/README.md#lock-01-target-acceptance"],
       ["LOCK-02 目标复验", "../../deploy/README.md#lock-02-target-acceptance"],
       ["原地址回退的入口与脚本", "../records/2026-12-15-same-origin-rollback.md#entry"],
@@ -816,6 +817,7 @@
     "note": "普通断线保留输入。重连复核清单所属账号，复核前暂停提交。资格变化时按新资格重读，旧页须关闭。",
     "upstream": ["web-01-01", "msg-02-02"],
     "sources": [
+      ["本机原地址回退与交付复验", "../records/2026-12-21-ops-01-05.md#delivery"],
       ["实施依据 · WEB-01-02", "../topics/clients.md#web-01-02"],
       ["旧页面与迟到响应评审", "../planning/same-origin-rollback.md#client"],
       ["双标签页重连与旧草稿", "../records/2026-12-15-same-origin-rollback.md#tabs"],
@@ -879,7 +881,7 @@
     "title": "自部署与交付",
     "stage": "P1–P3 / 后续",
     "status": "进行中",
-    "note": "候选镜像、迁移、独立卷恢复和本机治理已验收。原地址回退待验入口缓存。目标实例与正式版本分发待安排。",
+    "note": "候选镜像、迁移、恢复、原地址回退与治理已有本机证据。目标实例与正式版本分发待安排。",
     "upstream": [],
     "sources": [
       ["自部署与交付", "../topics/deployment.md"]
@@ -891,9 +893,10 @@
     "title": "单实例部署、备份与升级",
     "stage": "P1–P3",
     "status": "进行中",
-    "note": "普通群升级和跨端口回退已有本机证据。原地址回退已修复配套版本的账号错配，入口待验。",
+    "note": "配套镜像已通过本机普通群升级、独立卷恢复和同地址回退。旧页面仍须关闭，公网入口与目标实例待核对。",
     "upstream": ["db"],
     "sources": [
+      ["本机原地址回退与交付复验", "../records/2026-12-21-ops-01-05.md#delivery"],
       ["实施依据 · OPS-01", "../topics/deployment.md#ops-01"],
       ["P1 候选版本本机联合验收", "../records/2026-11-15-p1-local-joint-acceptance.md"]
     ]
@@ -937,7 +940,8 @@
     "sources": [
       ["实施依据 · OPS-01-03", "../topics/deployment.md#ops-01-03"],
       ["回退入口的条件请求评审", "../planning/same-origin-rollback.md#entry"],
-      ["P1 候选镜像与 HTTPS 验收", "../records/2026-11-15-candidate-https.md"]
+      ["P1 候选镜像与 HTTPS 验收", "../records/2026-11-15-candidate-https.md"],
+      ["HTML 条件请求与静态资源回归", "../../internal/chat/web_entry_test.go"]
     ]
   },
   {
@@ -966,10 +970,11 @@
     "parent": "ops-01",
     "title": "原地址回退与旧页面",
     "stage": "P2–P3",
-    "status": "进行中",
-    "note": "恢复副本逐行更换资格。跨账号及三类迟到响应已通过候选复验，普通刷新仍收到 304。",
+    "status": "已完成",
+    "note": "本机配套版本六种重连次序、跨账号、撤权及迟到响应通过。旧读写被拒，旧草稿不重放，普通刷新返回 200 并加载目标脚本。旧命令和已打开的旧页面仍有限制。",
     "upstream": ["ops-01-03", "ops-01-04", "msg-02-01", "msg-02-02", "web-01-02", "web-draft"],
     "sources": [
+      ["本机原地址回退与交付复验", "../records/2026-12-21-ops-01-05.md#delivery"],
       ["恢复轮换与账号复核", "../records/2026-12-21-ops-01-05.md#implementation"],
       ["双标签页与身份错配", "../records/2026-12-21-ops-01-05.md#tabs"],
       ["旧服务与模拟恢复副本", "../records/2026-12-21-ops-01-05.md#access"],
@@ -1667,7 +1672,8 @@
       ["普通小群升级与回退演练", "../records/2026-12-15-group-upgrade-rollback.md"],
       ["共同加密讨论的脱敏反馈项", "../records/2026-12-15-lock-03-project-review.md#revisit"],
       ["当前状态", "../status/current.md"],
-      ["RadishChat 项目整体规划", "../planning/project-plan.md"]
+      ["RadishChat 项目整体规划", "../planning/project-plan.md"],
+      ["普通小群同地址回退的适用版本", "../records/2026-12-21-ops-01-05.md#delivery"]
     ]
   },
   {

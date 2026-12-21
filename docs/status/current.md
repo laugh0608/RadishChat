@@ -6,15 +6,16 @@ maintenance: living
 
 [2026-12-21 文档与架构复核](../records/2026-12-21-document-review.md)。最近合并基线为 [P3 合并及回流 `b5bb988`](../records/2026-12-15-p3-stabilization.md)。普通小群优先。加密私聊和 24 小时限时消息首片仅通过本机验收，默认关闭，`endToEndEncryption` 仍为 `false`。即使不开启候选，启动也会将旧库迁至 SQLite v15。[本地启动](../guides/quickstart.md) · [阶段出口](../planning/project-plan.md#milestones)
 
-**维护风险仍存在。** 在原 HTTPS 地址恢复旧快照后，晚恢复的标签页曾显示 53 条旧正文、漏掉同号历史并保留旧重试入口。普通刷新可能因 `304` 沿用升级版入口。维护前核对未确认消息并关闭旧页面，恢复到新路径后用全新浏览器会话登录。[复现证据](../records/2026-12-15-same-origin-rollback.md) · [备份与恢复手册](../../deploy/README.md#sqlite-backup-restore)
+**[OPS-01-05](../topics/deployment.md#ops-01-05) 已通过本机配套版本联验。** 本版恢复命令更换普通成员资格标识，Web 重连复核账号和资格，普通刷新加载目标脚本。[六种重连时序与入口](../records/2026-12-21-ops-01-05.md#delivery) · [旧版问题复现](../records/2026-12-15-same-origin-rollback.md)
+
+旧版恢复命令可能保留原资格，已打开的旧页面仍可能错标账号或混读。维护前核对未确认消息并关闭旧页面，恢复到新路径后用全新浏览器会话登录。按[备份与恢复手册](../../deploy/README.md#sqlite-backup-restore)核对目标脚本和授权历史。
 
 <a id="next-actions"></a>
 
 ## 接下来的事项
 
-1. **[OPS-01-05](../topics/deployment.md#ops-01-05) 第四批修复入口缓存并做配套联验。** [第三批](../records/2026-12-21-ops-01-05.md#implementation)已实现新副本普通成员资格轮换、Web 账号复核和发送保护。普通刷新仍收到 `304`。按[验收矩阵](../planning/same-origin-rollback.md#validation)复核两条 HTML 路由、三种重连时机和两种响应顺序。
-2. **具备目标实例、受邀成员和授权后开展 [P2 日常小群内测](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance)。** 让成员完成一次实际讨论，按[观察项](../planning/project-plan.md#success)记录断线续聊、隐私理解和回访意愿。另验实例维护与 Bot 撤权。
-3. **拟放行 P3 时复验同一产物。** 用目标 HTTPS 入口及成员实际设备、浏览器和辅助技术复核 [LOCK-01](../../deploy/README.md#lock-01-target-acceptance) 与 [LOCK-02](../../deploy/README.md#lock-02-target-acceptance)。整体撤回须关闭设备、Web 和限时发送三项，旧版数据库恢复单独处理。
+1. **具备目标实例、受邀成员和授权后开展 [P2 日常小群内测](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance)。** 让成员完成一次实际讨论，按[观察项](../planning/project-plan.md#success)记录断线续聊、隐私理解和回访意愿。另验实例维护与 Bot 撤权。
+2. **拟放行 P3 时复验同一产物。** 用目标 HTTPS 入口及成员实际设备、浏览器和辅助技术复核 [LOCK-01](../../deploy/README.md#lock-01-target-acceptance) 与 [LOCK-02](../../deploy/README.md#lock-02-target-acceptance)。整体撤回须关闭设备、Web 和限时发送三项，旧版数据库恢复单独处理。
 
 <a id="近期批次流水"></a>
 <a id="已有验收与待安排事项"></a>

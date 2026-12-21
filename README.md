@@ -4,7 +4,7 @@ RadishChat 是 Radish 系列独立的在线即时通讯软件，专注日常私�
 
 P3 加密私聊和 24 小时限时消息候选已通过本机验收，随 PR #5 合入 `master` 并回流 `dev`，合并提交为 `b5bb988`。候选功能默认关闭，服务启动时仍会迁移到 SQLite v15。真实成员内测和对外发布另行安排。[当前状态](docs/status/current.md) · [稳定化与验收范围](docs/records/2026-12-15-p3-stabilization.md) · [升级前备份](deploy/README.md#sqlite-backup-restore) · [P2 联合验收](docs/records/2026-11-17-p2-local-joint-acceptance.md) · [运行示例 Bot](examples/pingbot/README.md)
 
-**回退到旧备份时请留意仍打开的聊天页面。** 在原 HTTPS 地址恢复服务后，旧标签页可能混入已回退的普通群消息，并保留旧重试按钮。维护前请核对未确认消息，关闭旧页面，恢复后用全新浏览器会话重新登录。[维护步骤与已知限制](deploy/README.md#sqlite-backup-restore)
+**回退前先核对未确认消息，关闭所有旧页面。** 本版恢复命令会更换普通会话资格，新 Web 不会沿用失效资格的草稿。旧版本仍可能混读或保留重试入口。恢复后用全新浏览器会话重新登录，核对历史后再决定是否重新输入。[维护步骤与已知限制](deploy/README.md#sqlite-backup-restore)
 
 | 要了解什么 | 从这里开始 |
 | --- | --- |
