@@ -5,6 +5,7 @@ async (owner, input) => {
   const bot = '回声助手', group = '周末约跑', message = '明天七点在东门集合。';
   const btn = (p, name) => p.getByRole('button', {name, exact:true});
   const see = (p, text) => p.getByText(text, {exact:true}).waitFor();
+  let step = 'prepare';
   const check = (ok, why) => { if (!ok) throw new Error(why); };
   async function type(p, label, text) {
     await p.getByLabel(label).click();
@@ -49,11 +50,17 @@ async (owner, input) => {
   }
   const ping = p => btn(p, '向 ' + bot + ' 发送 ping');
   async function request(id) {
+    step = 'enter-id';
+    const field = owner.getByLabel('待安装 Bot ID');
+    check(await field.inputValue() === '', 'previous Bot ID');
     await type(owner, '待安装 Bot ID', id);
+    step = 'preview';
     await btn(owner, '查看 Bot 权限').click();
     for (const name of [/接收成员/, /在群里回复/]) await owner.getByRole('checkbox', {name}).click();
+    step = 'submit';
     const grant = await action(owner, 'PUT', '/installation', 200, () => btn(owner, '确认安装').click());
     check(grant.state === 'pending' && grant.botId === id, 'not pending');
+    step = 'pending';
     await btn(developer, '批准安装').waitFor();
     check(!await ping(member).count(), 'command before approval');
     return grant.installationId;
@@ -130,8 +137,9 @@ async (owner, input) => {
   }
   const pages = browser.contexts().flatMap(ctx => ctx.pages());
   const at = width => pages.find(p => p.viewportSize()?.width === width);
-  const member = phase === 'setup' ? await peer(390) : at(390);
-  const developer = phase === 'setup' ? await peer(768) : at(768);
+  const fresh = ['setup', 'resume', 'restore'].includes(phase);
+  const member = fresh ? await peer(390) : at(390);
+  const developer = fresh ? await peer(768) : at(768);
   const errors = [];
   for (const p of [owner, member, developer]) {
     p.setDefaultTimeout(10000);
@@ -162,11 +170,39 @@ async (owner, input) => {
       return {room:room.id, bot:created.id, token, grant, human,
         cookies:await Promise.all([owner, member, developer].map(session))};
     }
-    if (phase === 'report') return report();
+    if (phase === 'restore' || phase === 'resume') {
+      const cookies = [];
+      for (const [p, name] of [[owner, 'alba'], [member, 'basil'], [developer, 'cedar']]) {
+        await see(p, '登录聊天');
+        check(await btn(p, '没有账号？在此服务器注册').count() === (phase === 'restore' ? 0 : 1), 'registration mode');
+        cookies.push(await login(p, name, name === 'cedar' ? input.newPassword : password));
+      }
+      for (const p of [owner, member]) {
+        await enter(p);
+        await btn(p, '群 Bot').click();
+      }
+      await see(owner, '本群暂无 Bot 安装。');
+      await see(member, '本群暂无已生效的 Bot。');
+      await history(count);
+      await btn(developer, '管理 Bot').click();
+      check(await developer.getByLabel('Bot ID', {exact:true}).inputValue() === botId, 'lost restored Bot');
+      await see(developer, '暂无群安装。');
+      return cookies;
+    }
+    if (phase === 'report') {
+      const active = member.locator('#group-bots [data-installation]');
+      check(await active.getAttribute('data-installation') === input.grant, 'wrong active installation');
+      return report();
+    }
     if (phase === 'disabled') {
-      await Promise.all([member.getByText(/原授权已结束/).waitFor({timeout:20000}),
+      // The previous installation's notice may still be on screen. Wait for the
+      // active list to become empty as well as the current account to sign out.
+      await Promise.all([owner.getByText('本群暂无 Bot 安装。', {exact:true}).waitFor({timeout:20000}),
+        member.getByText('本群暂无已生效的 Bot。', {exact:true}).waitFor({timeout:20000}),
+        member.getByText(/原授权已结束/).waitFor({timeout:20000}),
         developer.getByText('登录聊天', {exact:true}).waitFor({timeout:20000})]);
-      check(!await ping(member).count() && !await developer.locator('.bot-manager').count(), 'retained access');
+      check(!await ping(member).count() && !await member.locator('#group-bots [data-installation]').count()
+        && !await developer.locator('.bot-manager').count(), 'retained access');
       return;
     }
     if (phase === 'recover') return recover();
@@ -185,7 +221,16 @@ async (owner, input) => {
     if (phase === 'history') return history(count);
     throw new Error('unknown phase');
   }
-  const value = await run();
-  check(!errors.length, 'unhandled page error');
-  return {phase, value};
+  try {
+    const value = await run();
+    check(!errors.length, 'unhandled page error');
+    return {phase, value};
+  } catch (error) {
+    // Raw Playwright exceptions can contain form values.
+    const code = error.message.match(/status (\d{3})/)?.[1];
+    const reason = ['Timeout', 'strict mode violation', 'closed', 'retained access', 'previous Bot ID',
+      'command before approval', 'wrong active installation', 'history count', 'unhandled page error']
+      .find(tag => error.message.includes(tag));
+    return {phase, failure:step + ' ' + (code || reason || 'action failed')};
+  }
 }

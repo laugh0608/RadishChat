@@ -12,6 +12,7 @@ import secrets
 import shutil
 import socket
 import ssl
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -32,7 +33,7 @@ def run(*args, data=None, cwd=None, env=None):
 
 
 class Instance:
-    def __init__(self, work, docker, image, proxy, cli, invite, password):
+    def __init__(self, work, docker, image, proxy, cli, invite, password, *, restored=False):
         self.work, self.docker, self.image, self.cli = work, docker, image, cli
         self.invite, self.password = invite, password
         self.project = "rcjoint" + secrets.token_hex(6)
@@ -46,12 +47,16 @@ class Instance:
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("RADISHCHAT_", "COMPOSE_"))}
         self.env.update(RADISHCHAT_IMAGE=image, RADISHCHAT_ACCEPTANCE_PORT=str(self.port),
                         RADISHCHAT_ACCEPTANCE_INVITE=invite, PWTEST_DAEMON_SESSION_DIR=str(work / "daemon"))
+        if restored:
+            self.env.update(RADISHCHAT_ACCEPTANCE_SUBNET="172.30.246.0/24",
+                            RADISHCHAT_ACCEPTANCE_PROXY_IP="172.30.246.10")
         shutil.copyfile(DEPLOY / "compose.acceptance.yaml", work / "compose.acceptance.yaml")
         caddy = (DEPLOY / "Caddyfile.acceptance").read_text().replace("chat-a.radishchat.test", "localhost")
         (work / "Caddyfile.acceptance").write_text(caddy)
         (work / "local.json").write_text(json.dumps({"services": {
             "caddy": {"image": proxy},
             "chat-a": {"healthcheck": {"interval": "1s"}, "environment": {
+                "RADISHCHAT_REGISTRATION": "off" if restored else "invite",
                 "RADISHCHAT_PUBLIC_URL": self.origin, "RADISHCHAT_LOCK01_DEVICE_KEYS": "off",
                 "RADISHCHAT_LOCK01_WEB": "off", "RADISHCHAT_LOCK02_TIMED_MESSAGES": "off"}},
         }}))
@@ -64,7 +69,6 @@ class Instance:
         return run(self.cli, "-s=" + self.project, *args, cwd=self.work, env=self.env)
 
     def start(self, cleanup):
-        cleanup.callback(self.compose, "down", "--volumes", "--timeout", "3")
         self.compose("up", "--no-build", "--pull", "never", "-d", "--wait", "--wait-timeout", "45",
                      "chat-a", "caddy")
         for attempt in range(30):
@@ -86,7 +90,11 @@ class Instance:
         (self.work / "browser.json").write_text(json.dumps({"browser": {"launchOptions": {"args": [
             "--no-proxy-server", "--ignore-certificate-errors-spki-list=" + pin,
         ]}}}))
-        cleanup.callback(self.browser, "close")
+        self.browser_cleanup = cleanup.enter_context(ExitStack())
+        self.open_browser()
+
+    def open_browser(self):
+        self.browser_cleanup.callback(self.browser, "close")
         self.browser("open", self.origin, "--browser=chrome", "--idle-timeout=180000", "--config=browser.json")
         self.browser("snapshot")
 
@@ -97,15 +105,23 @@ class Instance:
         # Keep cookies, synthetic credentials and any CLI dumps out of reports.
         try:
             result = json.loads(self.browser("--raw", "run-code", "--filename=" + str(script)))
-        except (subprocess.CalledProcessError, ValueError):
-            raise RuntimeError(f"browser step failed: {phase}") from None
+        except subprocess.CalledProcessError as error:
+            known = (b"Session closed", b"Timeout", b"strict mode violation", b"ECONNREFUSED",
+                     b"Target page", b"Connection closed", b"not open", b"socket")
+            cause = next((tag.decode() for tag in known if tag in error.stdout + error.stderr), "CLI error")
+            raise RuntimeError(f"browser step failed: {phase} ({cause})") from None
+        except ValueError:
+            raise RuntimeError(f"invalid browser result: {phase}") from None
         finally:
             script.unlink()
         require(result.get("phase") == phase, "unexpected browser result")
+        require("failure" not in result, f"browser step failed: {phase} {result.get('failure')}")
         return result.get("value")
 
-    def api(self, path, status=200, *, cookie=None, token=None, grant=None, body=None):
+    def api(self, path, status=200, *, cookie=None, token=None, grant=None, body=None, membership=None):
         headers = {}
+        if membership:
+            headers["X-RadishChat-Membership"] = membership
         if cookie:
             headers["Cookie"] = cookie
         if token:
@@ -254,7 +270,7 @@ def govern(instance, data, proc):
     reporter = api("/me", cookie=member)
     require(reporter["username"] == "basil" and api("/me", cookie=developer)["id"] == author,
             "wrong governance roles")
-    report = instance.ui("report")
+    report = instance.ui("report", grant=grant)
     path = f"/rooms/{room}/messages/{data['human']['id']}/reports"
     require(api(path, cookie=member, body={"reason": "other"}) == {"id": report}, "duplicate case")
     api(path, 409, cookie=member, body={"reason": "spam"})
@@ -307,6 +323,24 @@ def govern(instance, data, proc):
     export_and_audit(instance, reporter, author, closed)
 
 
+def signed_in(instance, data, phase):
+    cookies = instance.ui(phase, password=instance.password, newPassword=data.get("new_password", instance.password),
+                          botId=data["bot"], count=len(data["history"]) - 2)
+    require(len(cookies) == 3, "missing session")
+    for cookie, username in zip(cookies, ("alba", "basil", "cedar")):
+        instance.markers.append(cookie.split("=", 1)[1])
+        require(instance.api("/me", cookie=cookie)["username"] == username, "wrong account")
+    data["cookies"] = cookies
+
+
+def resume(instance, data):
+    # Start a new browser at each empty-list boundary. This also verifies that
+    # revocation persists across logins and separates long-running CLI sessions.
+    instance.browser_cleanup.close()
+    instance.open_browser()
+    signed_in(instance, data, "resume")
+
+
 def joint(instance, binary):
     data = instance.ui("setup", invite=instance.invite, password=instance.password)
     cookies, token, grant = data["cookies"], data["token"], data["grant"]
@@ -350,6 +384,7 @@ def joint(instance, binary):
                      body={"command": "ping", "requestId": secrets.token_hex(16)})
         expect_exit(instance, proc, 404)
     print("credential rotation 401, restart and resume, installation removal 404", flush=True)
+    resume(instance, data)
     fresh_install(instance, data)
     instance.api(events + "?after=" + cursor.read_text(), 400, token=current, grant=data["grant"])
     page = command(instance, data)
@@ -358,6 +393,113 @@ def joint(instance, binary):
         verify_reply(instance, data, proc, fresh, page)
         print("new installation, independent cursor, prior replies retained", flush=True)
         govern(instance, data, proc)
+    return data
+
+
+def authorize_and_reply(instance, binary, data):
+    old = data["token"]
+    data["token"] = instance.ui("rotate")
+    require(data["token"] and old != data["token"], "credential reused")
+    instance.markers.append(data["token"])
+    instance.api("/bot/me", 401, token=old)
+    fresh_install(instance, data)
+    page = command(instance, data)
+    with pingbot(instance, binary, data["room"], data["token"], data["grant"]) as (proc, cursor):
+        verify_reply(instance, data, proc, cursor, page)
+        return cursor.read_text()
+
+
+def offline_copy(instance, snapshot=None):
+    # Only a stopped source may be mounted for backup. Restore into an unused
+    # Compose volume before its service is ever started, with networking off.
+    container = instance.compose("ps", "-aq", "chat-a").decode().strip()
+    require(len(container) == 64 and container.isalnum(), "ambiguous maintenance target")
+    info = json.loads(run(*instance.docker, "inspect", container))[0]
+    require(info["State"]["Status"] == ("exited" if snapshot is None else "created"), "unsafe service state")
+    volumes = [m["Name"] for m in info["Mounts"] if m["Destination"] == "/data" and m["Type"] == "volume"]
+    require(volumes == [instance.project + "_chat-a-data"], "unexpected data volume")
+    if snapshot is None:
+        mount = container + ":ro"
+        script = 'radishchat backup /tmp/copy; test "$(stat -c %a /tmp/copy)" = 600; cat /tmp/copy'
+    else:
+        mount = container
+        script = ('umask 077; test ! -e "$RADISHCHAT_DATABASE"; cat > /tmp/copy; '
+                  'radishchat restore /tmp/copy; test "$(stat -c %a "$RADISHCHAT_DATABASE")" = 600; '
+                  'cat "$RADISHCHAT_DATABASE"')
+    return run(*instance.docker, "run", "--rm", "-i", "--pull", "never", "--network", "none",
+               "--volumes-from", mount, "--entrypoint", "sh", instance.image, "-ec", script, data=snapshot)
+
+
+def inspect_copy(instance, raw, marker):
+    path = instance.work / "check.sqlite"
+    path.write_bytes(raw)
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+        require(db.execute("PRAGMA user_version").fetchone() == (15,) and
+                db.execute("PRAGMA application_id").fetchone() == (marker,), "schema or backup marker")
+        require(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)] and
+                not db.execute("PRAGMA foreign_key_check").fetchall(), "invalid SQLite copy")
+        for table in ("sessions", "oidc_flows", "account_recovery_codes", "bot_installations",
+                      "bot_events", "bot_command_requests", "bots WHERE token_hash IS NOT NULL"):
+            require(db.execute("SELECT count(*) FROM " + table).fetchone() == (0,), "retained " + table)
+        members = db.execute("SELECT room_id,user_id,joined_after_message_id,membership_id "
+                             "FROM members ORDER BY user_id").fetchall()
+        retained = {}
+        for table, count in (("rooms", 1), ("messages", 6), ("bots", 1),
+                             ("message_reports", 1), ("maintenance_audit", 5)):
+            rows = db.execute("SELECT * FROM " + table + " ORDER BY id").fetchall()
+            require(len(rows) == count, "wrong record count: " + table)
+            retained[table] = rows
+        return members, retained
+
+
+def restore_joint(source, target, binary, data, cleanup):
+    resume(source, data)
+    saved = authorize_and_reply(source, binary, data)
+    room, token, grant = data["room"], data["token"], data["grant"]
+    # Leave a real second command queued at backup time, after pingbot stopped.
+    command(source, data, after=saved)
+    source.api("/bot/me", token=token)
+    accounts = [source.api("/me", cookie=c) for c in data["cookies"]]
+    prior = [source.api("/rooms", cookie=c)[0]["membershipId"] for c in data["cookies"]]
+    audits = source.maintenance("ops", "audit")
+    cases = source.maintenance("ops", "reports", "list", "--status", "closed")
+    source.browser_cleanup.close()
+    source.compose("stop", "chat-a")
+    source.check_logs()
+    snapshot = offline_copy(source)
+    before, retained = inspect_copy(source, snapshot, 0x5243424B)
+    require([m[3] for m in before] == prior and len(set(prior)) == 3, "backup changed memberships")
+    require(source.port != target.port and source.project != target.project, "target not isolated")
+    target.compose("create", "--no-build", "--pull", "never", "chat-a")
+    after, restored = inspect_copy(target, offline_copy(target, snapshot), 0)
+    require(retained == restored and [m[:3] for m in before] == [m[:3] for m in after], "restore changed history")
+    fresh = {m[3] for m in after}
+    require(len(fresh) == 3 and fresh.isdisjoint(prior) and all(len(v) == 32 for v in fresh),
+            "membership rotation incomplete")
+    print("offline v15 backup and fresh-volume restore, records preserved, grants and queue cleared", flush=True)
+
+    target.start(cleanup)
+    target.markers.extend(source.markers)
+    for cookie in data["cookies"]:
+        target.api("/me", 401, cookie=cookie)
+    target.api("/bot/me", 401, token=token)
+    target.api(f"/bot/rooms/{room}/events", 401, token=token, grant=grant)
+    require(target.maintenance("ops", "audit") == audits and
+            target.maintenance("ops", "reports", "list", "--status", "closed") == cases, "lost governance records")
+    require(target.maintenance("ops", "data", "prune") == {"reportsDeleted": 0, "auditDeleted": 0},
+            "pruned fresh records")
+    signed_in(target, data, "restore")
+    for i, cookie in enumerate(data["cookies"]):
+        require(target.api("/me", cookie=cookie) == accounts[i], "wrong restored account")
+        current = target.api("/rooms", cookie=cookie)[0]["membershipId"]
+        require(current == after[i][3], "wrong restored membership")
+        path = f"/rooms/{room}/messages"
+        target.api(path, 404, cookie=cookie, membership=prior[i])
+        require(target.api(path, cookie=cookie, membership=current)["messages"] == data["history"],
+                "incorrect restored history")
+    print("old sessions and memberships rejected, three logins and six messages verified", flush=True)
+    authorize_and_reply(target, binary, data)
+    print("fresh credential, new installation, one new pong after restore", flush=True)
 
 
 def main():
@@ -376,10 +518,19 @@ def main():
                     for name in (args.image, "caddy:2.11.4-alpine")]
     binary = args.pingbot.resolve(strict=True)
     print("candidate", image, "pingbot", hashlib.sha256(binary.read_bytes()).hexdigest(), flush=True)
-    with tempfile.TemporaryDirectory(prefix="rc-joint-") as temp, ExitStack() as cleanup:
-        instance = Instance(Path(temp).resolve(), docker, image, proxy, cli, secrets.token_hex(24), secrets.token_hex(16))
-        instance.start(cleanup)
-        joint(instance, binary)
+    password = secrets.token_hex(16)
+    with ExitStack() as cleanup:
+        def fixture(restored):
+            temp = cleanup.enter_context(tempfile.TemporaryDirectory(prefix="rc-joint-"))
+            instance = Instance(Path(temp).resolve(), docker, image, proxy, cli, secrets.token_hex(24),
+                                password, restored=restored)
+            cleanup.callback(instance.compose, "down", "--volumes", "--timeout", "3")
+            return instance
+
+        source = fixture(False)
+        source.start(cleanup)
+        data = joint(source, binary)
+        restore_joint(source, fixture(True), binary, data, cleanup)
     print("P2_BOT_JOINT_PASSED")
 
 

@@ -965,7 +965,8 @@
       ["v14 设备与实例恢复验收", "../records/2026-12-07-lock-01-recovery.md"],
       ["v15 限时消息快照验收", "../records/2026-12-11-lock-02-web.md"],
       ["backup.go", "../../internal/chat/backup.go"],
-      ["各版本恢复测试", "../../internal/chat/restore_membership_test.go"]
+      ["各版本恢复测试", "../../internal/chat/restore_membership_test.go"],
+      ["v15 备份恢复与重新授权", "../records/2026-12-21-p2-bot-governance.md#restore"]
     ]
   },
   {
@@ -1132,7 +1133,8 @@
       ["BOT-01-03 Web 管理与双实例恢复验收", "../records/2026-11-15-bot-web-management.md"],
       ["三人日常小群键鼠内测", "../records/2026-12-21-p2-small-group-ui.md"],
       ["跨账号刷新与预览复验", "../records/2026-12-21-bot-installation-sync.md#browser"],
-      ["bots.tsx", "../../web/src/bots.tsx"]
+      ["bots.tsx", "../../web/src/bots.tsx"],
+      ["v15 备份恢复与重新授权", "../records/2026-12-21-p2-bot-governance.md#restore"]
     ]
   },
   {
@@ -1191,7 +1193,8 @@
       ["BOT-02-03 示例 Bot 与独立接入验收", "../records/2026-11-17-bot-independent-acceptance.md"],
       ["三人小群独立进程联验", "../records/2026-12-21-p2-bot-governance.md#command"],
       ["本机联合验收入口", "../../testdata/bot-acceptance/run-joint.py"],
-      ["独立进程轮换、撤权与重装", "../records/2026-12-21-p2-bot-governance.md#lifecycle"]
+      ["独立进程轮换、撤权与重装", "../records/2026-12-21-p2-bot-governance.md#lifecycle"],
+      ["v15 备份恢复与重新授权", "../records/2026-12-21-p2-bot-governance.md#restore"]
     ]
   },
   {
@@ -1657,12 +1660,13 @@
     "title": "群聊扩展与内测完善",
     "stage": "P2",
     "status": "进行中",
-    "note": "独立 Bot、账号恢复与数据治理已有本机联合验收。e88b411 完成三人日常小群键鼠内测。目标环境与受邀成员观察待安排。",
+    "note": "三人键鼠内测后，192e4f6 在本机完成独立 Bot、举报处置、账号恢复和 v15 新卷恢复联验。目标实例与受邀成员观察待安排。",
     "upstream": ["p1"],
     "sources": [
       ["阶段出口矩阵", "../planning/project-plan.md#milestones"],
       ["当前状态", "../status/current.md"],
-      ["三人日常小群键鼠内测", "../records/2026-12-21-p2-small-group-ui.md"]
+      ["三人日常小群键鼠内测", "../records/2026-12-21-p2-small-group-ui.md"],
+      ["独立 Bot 与实例治理联验", "../records/2026-12-21-p2-bot-governance.md"]
     ]
   },
   {
@@ -1694,13 +1698,30 @@
     ]
   },
   {
+    "id": "p2-bot-governance",
+    "parent": "p2",
+    "title": "独立 Bot 与实例治理联验",
+    "stage": "P2",
+    "status": "已完成",
+    "note": "本机三个 Chrome 会话与独立 pingbot 联验。轮换、移除和停用后旧授权失效。新卷保留消息作者和治理记录，重新授权后 Bot 可再次回复。",
+    "upstream": ["bot-02-03", "ops-02-02", "ops-02-03", "auth-03-02", "ops-01-04", "ops-01-05"],
+    "sources": [
+      ["命令与群回复", "../records/2026-12-21-p2-bot-governance.md#command"],
+      ["轮换、移除与重装", "../records/2026-12-21-p2-bot-governance.md#lifecycle"],
+      ["举报处置与账号恢复", "../records/2026-12-21-p2-bot-governance.md#governance"],
+      ["新卷恢复与重新授权", "../records/2026-12-21-p2-bot-governance.md#restore"],
+      ["HTTPS 联验脚本", "../../testdata/bot-acceptance/run-joint.py"],
+      ["三人键鼠场景", "../../testdata/bot-acceptance/joint-browser.js"]
+    ]
+  },
+  {
     "id": "beta",
     "parent": "p2",
     "title": "受邀小群内测",
     "stage": "P2",
     "status": "待开始",
     "note": "三人键鼠操作已独立验证。真实受邀讨论等待目标实例和成员，记录隐私理解、回访、协助与转用其他工具的原因。",
-    "upstream": ["p2-joint", "p2-stable", "web-02", "bot-02", "ops-02"],
+    "upstream": ["p2-joint", "p2-stable", "web-02", "bot-02", "ops-02", "p2-bot-governance"],
     "sources": [
       ["日常使用观察项", "../planning/project-plan.md#success"],
       ["P2 受邀小群本机演练与目标实例步骤", "../records/2026-12-01-p2-small-group-rehearsal.md#target-instance"],
