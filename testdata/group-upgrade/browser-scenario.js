@@ -1,5 +1,5 @@
 // Run each phase in Bob's original Chrome tab, across container changes.
-async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reconnectAt}) => {
+async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reconnectAt, rotated}) => {
   const sameOrigin = reconnectAt !== undefined;
   const context = bob.context();
   const [first, late] = context.pages();
@@ -45,8 +45,8 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
     const message = await api(page, messages(), 201, request(id));
     check(message.id === id, 'unexpected sequence');
   }
-  async function history(page, query, first, last, more = false) {
-    const result = await api(page, messages() + query);
+  async function history(page, query, first, last, more = false, key) {
+    const result = await api(page, messages() + query, 200, undefined, key);
     check(result.more === more && same(result.messages.map(m => m.id), range(first,last)) &&
       result.messages.every(m => m.markdown === text(m.id)), 'history ' + query + ' differs');
   }
@@ -74,6 +74,27 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
     await history(bob, '?before=4', 4, 3);
     await history(bob, '?after=2', 4, 5);
     await history(bob, '?after=0', 4, 5);
+  }
+
+  async function checkRotation() {
+    const current = await membership();
+    const key = current.membershipId;
+    check(key && new Set([state.old, state.current, key]).size === 3 && current.lastMessageId === 5,
+      'restore retained old membership or changed cursor');
+    for (const [index, old] of [state.old, state.current].entries()) {
+      await api(bob, room() + '/members', 404, undefined, old);
+      await api(bob, messages(), 404, undefined, old);
+      await api(bob, messages(), 404, request(100 + index), old);
+      await api(bob, messages() + '/4/reports', 404, {reason:'other'}, old);
+      await api(bob, room() + '/leave', 404, {}, old);
+    }
+    const denied = await api(bob, messages(), 409, request(2), key);
+    check(same(Object.keys(denied), ['error']), 'old receipt disclosed');
+    await history(bob, '?before=4', 4, 3, false, key);
+    await history(bob, '?after=2', 4, 5, false, key);
+    await history(bob, '?after=0', 4, 5, false, key);
+    await history(bob, '?after=0', 4, 5);
+    return key;
   }
 
   async function dropReceipt(page, id) {
@@ -273,6 +294,10 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
       await feed(5);
       check(!await editor.inputValue() && !await draft(bob), 'unexpected draft after login');
       check((await api(bob, '/me')).id === state.bob, 'different account');
+      if (rotated) {
+        await checkRotation();
+        return {phase, checks:{oldSession:401, rejected:10, beforeJoin:409, visible:[4,5], optionalHeader:true}};
+      }
       await boundary();
       const alice = await user('alice');
       await history(alice, '', 1, 5);

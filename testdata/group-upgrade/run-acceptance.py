@@ -51,6 +51,31 @@ def check_db(path, data, version, messages, *, marker):
         return members, rows
 
 
+def business_rows(path):
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+        return {table: db.execute(f"SELECT * FROM {table} ORDER BY 1,2").fetchall()
+                for table in ("rooms", "members", "messages", "message_reports")}
+
+
+def rotated_copy(tmp, before, data):
+    result = check_db(tmp / "rotated.sqlite", data, 11, 5, marker=0)
+    old, new = ({row[2] for row in rows[0]} for rows in (before, result))
+    require(len(new) == 3 and not old.intersection(new) and all(len(key) == 32 for key in new),
+            "membership identifiers not independently replaced")
+    require(result[1] == before[1], "rotation changed messages")
+    rows = business_rows(tmp / "rotated.sqlite")
+    original = business_rows(tmp / "restored.sqlite")
+    # Compare every member column other than membership_id, including room and user IDs.
+    with closing(sqlite3.connect(tmp / "rotated.sqlite")) as db:
+        index = next(i for i, name, *_ in db.execute("PRAGMA table_info(members)") if name == "membership_id")
+    for old_row, new_row in zip(original["members"], rows["members"]):
+        require(old_row[:index] + old_row[index+1:] == new_row[:index] + new_row[index+1:],
+                "rotation changed membership or join boundary")
+    original["members"] = rows["members"]
+    require(original == rows, "rotation changed room, messages or reports")
+    return rows
+
+
 def instance(engine, tmp, cleanup, project, subnet, env):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -101,7 +126,11 @@ def main():
     parser.add_argument("p3", help="local image built from b5bb988")
     parser.add_argument("--same-origin", type=int, nargs="?", const=6, choices=(6, 58, 59),
                         help="reconnect the delayed tab at this restored message ID (default 6, exit 2 for stale state)")
+    parser.add_argument("--simulate-restore", action="store_true",
+                        help="rotate memberships only in the stopped, synthetic v11 restore")
     args = parser.parse_args()
+    if args.simulate_restore and args.same_origin:
+        parser.error("the simulated restore currently checks the separate-port control")
     context = run("docker", "context", "show").decode().strip()
     endpoint = run("docker", "context", "inspect", context, "--format", "{{.Endpoints.docker.Host}}")
     require(endpoint.startswith(b"unix:///"), "use a local Docker context")
@@ -174,6 +203,18 @@ def main():
                            'cat "$RADISHCHAT_DATABASE"', snapshot)
         require(check_db(tmp / "restored.sqlite", copy, 11, 5, marker=0) == before, "restore changed group data")
 
+        if args.simulate_restore:
+            # Never touch the original volume or the backup. This directory belongs to this run only.
+            path = tmp / "simulated.sqlite"
+            path.write_bytes(copy)
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("UPDATE members SET membership_id=lower(hex(randomblob(16)))")
+            rotated = rotated_copy(tmp, before, path.read_bytes())
+            written = maintenance(engine, restored, p2,
+                                  'test -s "$RADISHCHAT_DATABASE"; cat > "$RADISHCHAT_DATABASE"; cat "$RADISHCHAT_DATABASE"',
+                                  path.read_bytes())
+            require(written == path.read_bytes(), "wrong synthetic volume contents")
+
         source(*up, image=p3)
         phase("v15", state=state)
         if args.same_origin:
@@ -192,7 +233,12 @@ def main():
             require(isinstance(stale, bool), "missing two-tab diagnosis")
         else:
             restored(*up)
-            phase("rollback", state=state, origin=rollback)
+            phase("rollback", state=state, origin=rollback, rotated=args.simulate_restore)
+            if args.simulate_restore:
+                restored("stop", "chat-a")
+                checked = maintenance(engine, restored, p2, backup)
+                check_db(tmp / "checked.sqlite", checked, 11, 5, marker=0)
+                require(business_rows(tmp / "checked.sqlite") == rotated, "rejected request mutated business data")
         check_logs(restored, p2)
     if args.same_origin:
         if stale:
@@ -200,7 +246,7 @@ def main():
             raise SystemExit(2)
         print("GROUP_SAME_ORIGIN_CLEAN")
     else:
-        print("GROUP_UPGRADE_ROLLBACK_PASSED")
+        print("GROUP_ROTATED_ACCESS_PASSED" if args.simulate_restore else "GROUP_UPGRADE_ROLLBACK_PASSED")
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@
 
 | 阶段 | 记录 |
 | --- | --- |
+| P2 → P3 | [OPS-01-05 原地址恢复验证](2026-12-21-ops-01-05.md) |
 | P3 | [首片稳定化、回流与验收范围](2026-12-15-p3-stabilization.md) |
 | P2 → P3 | [普通小群升级与跨端口回退](2026-12-15-group-upgrade-rollback.md) · [原 HTTPS 地址回退后旧标签页混读复现](2026-12-15-same-origin-rollback.md) |
 | P2 | [候选版本本机联合验收](2026-11-17-p2-local-joint-acceptance.md) · [WEB-02 本机验收汇总](2026-12-01-web-02-acceptance.md) · [受邀小群本机演练](2026-12-01-p2-small-group-rehearsal.md) |

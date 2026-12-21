@@ -12,8 +12,7 @@ maintenance: living
 
 ## 接下来的事项
 
-1. **先验证 [OPS-01-05](../topics/deployment.md#ops-01-05) 旧版兼容性。** 方案已评审，产品尚未修复。按[验证矩阵](../planning/same-origin-rollback.md#validation)为[升级演练](../../testdata/group-upgrade/run-acceptance.py)增加独立模式。保留 P2 `6fc2d1e` 到 P3 `b5bb988` 原卷升级、跨端口回退和 `--same-origin` 对照。只在 P2 恢复完成、服务启动前的临时合成 v11 副本更换普通成员的 `membershipId`，保留成员、加入下界和消息。
-   - 用新登录验证两次入群的旧资格均返回 `404` 且无业务写入。省略资格头时仍按当前授权处理。
+1. **[OPS-01-05](../topics/deployment.md#ops-01-05) 第二批验证旧页面重连。** [隔离 v11 副本](../records/2026-12-21-ops-01-05.md#access)模拟轮换后，两次入群的旧资格均被 P2 拒绝，产品未改。[下一步矩阵](../planning/same-origin-rollback.md#validation)沿用原版对照，继续在临时副本测试。
    - 让旧页在恢复库最新 ID 为 6、58、59 时分别重连，交换旧请求和新清单返回顺序。逐条比对第 4–59 条，检查两页草稿、按钮与实际 POST，确认第 57、58 条旧请求未重发。
    - 分别报告历史、草稿与实际加载的入口脚本版本。若仍混读或旧资格可写，先定位失败路径，再定产品改动。
 2. **具备目标实例、受邀成员和授权后开展 [P2 日常小群内测](../records/2026-12-01-p2-small-group-rehearsal.md#target-instance)。** 让成员完成一次实际讨论，按[观察项](../planning/project-plan.md#success)记录断线续聊、隐私理解和回访意愿。另验实例维护与 Bot 撤权。

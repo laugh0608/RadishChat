@@ -170,7 +170,7 @@
     "title": "RadishChat",
     "stage": "P2–P3",
     "status": "进行中",
-    "note": "P3 首片已随 PR #5 合入 master，b5bb988 已回流 dev。原地址回退修复方案已评审，下一步在合成副本验证旧页面能否识别新资格。受邀小群待内测，三人加密群建议暂缓立项。",
+    "note": "普通小群优先。P3 本机候选已合入并回流。原地址回退在隔离副本验证旧服务授权后，下一步验证双标签页重连。",
     "upstream": [],
     "sources": [
       ["当前状态与接续事项", "../status/current.md#next-actions"],
@@ -891,7 +891,7 @@
     "title": "单实例部署、备份与升级",
     "stage": "P1–P3",
     "status": "进行中",
-    "note": "P1 双实例 HTTPS、v1 样本迁移与失败回退已通过本机复验。补充的同地址回退已复现混读，旧版本兼容性待验证。",
+    "note": "升级和跨端口回退已通过本机复验。同地址回退有混读风险，模拟轮换后旧请求已被拒，页面待验。",
     "upstream": ["db"],
     "sources": [
       ["实施依据 · OPS-01", "../topics/deployment.md#ops-01"],
@@ -965,10 +965,11 @@
     "parent": "ops-01",
     "title": "原地址回退与旧页面",
     "stage": "P2–P3",
-    "status": "待开始",
-    "note": "修复方案已评审，产品尚未修复。下一步只在临时 v11 恢复副本中更换普通成员资格标识，验证旧资格读写、三种重连时机和正常升级。历史、草稿与入口脚本分别判定。",
+    "status": "进行中",
+    "note": "模拟 v11 恢复副本轮换资格后，P2 拒绝两次入群的旧值，四张业务表无变化。待验两页响应顺序和草稿，尚未修改产品。",
     "upstream": ["ops-01-03", "ops-01-04", "msg-02-01", "msg-02-02", "web-01-02", "web-draft"],
     "sources": [
+      ["旧服务与模拟恢复副本", "../records/2026-12-21-ops-01-05.md#access"],
       ["升级和回退对照脚本", "../../testdata/group-upgrade/run-acceptance.py"],
       ["旧标签页重连场景", "../../testdata/group-upgrade/browser-scenario.js"],
       ["实施依据 · OPS-01-05", "../topics/deployment.md#ops-01-05"],
