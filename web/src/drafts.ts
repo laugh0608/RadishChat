@@ -29,11 +29,11 @@ export function saveDraft(key: string, draft: Draft) {
   }
 }
 
-function pruneDrafts(prefix: string, keep: ReadonlySet<string>) {
+function pruneDrafts(keep: ReadonlySet<string>) {
   try {
     for (let i = sessionStorage.length - 1; i >= 0; i--) {
       const key = sessionStorage.key(i);
-      if (key?.startsWith(prefix) && !keep.has(key)) sessionStorage.removeItem(key);
+      if (key?.startsWith(namespace) && !keep.has(key)) sessionStorage.removeItem(key);
     }
   } catch {
     // 存储不可用时，后续页面也无法读取这些键。
@@ -41,9 +41,10 @@ function pruneDrafts(prefix: string, keep: ReadonlySet<string>) {
 }
 
 export function retainDrafts(accountId: number, rooms: Room[]) {
-  pruneDrafts(accountPrefix(accountId), new Set(rooms.map(room => draftKey(accountId, room))));
+  // A reload can discover a different account without the old tab observing logout.
+  pruneDrafts(new Set(rooms.map(room => draftKey(accountId, room))));
 }
 
 export function clearDrafts() {
-  pruneDrafts(namespace, new Set());
+  pruneDrafts(new Set());
 }

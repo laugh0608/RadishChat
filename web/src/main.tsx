@@ -2,7 +2,7 @@ import { lazy, StrictMode, Suspense, useEffect, useLayoutEffect, useRef, useStat
 import { createRoot } from 'react-dom/client';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { api, errorText, openServer, RequestError, type Account, type Info, type Message, type Page, type Room } from './api';
+import { accountRooms, api, errorText, openServer, RequestError, type Account, type Info, type Message, type Page, type Room } from './api';
 import { BotManager, GroupBots } from './bots';
 import { MessageReport } from './report';
 import { clearDrafts, draftKey, readDraft, retainDrafts, saveDraft, type Draft } from './drafts';
@@ -225,7 +225,8 @@ function Members({room, me, version, getRoomSignal, onChange, onAccessLost}: {
   </aside>;
 }
 
-function Conversation({me, room, version, headingRef, onChange, onBack, onAccessLost}: {
+function Conversation({me, room, version, checking, roomNotice, headingRef, onChange, onBack, onAccessLost}: {
+  checking: boolean; roomNotice?: string;
   me: Account; room: Room; version: number; headingRef: Ref<HTMLHeadingElement>; onChange: () => void; onBack: () => void; onAccessLost: () => void;
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -374,7 +375,7 @@ function Conversation({me, room, version, headingRef, onChange, onBack, onAccess
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const signal = paging.current?.controller.signal;
-    if (sending || tooLong || !text.trim() || !signal || signal.aborted) return;
+    if (checking || !navigator.onLine || sending || tooLong || !text.trim() || !signal || signal.aborted) return;
     if (document.activeElement === (e.nativeEvent as SubmitEvent).submitter) focusComposer();
     const requestId = draft.requestId ?? crypto.randomUUID();
     updateDraft({text, requestId});
@@ -439,11 +440,13 @@ function Conversation({me, room, version, headingRef, onChange, onBack, onAccess
       <textarea ref={editor} hidden={preview} id="message" aria-describedby={showRestoredHint ? 'restored-draft' : undefined}
         placeholder="写点什么…" value={text} readOnly={sending} onChange={(e) => {updateDraft({text: e.target.value});setSendError('');}}
         onKeyDown={e => {if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {e.preventDefault();e.currentTarget.form?.requestSubmit();}}}/>
+      {checking ? <p role="status" className="subtle">会话尚未确认，暂停发送。连接恢复后将自动重试。</p> :
+        roomNotice && <p role="status" className="subtle">{roomNotice}</p>}
       <div className="compose-actions">{composerError && <span className="error" role="alert">{composerError}</span>}
         {showRestoredHint && <span id="restored-draft" className="subtle">
           {draft.requestId ? '上次发送尚未确认。可重试发送，修改后将作为新消息发送。' : '已恢复未发送的草稿。'}
         </span>}
-        <button className="primary" disabled={sending || tooLong || !text.trim()}>{sending ? '发送中…' : sendError || draft.requestId ? '重试发送' : '发送'}</button></div>
+        <button className="primary" disabled={checking || sending || tooLong || !text.trim()}>{sending ? '发送中…' : sendError || draft.requestId ? '重试发送' : '发送'}</button></div>
     </form>
   </section>;
 }
@@ -457,6 +460,14 @@ function Workspace({me, onLogout, encryptedPreview}: {me: Account; onLogout: () 
   const [create, setCreate] = useState<Room['kind']>();
   const [manageBots, setManageBots] = useState(false);
   const [version, setVersion] = useState(0);
+  const [checking, setChecking] = useState(true);
+  const reconnecting = useRef(true);
+  // Capture the review requirement synchronously without starting a second
+  // list request when the UI changes from blocked to ready.
+  function reviewRequired(required: boolean) {
+    reconnecting.current = required;
+    setChecking(required);
+  }
   const [network, setNetwork] = useState(() => navigator.onLine ? '正在连接' : '已离线');
   const [error, setError] = useState('');
   const roomsRequest = useRef<AbortController | null>(null);
@@ -482,11 +493,16 @@ function Workspace({me, onLogout, encryptedPreview}: {me: Account; onLogout: () 
   logoutRef.current = onLogout;
   useEffect(() => {
     let events: EventSource | undefined;
+    function suspendSending() {
+      roomsRequest.current?.abort();
+      reviewRequired(true);
+    }
     function connect() {
       events?.close();
       events = new EventSource('/api/v1/events');
       events.addEventListener('sync', () => {setNetwork('已连接'); notify();});
       events.onerror = () => {
+        suspendSending();
         if (navigator.onLine) {
           setNetwork('正在重连');
           notify();
@@ -494,10 +510,12 @@ function Workspace({me, onLogout, encryptedPreview}: {me: Account; onLogout: () 
       };
     }
     function disconnect() {
+      suspendSending();
       events?.close();
       setNetwork('已离线');
     }
     function resume() {
+      suspendSending();
       setNetwork('正在重连');
       connect();
       notify();
@@ -518,13 +536,22 @@ function Workspace({me, onLogout, encryptedPreview}: {me: Account; onLogout: () 
   useEffect(() => {
     const controller = new AbortController();
     roomsRequest.current = controller;
-    api<Room[]>('/rooms', 'GET', undefined, controller.signal)
+    accountRooms(me, controller.signal, reconnecting.current)
       .then(result => {
         if (controller.signal.aborted) return;
+        if (!result) {
+          logoutRef.current();
+          return;
+        }
         retainDrafts(me.id, result);
+        reviewRequired(!navigator.onLine);
         setRoomsView(view => {
           const next = result.find(room => room.id === view.selected?.id);
-          if (next) return {rooms: result, selected: {id: next.id, membershipId: next.membershipId}};
+          if (next) {
+            const changed = view.selected?.membershipId && view.selected.membershipId !== next.membershipId;
+            return {rooms: result, selected: {id: next.id, membershipId: next.membershipId},
+              roomNotice: changed ? '会话资格已更新。请核对历史，仍需发送的消息请重新输入。' : view.roomNotice};
+          }
           if (view.selected && view.selected.membershipId !== null) {
             return {rooms: result, roomNotice: '此会话已不可访问'};
           }
@@ -535,10 +562,13 @@ function Workspace({me, onLogout, encryptedPreview}: {me: Account; onLogout: () 
       .catch(err => {
         if (controller.signal.aborted) return;
         if (err instanceof RequestError && err.status === 401) logoutRef.current();
-        else setError(errorText(err));
+        else {
+          reviewRequired(true);
+          setError(errorText(err));
+        }
       });
     return () => controller.abort();
-  }, [me.id, version]);
+  }, [me, version]);
   function selectRoom(selection?: RoomSelection) {
     if (selection && selection.id === roomId) conversationHeading.current?.focus();
     setManageBots(false);
@@ -570,7 +600,7 @@ function Workspace({me, onLogout, encryptedPreview}: {me: Account; onLogout: () 
       {create && <NewRoom key={create} kind={create} onCancel={() => {createTrigger.current?.focus();setCreate(undefined);}}
         onOpen={id => {selectRoom({id, membershipId: null});setCreate(undefined);notify();}} />}
       {error && <p role="alert" className="error rail-error">{error}</p>}
-      {roomNotice && <p role="status" className="subtle rail-error">{roomNotice}</p>}
+      {!current && roomNotice && <p role="status" className="subtle rail-error">{roomNotice}</p>}
       <nav aria-label="会话列表" className="room-list">
         {rooms.length === 0 && <p className="subtle">还没有会话。从一个熟悉的用户名开始。</p>}
         {rooms.map(r => <button type="button" key={r.id} id={`room-${r.id}`} className={!manageBots && r.id === selected?.id ? 'room active' : 'room'} aria-current={!manageBots && r.id === selected?.id ? 'true' : undefined} onClick={() => {selectRoom({id: r.id, membershipId: r.membershipId});setCreate(undefined);}}>
@@ -591,7 +621,7 @@ function Workspace({me, onLogout, encryptedPreview}: {me: Account; onLogout: () 
       </footer>
     </aside>
     {manageBots ? <BotManager version={version} onChange={notify} onClose={() => setManageBots(false)} /> : current ?
-      <Conversation key={current.id + ':' + current.membershipId} room={current} me={me} version={version} headingRef={conversationHeading} onChange={notify} onBack={() => selectRoom()} onAccessLost={() => loseRoom(current)} /> :
+      <Conversation key={current.id + ':' + current.membershipId} room={current} me={me} version={version} checking={checking} roomNotice={roomNotice} headingRef={conversationHeading} onChange={notify} onBack={() => selectRoom()} onAccessLost={() => loseRoom(current)} /> :
       <section className="welcome"><span className="eyebrow">RADISHCHAT WORKSPACE</span><h2>今天聊点什么？</h2><p>打开一个会话，或用对方在这个服务器上的用户名发起私聊。</p></section>}
   </main>;
 }

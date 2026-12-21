@@ -139,6 +139,12 @@ func prepareDatabaseCopy(ctx context.Context, path string, backup bool) error {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions; DELETE FROM oidc_flows"); err != nil {
 			return err
 		}
+		// 恢复后旧页面可能已拿到新登录。逐行轮换普通会话资格，保留加入下界和消息去重记录。
+		if !backup && version >= membershipIDSchemaVersion {
+			if _, err := tx.ExecContext(ctx, "UPDATE members SET membership_id = lower(hex(randomblob(16)))"); err != nil {
+				return fmt.Errorf("轮换恢复副本的成员资格标识: %w", err)
+			}
+		}
 		if version >= accountStateSchemaVersion {
 			if _, err := tx.ExecContext(ctx, "DELETE FROM account_recovery_codes"); err != nil {
 				return fmt.Errorf("清除账号恢复码: %w", err)

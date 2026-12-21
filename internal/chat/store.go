@@ -13,6 +13,7 @@ import (
 )
 
 const (
+	membershipIDSchemaVersion       = 3
 	botSchemaVersion                = 4
 	botInstallationSchemaVersion    = 5
 	accountStateSchemaVersion       = 8

@@ -64,7 +64,7 @@ def rotated_copy(tmp, before, data):
             "membership identifiers not independently replaced")
     require(result[1] == before[1], "rotation changed messages")
     rows = business_rows(tmp / "rotated.sqlite")
-    original = business_rows(tmp / "restored.sqlite")
+    original = business_rows(tmp / "before.sqlite")
     # Compare every member column other than membership_id, including room and user IDs.
     with closing(sqlite3.connect(tmp / "rotated.sqlite")) as db:
         index = next(i for i, name, *_ in db.execute("PRAGMA table_info(members)") if name == "membership_id")
@@ -126,8 +126,11 @@ def main():
     parser.add_argument("p3", help="local image built from b5bb988")
     parser.add_argument("--same-origin", type=int, nargs="?", const=6, choices=(6, 58, 59),
                         help="reconnect the delayed tab at this restored message ID (default 6, exit 2 for stale state)")
-    parser.add_argument("--simulate-restore", action="store_true",
-                        help="rotate memberships only in the stopped, synthetic v11 restore")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--simulate-restore", action="store_true",
+                      help="rotate memberships only in the stopped, synthetic v11 restore")
+    mode.add_argument("--candidate", help="use this local candidate restore command on the P2 backup")
+    parser.add_argument("--paired", action="store_true", help="also use candidate service and Web on both sides")
     parser.add_argument("--order", choices=("list-first", "read-first"),
                         help="order of real list/old read responses on same-origin rotated restore")
     parser.add_argument("--switch-account", action="store_true", help="login as the other synthetic member")
@@ -135,8 +138,11 @@ def main():
     args = parser.parse_args()
     if args.races and (not args.order or args.switch_account):
         parser.error("--races requires a same-account --order case")
-    if bool(args.order) != bool(args.simulate_restore and args.same_origin):
-        parser.error("use --order with --same-origin and --simulate-restore together")
+    rotate = bool(args.simulate_restore or args.candidate)
+    if args.paired and not (args.candidate and args.same_origin):
+        parser.error("--paired requires --candidate and --same-origin")
+    if bool(args.order) != bool(rotate and args.same_origin):
+        parser.error("--order is required only for rotating same-origin restores")
     if args.switch_account and (args.order != "list-first" or args.same_origin != 6):
         parser.error("the account switch probe requires --order list-first --same-origin 6")
     context = run("docker", "context", "show").decode().strip()
@@ -145,6 +151,13 @@ def main():
     engine = ["docker", "--context", context]
     p2, p3, caddy = [run(*engine, "image", "inspect", "--format", "{{.Id}}", "--", ref).decode().strip()
                      for ref in (args.p2, args.p3, "caddy:2.11.4-alpine")]
+    restore_image = p2
+    if args.candidate:
+        restore_image = run(*engine, "image", "inspect", "--format", "{{.Id}}", "--", args.candidate).decode().strip()
+        print(f"restore {restore_image}", flush=True)
+        if args.paired:
+            p3 = restore_image
+    rollback_image = restore_image if args.paired else p2
     require(p2 != p3, "provide two different images")
     print(f"P2 {p2}\nP3 {p3}\nCaddy {caddy}", flush=True)
     cli = shutil.which("playwright-cli")
@@ -159,7 +172,7 @@ def main():
         project = "rcupgrade" + secrets.token_hex(6)
         (tmp / "override.json").write_text(json.dumps({"services": {
             "caddy": {"image": caddy},
-            "chat-a": {"environment": {"RADISHCHAT_REGISTRATION": "$FIXTURE_REGISTRATION",
+            "chat-a": {"healthcheck": {"interval": "1s"}, "environment": {"RADISHCHAT_REGISTRATION": "$FIXTURE_REGISTRATION",
                                        "RADISHCHAT_LOCK01_DEVICE_KEYS": "off", "RADISHCHAT_LOCK01_WEB": "off",
                                        "RADISHCHAT_LOCK02_TIMED_MESSAGES": "off"}},
         }}))
@@ -207,9 +220,13 @@ def main():
         before = check_db(tmp / "before.sqlite", snapshot, 11, 5, marker=0)
 
         restored("create", "--no-build", "--pull", "never", "chat-a")
-        copy = maintenance(engine, restored, p2, "umask 077; cat > /tmp/snapshot; radishchat restore /tmp/snapshot >&2; "
+        copy = maintenance(engine, restored, restore_image,
+                           "umask 077; cat > /tmp/snapshot; radishchat restore /tmp/snapshot >&2; "
                            'cat "$RADISHCHAT_DATABASE"', snapshot)
-        require(check_db(tmp / "restored.sqlite", copy, 11, 5, marker=0) == before, "restore changed group data")
+        if args.candidate:
+            rotated = rotated_copy(tmp, before, copy)
+        else:
+            require(check_db(tmp / "restored.sqlite", copy, 11, 5, marker=0) == before, "restore changed group data")
 
         if args.simulate_restore:
             # Never touch the original volume or the backup. This directory belongs to this run only.
@@ -236,21 +253,22 @@ def main():
         if args.same_origin:
             source("stop", "caddy", image=p3)
             # Keep the restored volume and its pinned certificate, change both proxy and public URL.
-            restored(*up, "caddy", public_port=origin.rsplit(":", 1)[1])
+            restored(*up, "caddy", image=rollback_image, public_port=origin.rsplit(":", 1)[1])
             stale = phase("rollback", state=state, origin=origin, reconnectAt=args.same_origin,
-                          rotated=args.simulate_restore, order=args.order, switchAccount=args.switch_account, races=args.races)
+                          rotated=rotate, paired=args.paired, order=args.order,
+                          switchAccount=args.switch_account, races=args.races)
             require(isinstance(stale, bool), "missing two-tab diagnosis")
         else:
             restored(*up)
-            phase("rollback", state=state, origin=rollback, rotated=args.simulate_restore)
-            if args.simulate_restore:
+            phase("rollback", state=state, origin=rollback, rotated=rotate)
+            if rotate:
                 restored("stop", "chat-a")
                 checked = maintenance(engine, restored, p2, backup)
                 check_db(tmp / "checked.sqlite", checked, 11, 5, marker=0)
                 require(business_rows(tmp / "checked.sqlite") == rotated, "rejected request mutated business data")
-        check_logs(restored, p2)
+        check_logs(restored, rollback_image)
     if args.same_origin:
-        if args.simulate_restore:
+        if rotate:
             if stale:
                 print("GROUP_ACCOUNT_MISMATCH")
                 raise SystemExit(3)
@@ -261,7 +279,7 @@ def main():
             raise SystemExit(2)
         print("GROUP_SAME_ORIGIN_CLEAN")
     else:
-        print("GROUP_ROTATED_ACCESS_PASSED" if args.simulate_restore else "GROUP_UPGRADE_ROLLBACK_PASSED")
+        print("GROUP_ROTATED_ACCESS_PASSED" if rotate else "GROUP_UPGRADE_ROLLBACK_PASSED")
 
 
 if __name__ == "__main__":

@@ -51,6 +51,27 @@ func TestConcurrentDirectRoom(t *testing.T) {
 	call(t, b, i.host.URL, "POST", path+"/leave", nil, http.StatusForbidden)
 }
 
+func TestRoomListIdentifiesAuthenticatedAccount(t *testing.T) {
+	i := newInstance(t, Config{Registration: RegistrationOpen})
+	origin := i.host.URL
+	check := func(client *http.Client, status int, want string) {
+		t.Helper()
+		res, err := client.Get(origin + "/api/v1/rooms")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		if res.StatusCode != status || res.Header.Get("X-RadishChat-Account") != want || res.Header.Get("Cache-Control") != "no-store" {
+			t.Fatalf("unexpected room list status or owner for %q: status %d", want, res.StatusCode)
+		}
+	}
+	check(browser(t), http.StatusUnauthorized, "")
+	for _, name := range []string{"alice", "bob"} {
+		client, account := addUser(t, origin, name)
+		check(client, http.StatusOK, fmt.Sprint(account.ID))
+	}
+}
+
 func TestRoomRequestsRequireMatchingMembershipWhenSpecified(t *testing.T) {
 	i := newInstance(t, Config{Registration: RegistrationOpen})
 	a, _ := addUser(t, i.host.URL, "alice")

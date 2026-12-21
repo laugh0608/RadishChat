@@ -14,14 +14,14 @@ maintenance: living
 
 ## OPS-01 单实例部署、备份与升级
 
-**P1–P3 · 进行中**　P1 候选镜像已通过本机 HTTPS 双实例、备份恢复与固定预览 v1 迁移回退的联合复验。P2 至 P3 补充的[同地址回退](#ops-01-05)已完成旧页面隔离验证，跨账号错配和入口缓存待修。公网入口另行安排。[P1 本机联合验收记录](../records/2026-11-15-p1-local-joint-acceptance.md)
+**P1–P3 · 进行中**　P1 候选镜像已通过本机 HTTPS 双实例、备份恢复与固定预览 v1 迁移回退的联合复验。P2 至 P3 补充的[同地址回退](#ops-01-05)已实现恢复轮换和账号复核，入口缓存待修。公网入口另行安排。[P1 本机联合验收记录](../records/2026-11-15-p1-local-joint-acceptance.md)
 - 范围与预览采用：沿用单 Go 进程、SQLite、Dockerfile 和 Compose 骨架。内测从干净库安装，经 HTTPS 反代提供服务。补齐数据库版本化迁移、备份及恢复流程。备份恢复后旧登录会话失效，用户重新登录。[探索验证](../status/2026-11-14-preview-verification.md)
 - 迁移基线：用固定预览版本生成 `user_version=1` 的合成数据样本，在隔离副本上验证迁移与失败回退。验收记录标明生成样本所用源码或产物版本、数据库版本与目标版本。涉及旧成员历史时，用合成样本验证正式的加入边界，缺少历史加入记录的场景以保守授权处理，不额外开放旧正文。[MSG-01](messaging.md#msg-01)
 - 验收：完整构建候选产物，从干净目录安装并经目标 HTTPS 入口验证收发与断线恢复。分别验证合成预览库迁移、迁移失败后的备份恢复，以及干净安装产生的数据从备份恢复到新目录。核对账号、成员和消息，验证携带旧凭据时会话失效、重新登录后可用，并检查数据卷、备份和日志的访问边界。[恢复手册](../../deploy/README.md#sqlite-backup-restore)区分升级前演练和正式切回原入口。[P1 放行条件](../planning/first-web-slice.md#p1-local-beta-gate) · [P1 隐私边界](privacy.md#p1-privacy-boundary)
 
 普通小群通过了[本机跨版本升级与跨端口回退](../records/2026-12-15-group-upgrade-rollback.md)。P2 的 `6fc2d1e` 建立 v11 活动库，P3 的 `b5bb988` 在加密候选关闭时升级至 v15，原会话、成员资格和历史下界保留。P2 维护命令生成的旧备份没有新版副本标记。回退使用 P2 在独立卷恢复升级前备份，旧会话失效，历史截止于备份时点。[复跑方式](../records/2026-12-15-group-upgrade-rollback.md#rerun)
 
-**原地址回退尚未通过。** 旧 Cookie 被拒后，另一标签页可能直接使用新 Cookie，沿用升级后的历史和未确认请求。旧镜像的入口文件时间早于缓存版本时，条件请求还可能得到 `304` 并继续使用升级版入口。恢复验证须分别核对服务端登录失效、原页面状态和实际加载的 Web 版本。[复现条件](../records/2026-12-15-same-origin-rollback.md) · [维护提示](../../deploy/README.md#sqlite-backup-restore)
+**旧版本的原地址回退存在风险。** 旧 Cookie 被拒后，另一标签页可能直接使用新 Cookie，沿用升级后的历史和未确认请求。旧镜像的入口文件时间早于缓存版本时，条件请求还可能得到 `304` 并继续使用升级版入口。恢复验证须分别核对服务端登录失效、原页面状态和实际加载的 Web 版本。[复现条件](../records/2026-12-15-same-origin-rollback.md) · [维护提示](../../deploy/README.md#sqlite-backup-restore)
 
 P3 含加密结构的快照经 `restore` 生成新代次并隔离账号和备份版本。旧凭据、密钥队列和游标清除，历史密文保留。放行账号与指定版本需分别核对快照外记录。[恢复验收](../records/2026-12-07-lock-01-recovery.md) · [当前恢复操作](../../deploy/README.md#sqlite-backup-restore)
 
@@ -37,7 +37,7 @@ LOCK-01 Web 和 LOCK-02 新建限时消息均依赖设备接口。整体撤回�
 | <a id="ops-01-02"></a> OPS-01-02 SQLite 初始化和迁移 | OPS-01-01。与 [MSG-01-02](messaging.md#msg-01-02) 对齐成员字段和授权边界，如存储邀请码则与 [AUTH-01-02](identity.md#auth-01-02) 对齐 | 补齐 SQLite 干净初始化、版本识别及从合成 v1 样本迁移到首批结构。按合同处理缺少加入记录的旧成员数据 | 干净库可初始化，v1 副本可升级且重启后可再次打开。检查账号、成员和消息数据，并用历史接口确认旧成员数据的迁移没有扩大授权。验证未知版本拒绝启动、迁移失败不留下部分升级 | 已完成。[联合验收记录](../records/2026-11-15-membership-sqlite-v2.md) |
 | <a id="ops-01-03"></a> OPS-01-03 候选镜像与 HTTPS | OPS-01-02、[BASE-03-01](foundation.md#base-03-01) 和首批功能的候选构建 | 沿用 Dockerfile 和 Compose 骨架，完善数据卷、健康检查、准入配置和 HTTPS 反代说明，提供两个独立主机名的验收入口。环境准备可与功能开发并行 | 完整构建并记录候选产物身份。按说明从干净目录安装，验证 HTTPS、健康检查、普通账号收发、实时补拉和容器重建后的数据读回。核对日志和数据卷访问边界 | 已完成。本机验收通过。[部署说明](../../deploy/README.md) · [验收记录](../records/2026-11-15-candidate-https.md) |
 | <a id="ops-01-04"></a> OPS-01-04 备份恢复与重新登录 | OPS-01-02 及 [AUTH-01-01](identity.md#auth-01-01)。候选环境复验使用 OPS-01-03 | 定义并落实备份、恢复和迁移失败回退步骤，确保恢复前的登录会话失效 | 从备份恢复到新目录，核对账号、群成员和消息。旧会话被拒绝，重新登录后可用。在隔离副本演练迁移失败及备份恢复，记录结果并核对备份访问范围 | 已完成。本机验收通过。[维护步骤](../../deploy/README.md#sqlite-backup-restore) · [验收记录](../records/2026-11-15-instance-switch-and-restore.md) |
-| <a id="ops-01-05"></a> OPS-01-05 原地址回退与旧页面 | OPS-01-03、OPS-01-04、[MSG-02-01](messaging.md#msg-02-01)、[MSG-02-02](messaging.md#msg-02-02) 和 [WEB-01-02](clients.md#web-01-02) | 在隔离恢复副本上验证普通成员资格标识变化对旧请求的影响，分别核对多页重连、旧草稿和入口缓存 | 三种重连时机均无混读或遗漏，旧资格写入被拒，旧草稿不可直接重试。普通升级仍可原样重试，回退入口加载目标脚本 | 进行中。[旧资格拒绝](../records/2026-12-21-ops-01-05.md#access)和[同账号六轮](../records/2026-12-21-ops-01-05.md#tabs)通过，跨账号与缓存未通过。产品未实施。[评审草案与兼容范围](../planning/same-origin-rollback.md) · [复现及验证基线](../records/2026-12-15-same-origin-rollback.md#review) |
+| <a id="ops-01-05"></a> OPS-01-05 原地址回退与旧页面 | OPS-01-03、OPS-01-04、[MSG-02-01](messaging.md#msg-02-01)、[MSG-02-02](messaging.md#msg-02-02) 和 [WEB-01-02](clients.md#web-01-02) | 在隔离恢复副本上验证普通成员资格标识变化对旧请求的影响，分别核对多页重连、旧草稿和入口缓存 | 三种重连时机均无混读或遗漏，旧资格写入被拒，旧草稿不可直接重试。普通升级仍可原样重试，回退入口加载目标脚本 | 进行中。[旧资格拒绝](../records/2026-12-21-ops-01-05.md#access)、[同账号六轮](../records/2026-12-21-ops-01-05.md#tabs)和[恢复轮换、跨账号复核](../records/2026-12-21-ops-01-05.md#implementation)通过。入口缓存待修。[评审与兼容范围](../planning/same-origin-rollback.md) · [复现及验证基线](../records/2026-12-15-same-origin-rollback.md#review) |
 
 <a id="sqlite-v2-migration"></a>
 

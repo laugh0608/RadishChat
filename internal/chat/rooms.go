@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -87,6 +88,9 @@ func (s *Server) listRooms(w http.ResponseWriter, r *http.Request, u user) {
 		userError(w, "list-rooms", err)
 		return
 	}
+	// Bind the list to the authenticated account from this request, even if a
+	// different tab replaces the shared cookie before the response arrives.
+	w.Header().Set("X-RadishChat-Account", strconv.FormatInt(u.ID, 10))
 	reply(w, 200, result)
 }
 

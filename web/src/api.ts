@@ -24,11 +24,31 @@ export async function apiJSON<T>(path: string, method: string, body?: string, si
     method, signal, headers, cache: 'no-store', credentials: 'same-origin',
     body,
   });
+  return decode<T>(result);
+}
+
+async function decode<T>(result: Response): Promise<T> {
   if (!result.ok) {
     const body = await result.json().catch(() => ({}));
     throw new RequestError(result.status, body.error || '暂时无法完成请求');
   }
   return result.status === 204 ? undefined as T : await result.json() as T;
+}
+
+// An old tab can miss a 401 when another tab signs in first. Never mount its
+// replacement list under the previous account or rebind pending messages.
+export async function accountRooms(me: Account, signal: AbortSignal, reconnecting: boolean): Promise<Room[] | null> {
+  const result = await fetch('/api/v1/rooms', {signal, cache: 'no-store', credentials: 'same-origin'});
+  const rooms = await decode<Room[]>(result);
+  const owner = result.headers.get('X-RadishChat-Account');
+  if (owner !== null) {
+    if (owner !== String(me.id)) return null;
+    if (!reconnecting) return rooms;
+  }
+  // Recheck the username on reconnect (a restored ID can be reused), and
+  // always check older servers that supplied no owner header.
+  const current = await api<Account>('/me', 'GET', undefined, signal);
+  return current.id === me.id && current.username === me.username ? rooms : null;
 }
 
 export function errorText(error: unknown): string {

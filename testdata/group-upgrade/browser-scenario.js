@@ -1,5 +1,5 @@
 // Run each phase in Bob's original Chrome tab, across container changes.
-async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reconnectAt, rotated, order, switchAccount, races}) => {
+async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reconnectAt, rotated, order, switchAccount, races, paired}) => {
   const sameOrigin = reconnectAt !== undefined;
   const context = bob.context();
   const [first, late] = context.pages();
@@ -164,7 +164,7 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
       const entry = await bundle(page);
       check(entry === state.entry || entry === state.upgraded, 'unknown Web entry');
       check(statuses.has(documentId), 'missing document response status');
-      return {since:dates.get(documentId), status:statuses.get(documentId), web:entry === state.entry ? 'P2' : 'P3'};
+      return {since:dates.get(documentId), status:statuses.get(documentId), web:entry === state.entry ? 'P2' : paired ? 'candidate' : 'P3'};
     } finally {
       await cdp.detach();
     }
@@ -263,6 +263,7 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
         held.read.every(e => e.request.url === read && e.responseStatusCode === 404 &&
           Object.entries(e.request.headers).some(([name, value]) =>
             name.toLowerCase() === 'x-radishchat-membership' && value === state.current)), 'wrong old read or list');
+      if (paired) check(await late.getByRole('button', {name:'重试发送'}).isDisabled(), 'resend enabled during review');
       const winner = order === 'list-first' ? held.list : held.read;
       // Newer list requests supersede older ones. Continue only the latest live response.
       await cdp.send('Fetch.continueRequest', {requestId:winner.at(-1).requestId});
@@ -278,6 +279,12 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
         document.querySelector('.message-feed article .markdown')?.textContent === 'RC_UPGRADE_1');
       check((await api(late, '/me')).username === 'alice', 'new login not active');
       const mismatch = await late.locator('.account-line small').innerText() !== '@alice';
+      if (paired) {
+        check(!mismatch && !await late.locator('.conversation').count(), 'cross-account conversation retained');
+        await late.locator('#room-' + state.room).click();
+        await late.getByText(text(1), {exact:true}).waitFor();
+        await noPending(late);
+      }
       return {order, last:reconnectAt, firstReload, mismatch};
     }
     await late.locator('#room-' + state.room).waitFor();
@@ -299,7 +306,7 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
     await openHistory(late, 59);
     await noPending(late);
     await late.goto(origin + '/?rollback-late');
-    check(await bundle(late) === state.entry, 'wrong late control script');
+    check(await bundle(late) === (paired ? state.upgraded : state.entry), 'wrong late control script');
     await openHistory(late, 59);
     await noPending(late);
     await history(alice, '?after=59', 60, 59);
@@ -426,7 +433,7 @@ async (bob, phase, {invite, origin = new URL(bob.url()).origin, state = {}, reco
       if (sameOrigin) firstReload = await revisit(bob);
       // Use an uncached URL for the control login. Keep its cookie and origin unchanged.
       const control = await bob.goto(sameOrigin ? origin + '/?rollback-control' : origin);
-      check(await bundle(bob) === state.entry, 'wrong rollback Web');
+      check(await bundle(bob) === (paired ? state.upgraded : state.entry), 'wrong rollback Web');
       await bob.getByLabel('用户名', {exact:true}).fill(switchAccount ? 'alice' : 'bob');
       await bob.getByLabel('密码', {exact:true}).fill(password);
       await button('登录').click();
